@@ -200,6 +200,16 @@ public record Sessao(
         return comStatus(StatusDaSessao.ENCERRADA, null, em);
     }
 
+    /**
+     * RN-28: só a sessão encerrada com a participação da turma registrada entra nas métricas. A que o professor
+     * encerrou sem a nota fica de fora, e também a encerrada antes do registro existir, que não tem registro.
+     *
+     * @param registro o registro do encerramento desta sessão, ou {@code null} se ela não tiver
+     */
+    public boolean entraNasMetricas(RegistroDoEncerramento registro) {
+        return status == StatusDaSessao.ENCERRADA && registro != null && registro.comNota();
+    }
+
     private void exigir(StatusDaSessao esperado, String acao) {
         exigirAberta(acao);
         if (status != esperado) {
