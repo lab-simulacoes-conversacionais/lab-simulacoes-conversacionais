@@ -2,11 +2,15 @@ package br.ufg.inf.labsimulacoes.cenarios.apresentacao;
 
 import br.ufg.inf.labsimulacoes.cenarios.dominio.ConteudoDoCenario;
 import br.ufg.inf.labsimulacoes.cenarios.dominio.PendenciaDoCenario;
+import br.ufg.inf.labsimulacoes.cenarios.dominio.QuestaoDoQuiz;
+import br.ufg.inf.labsimulacoes.cenarios.dominio.QuizDoCenario;
 import br.ufg.inf.labsimulacoes.cenarios.dominio.RoteiroDoCenario;
 import br.ufg.inf.labsimulacoes.cenarios.dominio.VinculoCurricular;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
+import java.util.stream.Stream;
 
 /**
  * O que o editor de cenário envia e mostra (RF-06), inclusive o que ainda não passou na validação, para
@@ -14,6 +18,10 @@ import java.util.Locale;
  *
  * <p>As listas do roteiro (objetivos, limites, fontes e perguntas) chegam como texto, com um item por
  * linha, como no protótipo. As habilidades chegam como códigos, um por campo.
+ *
+ * <p>O quiz (RF-27) chega como uma lista de questões, com os campos indexados, como
+ * {@code quiz[0].enunciado}, {@code quiz[0].alternativas[2]} e {@code quiz[0].correta}. Uma questão toda em
+ * branco é ignorada, para a tela poder mandar uma linha vazia para o autor preencher.
  *
  * <p>A etapa é sempre EF: o catálogo carregado é o do Ensino Fundamental.
  */
@@ -30,20 +38,28 @@ record FormularioDoCenario(
         String fontes,
         String faixaEtaria,
         Integer duracaoPrevistaMin,
-        String perguntasDisparadoras) {
+        String perguntasDisparadoras,
+        List<QuestaoDoFormulario> quiz) {
 
     static final String ETAPA = "EF";
+
+    /** Onde o editor leva o autor para corrigir o quiz. */
+    private static final int ETAPA_DO_QUIZ = 4;
+    private static final String CAMPO_DO_QUIZ = "quiz";
 
     /** Valor inicial do controle de duração, como no protótipo. */
     static final int DURACAO_SUGERIDA_MIN = 20;
 
     FormularioDoCenario {
         habilidades = habilidades == null ? List.of() : List.copyOf(habilidades);
+        // Mutável de propósito: depois do construtor, o binder do Spring grava de novo cada campo indexado
+        // (quiz[0].alternativas[1]) na lista, e uma lista imutável derrubaria a requisição.
+        quiz = quiz == null ? new ArrayList<>() : new ArrayList<>(quiz.stream().filter(Objects::nonNull).toList());
     }
 
     static FormularioDoCenario vazio() {
         return new FormularioDoCenario(
-                "", "", "", "", "", "", null, List.of(), "", "", "", DURACAO_SUGERIDA_MIN, "");
+                "", "", "", "", "", "", null, List.of(), "", "", "", DURACAO_SUGERIDA_MIN, "", List.of());
     }
 
     static FormularioDoCenario de(ConteudoDoCenario conteudo) {
@@ -62,7 +78,8 @@ record FormularioDoCenario(
                 linhas(roteiro.fontes()),
                 conteudo.faixaEtaria(),
                 conteudo.duracaoPrevistaMin(),
-                linhas(roteiro.perguntasDisparadoras()));
+                linhas(roteiro.perguntasDisparadoras()),
+                conteudo.quiz().questoes().stream().map(QuestaoDoFormulario::de).toList());
     }
 
     /**
@@ -70,7 +87,7 @@ record FormularioDoCenario(
      *     mensagem do domínio, que já é escrita para o autor
      */
     ConteudoDoCenario paraConteudo() {
-        return paraConteudo(titulo);
+        return semQuiz(titulo).comQuiz(paraQuiz());
     }
 
     /**
@@ -83,11 +100,20 @@ record FormularioDoCenario(
         if (semTitulo) {
             itens.add(new ItemPendente("Título do cenário", 1, "titulo"));
         }
+        QuizDoCenario quizConferido = null;
+        try {
+            quizConferido = paraQuiz();
+        } catch (IllegalArgumentException quizInvalido) {
+            itens.add(new ItemPendente(quizInvalido.getMessage(), ETAPA_DO_QUIZ, CAMPO_DO_QUIZ));
+        }
         try {
             // O título provisório só serve para conferir o resto; nada é gravado aqui.
-            paraConteudo(semTitulo ? "provisório" : titulo).pendencias().stream()
-                    .map(ItemPendente::de)
-                    .forEach(itens::add);
+            ConteudoDoCenario conteudo = semQuiz(semTitulo ? "provisório" : titulo);
+            Stream<PendenciaDoCenario> pendencias = quizConferido == null
+                    // O erro do quiz já está na lista, e o resto do conteúdo continua conferido.
+                    ? conteudo.pendencias().stream().filter(pendencia -> !ItemPendente.doQuiz(pendencia))
+                    : conteudo.comQuiz(quizConferido).pendencias().stream();
+            pendencias.map(ItemPendente::de).forEach(itens::add);
         } catch (IllegalArgumentException valorInvalido) {
             itens.add(new ItemPendente(valorInvalido.getMessage(), 1, "titulo"));
         }
@@ -95,7 +121,7 @@ record FormularioDoCenario(
         return itens;
     }
 
-    private ConteudoDoCenario paraConteudo(String tituloUsado) {
+    private ConteudoDoCenario semQuiz(String tituloUsado) {
         var roteiro = new RoteiroDoCenario(
                 personagem,
                 papelDaIa,
@@ -106,6 +132,14 @@ record FormularioDoCenario(
                 itens(perguntasDisparadoras));
         var curriculo = new VinculoCurricular(componente, ETAPA, ano, habilidades);
         return new ConteudoDoCenario(tituloUsado, roteiro, curriculo, faixaEtaria, duracaoPrevistaMin);
+    }
+
+    /** @throws IllegalArgumentException com a mensagem do domínio, se uma questão estiver incompleta */
+    private QuizDoCenario paraQuiz() {
+        return new QuizDoCenario(quiz.stream()
+                .filter(questao -> !questao.emBranco())
+                .map(QuestaoDoFormulario::paraDominio)
+                .toList());
     }
 
     private static List<String> itens(String texto) {
@@ -139,11 +173,49 @@ record FormularioDoCenario(
                 case FONTE -> new ItemPendente(descricao, 3, "fontes");
                 case FAIXA_ETARIA -> new ItemPendente(descricao, 3, "faixaEtaria");
                 case DURACAO_PREVISTA -> new ItemPendente(descricao, 3, "duracaoPrevistaMin");
+                case QUIZ, QUIZ_FORA_DAS_HABILIDADES -> new ItemPendente(descricao, ETAPA_DO_QUIZ, CAMPO_DO_QUIZ);
             };
+        }
+
+        static boolean doQuiz(PendenciaDoCenario pendencia) {
+            return pendencia == PendenciaDoCenario.QUIZ || pendencia == PendenciaDoCenario.QUIZ_FORA_DAS_HABILIDADES;
         }
 
         private static String maiuscula(String texto) {
             return texto.substring(0, 1).toUpperCase(Locale.ROOT) + texto.substring(1);
+        }
+    }
+
+    /**
+     * Uma questão do quiz como o editor manda, inclusive incompleta, para voltar à tela com o que foi
+     * digitado.
+     *
+     * @param alternativas as quatro alternativas, na ordem da tela
+     * @param correta posição da alternativa correta, de 0 a 3; nula se o autor não marcou nenhuma
+     */
+    record QuestaoDoFormulario(String enunciado, String habilidade, List<String> alternativas, Integer correta) {
+
+        QuestaoDoFormulario {
+            // Mutável pelo mesmo motivo do quiz. Aceita nulo: a alternativa que não veio vira o aviso do domínio.
+            alternativas = alternativas == null ? new ArrayList<>() : new ArrayList<>(alternativas);
+        }
+
+        static QuestaoDoFormulario de(QuestaoDoQuiz questao) {
+            return new QuestaoDoFormulario(
+                    questao.enunciado(), questao.habilidade(), questao.alternativas(), questao.correta());
+        }
+
+        boolean emBranco() {
+            return vazio(enunciado) && vazio(habilidade) && alternativas.stream().allMatch(QuestaoDoFormulario::vazio);
+        }
+
+        /** @throws IllegalArgumentException com a mensagem do domínio, se a questão estiver incompleta */
+        QuestaoDoQuiz paraDominio() {
+            return new QuestaoDoQuiz(enunciado, habilidade, alternativas, correta == null ? -1 : correta);
+        }
+
+        private static boolean vazio(String texto) {
+            return texto == null || texto.isBlank();
         }
     }
 }

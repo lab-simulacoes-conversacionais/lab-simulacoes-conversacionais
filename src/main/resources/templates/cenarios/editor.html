@@ -173,6 +173,19 @@
                     placeholder="Uma pergunta por linha"></textarea>
           <small class="field-description">Opcional. Ajudam o professor a puxar a conversa com a turma.</small>
         </div>
+        <!--
+          Quiz (RF-27, RN-26). Enquanto a tela de cadastro do quiz não chega, as questões já gravadas voltam
+          como estão a cada envio, para salvar o rascunho não apagar o quiz.
+        -->
+        <div id="quiz" th:if="${!formulario.quiz.isEmpty()}">
+          <th:block th:each="questao, q : ${formulario.quiz}">
+            <input type="hidden" th:name="|quiz[${q.index}].enunciado|" th:value="${questao.enunciado}">
+            <input type="hidden" th:name="|quiz[${q.index}].habilidade|" th:value="${questao.habilidade}">
+            <input type="hidden" th:each="alternativa, a : ${questao.alternativas}"
+                   th:name="|quiz[${q.index}].alternativas[${a.index}]|" th:value="${alternativa}">
+            <input type="hidden" th:name="|quiz[${q.index}].correta|" th:value="${questao.correta}">
+          </th:block>
+        </div>
       </fieldset>
 
       <div class="editor-nav" data-navegacao hidden>

@@ -314,7 +314,8 @@ class CuradoriaEBibliotecaTest {
                 + "&fontes=" + cod("Livro didático da rede")
                 + "&faixaEtaria=" + cod("12 a 13 anos")
                 + "&duracaoPrevistaMin=15"
-                + "&perguntasDisparadoras=" + cod("Por que os portugueses navegaram?");
+                + "&perguntasDisparadoras=" + cod("Por que os portugueses navegaram?")
+                + QuizNoFormulario.minimo(HABILIDADE);
     }
 
     private String novoUsuario(Perfil... perfis) {

@@ -229,6 +229,96 @@ class EditorDeCenarioTest {
     }
 
     // ---------------------------------------------------------------------------------------------
+    // Quiz (RF-27, RN-26)
+    // ---------------------------------------------------------------------------------------------
+
+    @Test
+    void envioSemQuizSalvaORascunhoEDizQueFaltaOQuiz() throws Exception {
+        var navegador = logado(novoUsuario(Perfil.PROFESSOR));
+        String semQuiz = completo("Sem quiz").replace(QuizNoFormulario.minimo(HABILIDADE), "");
+
+        var resposta = navegador.postForm("/cenarios", semQuiz + "&acao=enviar");
+
+        assertThat(local(resposta)).matches(".*/cenarios/\\d+/editar");
+        assertThat(navegador.get(caminho(local(resposta))).body())
+                .contains("ainda não pode ir à curadoria")
+                .contains("quiz com 3 a 10 questões");
+    }
+
+    /** Enquanto a tela de cadastro do quiz não chega, o editor devolve as questões gravadas a cada envio. */
+    @Test
+    void editorDevolveOQuizGravadoParaSalvarNaoApagar() throws Exception {
+        var navegador = logado(novoUsuario(Perfil.PROFESSOR));
+        long id = criar(navegador, completo("Com quiz"));
+
+        var editor = navegador.get("/cenarios/" + id + "/editar").body();
+
+        assertThat(jdbc.queryForObject(
+                "SELECT count(*) FROM questao q JOIN cenario_versao v ON v.id = q.cenario_versao_id "
+                        + "WHERE v.cenario_id = ?", Integer.class, id)).isEqualTo(3);
+        assertThat(editor)
+                .contains("name=\"quiz[0].enunciado\" value=\"Questão 1?\"")
+                .contains("name=\"quiz[2].habilidade\" value=\"" + HABILIDADE + "\"")
+                .contains("name=\"quiz[1].alternativas[3]\" value=\"Errada 3\"")
+                .contains("name=\"quiz[0].correta\" value=\"0\"");
+    }
+
+    @Test
+    void questaoIncompletaVoltaAoEditorComOAvisoESemGravar() throws Exception {
+        var navegador = logado(novoUsuario(Perfil.PROFESSOR));
+        String tresAlternativas = QuizNoFormulario.questao(
+                0, "Quem fez a Máquina Analítica?", HABILIDADE, List.of("Babbage", "Turing", "Pascal"), 0);
+
+        var resposta = navegador.postForm("/cenarios", "titulo=" + cod("Questão pela metade") + tresAlternativas);
+
+        assertThat(resposta.statusCode()).isEqualTo(200);
+        assertThat(resposta.body()).contains("precisa ter 4 alternativas").contains("value=\"Questão pela metade\"");
+        assertThat(jdbc.queryForObject(
+                "SELECT count(*) FROM cenario_versao WHERE titulo = 'Questão pela metade'", Integer.class)).isZero();
+    }
+
+    @Test
+    void questaoEmBrancoEIgnorada() throws Exception {
+        var navegador = logado(novoUsuario(Perfil.PROFESSOR));
+        String emBranco = QuizNoFormulario.questao(3, "", "", List.of("", "", "", ""), 0);
+
+        var resposta = navegador.postForm("/cenarios", completo("Com linha vazia") + emBranco + "&acao=enviar");
+
+        assertThat(local(resposta)).endsWith("/cenarios/enviado");
+    }
+
+    @Test
+    void questaoComHabilidadeForaDoCatalogoERecusada() throws Exception {
+        var navegador = logado(novoUsuario(Perfil.PROFESSOR));
+        String fora = QuizNoFormulario.questao(
+                0, "Quem fez a Máquina Analítica?", "EF09HI90", List.of("Babbage", "Turing", "Pascal", "Ada"), 0);
+
+        var resposta = navegador.postForm("/cenarios", "titulo=" + cod("Habilidade inventada") + fora);
+
+        assertThat(resposta.statusCode()).isEqualTo(200);
+        assertThat(resposta.body()).contains("EF09HI90");
+        assertThat(jdbc.queryForObject(
+                "SELECT count(*) FROM cenario_versao WHERE titulo = 'Habilidade inventada'", Integer.class)).isZero();
+    }
+
+    @Test
+    void pendenciasMostramQuizIncompletoNaEtapaDoQuiz() throws Exception {
+        var navegador = logado(novoUsuario(Perfil.PROFESSOR));
+        String duasQuestoes = completo("Quiz curto").replace(
+                QuizNoFormulario.questao(2, "Questão 3?", HABILIDADE,
+                        List.of("Certa", "Errada 1", "Errada 2", "Errada 3"), 0), "");
+        String semCorreta = completo("Sem correta") + QuizNoFormulario.questao(
+                3, "Quarta?", HABILIDADE, List.of("A", "B", "C", "D"), 7);
+
+        assertThat(navegador.postForm("/cenarios/pendencias", duasQuestoes).body())
+                .contains("Quiz com 3 a 10 questões")
+                .contains("data-ir-para=\"4\"");
+        assertThat(navegador.postForm("/cenarios/pendencias", semCorreta).body())
+                .contains("precisa ter uma alternativa correta")
+                .doesNotContain("Quiz com 3 a 10 questões");
+    }
+
+    // ---------------------------------------------------------------------------------------------
     // Fragmentos do HTMX
     // ---------------------------------------------------------------------------------------------
 
@@ -294,7 +384,8 @@ class EditorDeCenarioTest {
                 + "&fontes=" + cod("Science Museum")
                 + "&faixaEtaria=" + cod("13 a 15 anos")
                 + "&duracaoPrevistaMin=20"
-                + "&perguntasDisparadoras=" + cod("O que era a Máquina Analítica?");
+                + "&perguntasDisparadoras=" + cod("O que era a Máquina Analítica?")
+                + QuizNoFormulario.minimo(HABILIDADE);
     }
 
     private long criar(Navegador navegador, String corpo) throws IOException, InterruptedException {
