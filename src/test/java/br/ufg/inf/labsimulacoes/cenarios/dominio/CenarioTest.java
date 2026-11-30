@@ -61,7 +61,7 @@ class CenarioTest {
         var semObjetivo = new RoteiroDoCenario(r.personagem(), r.papelDaIa(), r.contexto(), List.of(),
                 r.limitesDeAssunto(), r.fontes(), null);
         var semHabilidade = new VinculoCurricular(c.componente(), c.etapa(), c.ano(), List.of());
-        var conteudo = new ConteudoDoCenario("Título", semObjetivo, semHabilidade, "13 anos", 20);
+        var conteudo = new ConteudoDoCenario("Título", semObjetivo, semHabilidade, "13 anos", 20, QuizDoCenario.vazio());
         Cenario cenario = Cenario.novo(AUTOR, conteudo);
 
         assertThatThrownBy(() -> cenario.enviarACuradoria(AUTOR))
@@ -70,7 +70,7 @@ class CenarioTest {
                 .hasMessageContaining("objetivo de aprendizagem")
                 .asInstanceOf(InstanceOfAssertFactories.type(CenarioIncompleto.class))
                 .extracting(CenarioIncompleto::pendencias, InstanceOfAssertFactories.list(PendenciaDoCenario.class))
-                .containsExactly(PendenciaDoCenario.HABILIDADE_BNCC, PendenciaDoCenario.OBJETIVO);
+                .containsExactly(PendenciaDoCenario.HABILIDADE_BNCC, PendenciaDoCenario.OBJETIVO, PendenciaDoCenario.QUIZ);
     }
 
     @ParameterizedTest

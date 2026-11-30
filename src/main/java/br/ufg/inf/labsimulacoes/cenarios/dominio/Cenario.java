@@ -80,7 +80,7 @@ public record Cenario(
      * cenários, RF-06).
      *
      * @throws EnvioNaoPermitido se quem envia não for o autor
-     * @throws CenarioIncompleto com tudo o que falta, para o autor corrigir de uma vez (RN-02, RN-03)
+     * @throws CenarioIncompleto com tudo o que falta, para o autor corrigir de uma vez (RN-02, RN-03, RN-26)
      */
     public Cenario enviarACuradoria(long quemEnvia) {
         if (!temAutor(quemEnvia)) {
@@ -106,7 +106,11 @@ public record Cenario(
      * @throws CenarioForaDeCuradoria se a versão não estiver em curadoria
      * @throws DecisaoDeCuradoriaNaoPermitida se quem aprova não for curador (RN-05) ou for o autor do
      *     cenário ou da versão, mesmo tendo também o perfil Curador (RN-36)
+     * <p>O conteúdo é conferido de novo, porque uma versão pode ter ido à curadoria antes de uma regra
+     * nova: as enviadas antes da E4 não têm o quiz, que é aprovado junto com o cenário (RN-26).
+     *
      * @throws AprovacaoIncompleta com tudo o que falta do checklist e do teste (RN-06)
+     * @throws CenarioIncompleto se o conteúdo da versão não estiver completo; o curador a devolve ao autor
      */
     public Cenario aprovar(Revisor curador, ConferenciaDaCuradoria conferencia, Instant momento) {
         exigirCuradoria();
@@ -114,6 +118,10 @@ public record Cenario(
         if (temAutor(curador.id()) || versao.criadaPorId() == curador.id()) {
             throw new DecisaoDeCuradoriaNaoPermitida(
                     "Ninguém aprova um cenário que criou, mesmo com o perfil Curador (RN-36)");
+        }
+        List<PendenciaDoCenario> pendencias = versao.conteudo().pendencias();
+        if (!pendencias.isEmpty()) {
+            throw CenarioIncompleto.paraAprovar(pendencias);
         }
         if (!conferencia.completa()) {
             throw new AprovacaoIncompleta(conferencia);

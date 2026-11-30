@@ -220,7 +220,7 @@ class FiltrosDaBibliotecaNoBancoTest {
         var roteiro = new RoteiroDoCenario(personagem, "Responder em primeira pessoa", contexto, List.of(objetivo),
                 List.of("Política partidária"), List.of("Livro didático"), List.of());
         var curriculo = new VinculoCurricular(componente, "EF", ano, List.of(habilidade));
-        return new ConteudoDoCenario(titulo, roteiro, curriculo, "11 a 14 anos", 20);
+        return new ConteudoDoCenario(titulo, roteiro, curriculo, "11 a 14 anos", 20, ConteudosDeTeste.quizDa(habilidade));
     }
 
     private long inserirUsuario(String email) {

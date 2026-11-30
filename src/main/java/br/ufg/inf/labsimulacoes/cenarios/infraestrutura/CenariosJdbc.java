@@ -37,7 +37,7 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Tabelas cenario, cenario_versao, versao_habilidade e devolucao com SQL direto: elas se referenciam
  * em ciclo, e o cenário sempre é lido junto com só uma das suas versões, o que em JPA daria mais
- * trabalho.
+ * trabalho. O quiz da versão fica com {@link QuizDaVersaoJdbc}, na mesma transação.
  */
 @Repository
 class CenariosJdbc implements Cenarios {
@@ -47,7 +47,8 @@ class CenariosJdbc implements Cenarios {
             v.componente, v.etapa, v.ano, v.faixa_etaria, v.duracao_prevista_min, v.criado_por_id,
             v.aprovado_por_id, v.aprovado_em,
             ARRAY(SELECT h.habilidade_codigo FROM versao_habilidade h
-                  WHERE h.cenario_versao_id = v.id ORDER BY h.habilidade_codigo) AS habilidades""";
+                  WHERE h.cenario_versao_id = v.id ORDER BY h.habilidade_codigo) AS habilidades,
+            """ + QuizDaVersaoJdbc.COLUNA_DO_QUIZ;
 
     /*
      * Os trechos abaixo são juntados com +, e não com formatted(), para que cada consulta seja uma
@@ -220,10 +221,12 @@ class CenariosJdbc implements Cenarios {
 
     private final JdbcTemplate jdbc;
     private final ObjectMapper json;
+    private final QuizDaVersaoJdbc quizzes;
 
-    CenariosJdbc(JdbcTemplate jdbc, ObjectMapper json) {
+    CenariosJdbc(JdbcTemplate jdbc, ObjectMapper json, QuizDaVersaoJdbc quizzes) {
         this.jdbc = jdbc;
         this.json = json;
+        this.quizzes = quizzes;
     }
 
     @Override
@@ -236,7 +239,7 @@ class CenariosJdbc implements Cenarios {
         return consultar(CENARIO_COM_ULTIMA_VERSAO + " FOR UPDATE OF c", id);
     }
 
-    /** A versão, suas habilidades e a devolução precisam ser gravadas juntas. */
+    /** A versão, suas habilidades, o quiz e a devolução precisam ser gravados juntos. */
     @Override
     @Transactional
     public Cenario salvar(Cenario cenario) {
@@ -387,6 +390,7 @@ class CenariosJdbc implements Cenarios {
                 conteudo.duracaoPrevistaMin(),
                 versao.criadaPorId());
         inserirHabilidades(versaoId, curriculo.habilidades());
+        quizzes.gravar(versaoId, conteudo.quiz());
         return new VersaoDoCenario(versaoId, versao.numero(), versao.status(), conteudo, versao.criadaPorId());
     }
 
@@ -431,10 +435,11 @@ class CenariosJdbc implements Cenarios {
                 aprovacao == null ? null : aprovacao.curadorId(),
                 aprovacao == null ? null : utc(aprovacao.em()),
                 versao.id());
-        // O conteúdo só muda em rascunho, então nas outras transições as habilidades continuam as mesmas.
+        // O conteúdo só muda em rascunho, então nas outras transições as habilidades e o quiz continuam os mesmos.
         if (versao.status() == StatusDaVersao.RASCUNHO) {
             jdbc.update("DELETE FROM versao_habilidade WHERE cenario_versao_id = ?", versao.id());
             inserirHabilidades(versao.id(), curriculo.habilidades());
+            quizzes.substituir(versao.id(), conteudo.quiz());
         }
     }
 
@@ -482,7 +487,8 @@ class CenariosJdbc implements Cenarios {
                 deJson(linha.getString("conteudo")),
                 curriculo,
                 linha.getString("faixa_etaria"),
-                linha.getObject("duracao_prevista_min", Integer.class));
+                linha.getObject("duracao_prevista_min", Integer.class),
+                quizzes.deJson(linha.getString("quiz")));
         Long aprovadoPor = linha.getObject("aprovado_por_id", Long.class);
         Aprovacao aprovacao = aprovadoPor == null ? null : new Aprovacao(aprovadoPor, instante(linha, "aprovado_em"));
         return new VersaoDoCenario(

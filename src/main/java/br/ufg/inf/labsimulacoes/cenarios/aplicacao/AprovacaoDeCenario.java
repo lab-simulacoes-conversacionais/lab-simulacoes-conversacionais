@@ -64,6 +64,8 @@ public class AprovacaoDeCenario {
      *     autor (RN-36)
      * @throws br.ufg.inf.labsimulacoes.cenarios.dominio.CenarioForaDeCuradoria se a versão não estiver em
      *     curadoria
+     * @throws br.ufg.inf.labsimulacoes.cenarios.dominio.CenarioIncompleto se a versão foi à curadoria sem o
+     *     que uma regra nova exige, como o quiz (RN-26)
      */
     @Transactional
     public Cenario aprovar(long id, Collection<ItemDoChecklist> marcados) {

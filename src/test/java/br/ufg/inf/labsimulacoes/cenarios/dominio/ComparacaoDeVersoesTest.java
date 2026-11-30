@@ -57,6 +57,40 @@ class ComparacaoDeVersoesTest {
         assertThat(limites.depois()).isEmpty();
     }
 
+    /** RF-27: o quiz é comparado questão a questão, com a habilidade e a correta de cada uma. */
+    @Test
+    void quizMostraAQuestaoQueMudou() {
+        var completo = ConteudosDeTeste.completo();
+        var outraCorreta = new QuestaoDoQuiz("Em que ano foi o voo do 14-bis?", "EF08HI03",
+                List.of("1906", "1890", "1920", "1945"), 1);
+        var quiz = new QuizDoCenario(List.of(
+                outraCorreta, ConteudosDeTeste.QUIZ.questoes().get(1), ConteudosDeTeste.QUIZ.questoes().get(2)));
+
+        var comparacao = ComparacaoDeVersoes.entre(versao(1, completo), versao(2, completo.comQuiz(quiz)));
+
+        assertThat(comparacao.diferencas()).extracting(DiferencaDoCampo::campo).containsExactly(CampoDoCenario.QUIZ);
+        DiferencaDoCampo diferenca = comparacao.diferencas().get(0);
+        assertThat(diferenca.removidos()).containsExactly(
+                "Em que ano foi o voo do 14-bis? [EF08HI03]: (a) 1906 (correta); (b) 1890; (c) 1920; (d) 1945");
+        assertThat(diferenca.incluidos()).containsExactly(
+                "Em que ano foi o voo do 14-bis? [EF08HI03]: (a) 1906; (b) 1890 (correta); (c) 1920; (d) 1945");
+    }
+
+    /** RN-26: a versão nova dos cenários aprovados antes da E4 aparece com o quiz incluído. */
+    @Test
+    void versaoQueGanhouOQuizMostraTodasAsQuestoesComoIncluidas() {
+        var completo = ConteudosDeTeste.completo();
+
+        var comparacao = ComparacaoDeVersoes.entre(
+                versao(1, completo.comQuiz(QuizDoCenario.vazio())), versao(2, completo));
+
+        assertThat(comparacao.diferencas()).singleElement().satisfies(diferenca -> {
+            assertThat(diferenca.campo()).isEqualTo(CampoDoCenario.QUIZ);
+            assertThat(diferenca.antes()).isEmpty();
+            assertThat(diferenca.incluidos()).hasSize(3);
+        });
+    }
+
     /** A ordem dos objetivos também é conteúdo, mesmo sem nada entrar ou sair. */
     @Test
     void reordenarContaComoMudanca() {
@@ -94,7 +128,7 @@ class ComparacaoDeVersoesTest {
     @Test
     void camposDeUmValorEOVinculoComABncc() {
         var curriculo = new VinculoCurricular("História", "EF", 9, List.of("EF08HI03", "EF09HI01"));
-        var depois = new ConteudoDoCenario("O voo do 14-bis", ROTEIRO, curriculo, null, 30);
+        var depois = new ConteudoDoCenario("O voo do 14-bis", ROTEIRO, curriculo, null, 30, ConteudosDeTeste.QUIZ);
 
         var comparacao = ComparacaoDeVersoes.entre(versao(1, ConteudosDeTeste.completo()), versao(2, depois));
 
@@ -121,12 +155,12 @@ class ComparacaoDeVersoesTest {
     private static ConteudoDoCenario comTitulo(String titulo) {
         var completo = ConteudosDeTeste.completo();
         return new ConteudoDoCenario(titulo, completo.roteiro(), completo.curriculo(), completo.faixaEtaria(),
-                completo.duracaoPrevistaMin());
+                completo.duracaoPrevistaMin(), completo.quiz());
     }
 
     private static ConteudoDoCenario comRoteiro(RoteiroDoCenario roteiro) {
         var completo = ConteudosDeTeste.completo();
         return new ConteudoDoCenario(completo.titulo(), roteiro, completo.curriculo(), completo.faixaEtaria(),
-                completo.duracaoPrevistaMin());
+                completo.duracaoPrevistaMin(), completo.quiz());
     }
 }

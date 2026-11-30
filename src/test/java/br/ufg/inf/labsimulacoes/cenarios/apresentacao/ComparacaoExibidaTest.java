@@ -74,7 +74,7 @@ class ComparacaoExibidaTest {
         var exibida = comparar(ConteudosDeTeste.completo(), ConteudosDeTeste.completo());
 
         assertThat(exibida.semDiferencas()).isTrue();
-        assertThat(exibida.iguais()).hasSize(14);
+        assertThat(exibida.iguais()).hasSize(15);
     }
 
     private static ComparacaoExibida comparar(ConteudoDoCenario antes, ConteudoDoCenario depois) {
@@ -90,11 +90,11 @@ class ComparacaoExibidaTest {
                 ROTEIRO.limitesDeAssunto(), ROTEIRO.fontes(), ROTEIRO.perguntasDisparadoras());
         var completo = ConteudosDeTeste.completo();
         return new ConteudoDoCenario(completo.titulo(), roteiro, completo.curriculo(), completo.faixaEtaria(),
-                completo.duracaoPrevistaMin());
+                completo.duracaoPrevistaMin(), completo.quiz());
     }
 
     private static ConteudoDoCenario comTitulo(ConteudoDoCenario conteudo, String titulo) {
         return new ConteudoDoCenario(titulo, conteudo.roteiro(), conteudo.curriculo(), conteudo.faixaEtaria(),
-                conteudo.duracaoPrevistaMin());
+                conteudo.duracaoPrevistaMin(), conteudo.quiz());
     }
 }

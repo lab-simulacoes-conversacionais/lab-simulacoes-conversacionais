@@ -22,7 +22,8 @@ public enum CampoDoCenario {
     ANO("Ano", conteudo -> umItem(conteudo.curriculo().ano())),
     HABILIDADES("Habilidades BNCC", conteudo -> conteudo.curriculo().habilidades()),
     FAIXA_ETARIA("Faixa etária", conteudo -> umItem(conteudo.faixaEtaria())),
-    DURACAO_PREVISTA("Duração prevista (min)", conteudo -> umItem(conteudo.duracaoPrevistaMin()));
+    DURACAO_PREVISTA("Duração prevista (min)", conteudo -> umItem(conteudo.duracaoPrevistaMin())),
+    QUIZ("Quiz", conteudo -> conteudo.quiz().questoes().stream().map(QuestaoDoQuiz::comoTexto).toList());
 
     private final String rotulo;
     private final Function<ConteudoDoCenario, List<String>> valores;
