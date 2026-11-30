@@ -28,6 +28,28 @@ public interface Sessoes {
      */
     Sessao salvar(Sessao sessao);
 
+    /**
+     * RF-29, RN-28: grava o encerramento num único comando: o status, a data, a nota da participação e os
+     * contadores. Quem chama já travou a sessão ({@link #buscarParaAlterar}) e está na transação do encerramento.
+     *
+     * @param encerrada a sessão já encerrada
+     * @param registro a nota, se houver, e os contadores calculados com a sessão travada
+     */
+    void registrarEncerramento(Sessao encerrada, RegistroDoEncerramento registro);
+
+    /** As respostas do personagem gravadas na sessão, contadas no banco: as bloqueadas não são gravadas. */
+    int contarRespostasDaIa(long sessaoId);
+
+    /**
+     * A resposta do personagem que terminou de chegar depois do encerramento soma 1 em respostas_ia, para o
+     * contador continuar igual às respostas gravadas (Stack, seção 6). Só soma na sessão encerrada que tem os
+     * contadores: a encerrada antes do RF-29 continua sem eles, e não ganha uma contagem solta. Quem chama já
+     * travou a sessão.
+     *
+     * @return se o contador foi somado
+     */
+    boolean somarRespostaDepoisDoEncerramento(long sessaoId);
+
     /** Grava pausa, retomada ou reinício em evento_sessao. */
     void registrar(long sessaoId, EventoDaSessao evento);
 

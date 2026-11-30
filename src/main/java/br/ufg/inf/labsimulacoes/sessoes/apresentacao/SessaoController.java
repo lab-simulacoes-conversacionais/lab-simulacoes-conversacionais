@@ -9,6 +9,7 @@ import br.ufg.inf.labsimulacoes.sessoes.aplicacao.ControlesDaSessao;
 import br.ufg.inf.labsimulacoes.sessoes.aplicacao.InicioDeSessao;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.CenarioSemVersaoAprovada;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.EstadoDaSessao;
+import br.ufg.inf.labsimulacoes.sessoes.dominio.ParticipacaoDaTurma;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.Sessao;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.SessaoJaEncerrada;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.SessaoForaDoEstado;
@@ -148,7 +149,9 @@ class SessaoController {
 
     @PostMapping("/{id}/encerrar")
     String encerrar(@PathVariable long id, HttpServletResponse resposta) {
-        controles.encerrar(id);
+        // Provisório: até a tela pedir a participação da turma (RF-29), encerra sem registrá-la, de forma
+        // explícita, e a sessão fica fora das métricas (RN-28).
+        controles.encerrar(id, ParticipacaoDaTurma.naoRegistrada());
         resposta.setHeader("HX-Redirect", "/sessoes/" + id + "/encerrada");
         return "sessoes/painel :: vazio";
     }

@@ -4,11 +4,13 @@ import br.ufg.inf.labsimulacoes.sessoes.dominio.EstadoDaSessao;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.EstadosDasSessoes;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.MotivoDaPausa;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.MudancaNaSessao;
+import br.ufg.inf.labsimulacoes.sessoes.dominio.ParticipacaoDaTurma;
+import br.ufg.inf.labsimulacoes.sessoes.dominio.RegistroDoEncerramento;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.Sessao;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.SessaoNaoEncontrada;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.Sessoes;
-
 import br.ufg.inf.labsimulacoes.sessoes.dominio.TurmaComSessaoEmAndamento;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Function;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -109,10 +111,19 @@ public class ControlesDaSessao {
      * Encerrada não pode ser reaberta (RN-19). Se a sessão passou dos 50 minutos sem ninguém conferir, a
      * pausa do limite entra antes, e o tempo de conversa fica em 50 minutos (RN-17).
      *
-     * @throws br.ufg.inf.labsimulacoes.sessoes.dominio.SessaoJaEncerrada se já estiver encerrada
+     * <p>RF-29, RN-28: na mesma transação, grava a participação da turma, se o professor a registrou, e os
+     * contadores: as perguntas da turma e as respostas da IA, contadas no banco com a sessão travada, a duração
+     * efetiva e o tempo em pausa, com a pausa aberta fechada no encerramento. Tudo sai num único comando, e o
+     * Redis só é gravado depois da confirmação. Uma resposta que termine de chegar depois disso soma no contador
+     * ao ser gravada ({@link ConversaDaSessao}).
+     *
+     * @param participacao a nota da participação, ou a escolha explícita de não registrá-la
+     * @throws br.ufg.inf.labsimulacoes.sessoes.dominio.SessaoJaEncerrada se já estiver encerrada; nada é
+     *     regravado
      */
     @Transactional
-    public EstadoDaSessao encerrar(long id) {
+    public EstadoDaSessao encerrar(long id, ParticipacaoDaTurma participacao) {
+        Objects.requireNonNull(participacao, "participacao");
         Sessao sessao = leitura.doProfessorLogado(sessoes.buscarParaAlterar(id), id);
         EstadoDaSessao antes = leitura.doBanco(id);
         Optional<MudancaNaSessao> peloTempo = limiteDeTempo.pausarSeChegou(sessao, antes);
@@ -120,8 +131,11 @@ public class ControlesDaSessao {
             sessao = peloTempo.get().sessao();
             antes = antes.aplicar(peloTempo.get().evento());
         }
-        Sessao encerrada = sessoes.salvar(sessao.encerrar(relogio.agora()));
+        Sessao encerrada = sessao.encerrar(relogio.agora());
         EstadoDaSessao depois = antes.encerrar(encerrada.encerradaEm());
+        RegistroDoEncerramento registro = RegistroDoEncerramento.calcular(
+                encerrada, depois, participacao.nota().orElse(null), sessoes.contarRespostasDaIa(id));
+        sessoes.registrarEncerramento(encerrada, registro);
         estados.gravar(depois);
         return depois;
     }
