@@ -1,5 +1,6 @@
 package br.ufg.inf.labsimulacoes.sessoes.aplicacao;
 
+import br.ufg.inf.labsimulacoes.eventos.SessaoEncerrada;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.EstadoDaSessao;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.EstadosDasSessoes;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.MotivoDaPausa;
@@ -13,6 +14,7 @@ import br.ufg.inf.labsimulacoes.sessoes.dominio.TurmaComSessaoEmAndamento;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Function;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -34,18 +36,21 @@ public class ControlesDaSessao {
     private final LeituraDaSessao leitura;
     private final LimiteDeTempo limiteDeTempo;
     private final Relogio relogio;
+    private final ApplicationEventPublisher eventos;
 
     ControlesDaSessao(
             Sessoes sessoes,
             EstadosDasSessoes estados,
             LeituraDaSessao leitura,
             LimiteDeTempo limiteDeTempo,
-            Relogio relogio) {
+            Relogio relogio,
+            ApplicationEventPublisher eventos) {
         this.sessoes = sessoes;
         this.estados = estados;
         this.leitura = leitura;
         this.limiteDeTempo = limiteDeTempo;
         this.relogio = relogio;
+        this.eventos = eventos;
     }
 
     /**
@@ -117,9 +122,13 @@ public class ControlesDaSessao {
      * Redis só é gravado depois da confirmação. Uma resposta que termine de chegar depois disso soma no contador
      * ao ser gravada ({@link ConversaDaSessao}).
      *
+     * <p>Publica {@link SessaoEncerrada} na mesma transação, com os valores gravados, e não recalculados; sem
+     * nota, o engajamento vai nulo. O registro de publicação do Spring Modulith o guarda junto com o
+     * encerramento, então ele só sai se o encerramento for confirmado.
+     *
      * @param participacao a nota da participação, ou a escolha explícita de não registrá-la
      * @throws br.ufg.inf.labsimulacoes.sessoes.dominio.SessaoJaEncerrada se já estiver encerrada; nada é
-     *     regravado
+     *     regravado nem publicado
      */
     @Transactional
     public EstadoDaSessao encerrar(long id, ParticipacaoDaTurma participacao) {
@@ -136,8 +145,25 @@ public class ControlesDaSessao {
         RegistroDoEncerramento registro = RegistroDoEncerramento.calcular(
                 encerrada, depois, participacao.nota().orElse(null), sessoes.contarRespostasDaIa(id));
         sessoes.registrarEncerramento(encerrada, registro);
+        eventos.publishEvent(encerramento(encerrada, registro));
         estados.gravar(depois);
         return depois;
+    }
+
+    /** O evento com os mesmos valores gravados na sessão: só ids, números e datas (RNF-01). */
+    private static SessaoEncerrada encerramento(Sessao encerrada, RegistroDoEncerramento registro) {
+        return new SessaoEncerrada(
+                encerrada.id(),
+                encerrada.versaoId(),
+                encerrada.turmaId(),
+                encerrada.professorId(),
+                registro.comNota() ? registro.nota().valor() : null,
+                registro.perguntasDaTurma(),
+                registro.respostasDaIa(),
+                registro.duracaoEfetivaSeg(),
+                registro.tempoEmPausaSeg(),
+                encerrada.iniciadaEm(),
+                encerrada.encerradaEm());
     }
 
     /**
