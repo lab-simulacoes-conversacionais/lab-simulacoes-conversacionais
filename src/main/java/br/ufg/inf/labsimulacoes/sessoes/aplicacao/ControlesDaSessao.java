@@ -73,7 +73,7 @@ public class ControlesDaSessao {
 
     /**
      * @throws br.ufg.inf.labsimulacoes.sessoes.dominio.SessaoForaDoEstado se já estiver pausada
-     * @throws br.ufg.inf.labsimulacoes.sessoes.dominio.SessaoEncerrada se já estiver encerrada (RN-19)
+     * @throws br.ufg.inf.labsimulacoes.sessoes.dominio.SessaoJaEncerrada se já estiver encerrada (RN-19)
      */
     @Transactional
     public EstadoDaSessao pausar(long id) {
@@ -82,7 +82,7 @@ public class ControlesDaSessao {
 
     /**
      * @throws br.ufg.inf.labsimulacoes.sessoes.dominio.SessaoForaDoEstado se não estiver pausada
-     * @throws br.ufg.inf.labsimulacoes.sessoes.dominio.SessaoEncerrada se já estiver encerrada (RN-19)
+     * @throws br.ufg.inf.labsimulacoes.sessoes.dominio.SessaoJaEncerrada se já estiver encerrada (RN-19)
      * @throws TurmaComSessaoEmAndamento se, durante a pausa, outra sessão tiver começado na turma (RN-10)
      */
     @Transactional
@@ -98,7 +98,7 @@ public class ControlesDaSessao {
     /**
      * Limpa a tela; perguntas e respostas continuam no registro da sessão (RN-19).
      *
-     * @throws br.ufg.inf.labsimulacoes.sessoes.dominio.SessaoEncerrada se já estiver encerrada
+     * @throws br.ufg.inf.labsimulacoes.sessoes.dominio.SessaoJaEncerrada se já estiver encerrada
      */
     @Transactional
     public EstadoDaSessao reiniciar(long id) {
@@ -109,7 +109,7 @@ public class ControlesDaSessao {
      * Encerrada não pode ser reaberta (RN-19). Se a sessão passou dos 50 minutos sem ninguém conferir, a
      * pausa do limite entra antes, e o tempo de conversa fica em 50 minutos (RN-17).
      *
-     * @throws br.ufg.inf.labsimulacoes.sessoes.dominio.SessaoEncerrada se já estiver encerrada
+     * @throws br.ufg.inf.labsimulacoes.sessoes.dominio.SessaoJaEncerrada se já estiver encerrada
      */
     @Transactional
     public EstadoDaSessao encerrar(long id) {

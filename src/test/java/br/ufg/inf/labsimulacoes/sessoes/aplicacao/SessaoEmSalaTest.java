@@ -11,7 +11,7 @@ import br.ufg.inf.labsimulacoes.sessoes.dominio.EstadoDaSessao;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.EstadosDasSessoes;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.MotivoDaPausa;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.Sessao;
-import br.ufg.inf.labsimulacoes.sessoes.dominio.SessaoEncerrada;
+import br.ufg.inf.labsimulacoes.sessoes.dominio.SessaoJaEncerrada;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.SessaoForaDoEstado;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.SessaoNaoEncontrada;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.StatusDaSessao;
@@ -200,10 +200,10 @@ class SessaoEmSalaTest {
         assertThat(encerrada.tempoEmPausa()).isPositive();
         assertThat(jdbc.queryForObject("SELECT encerrada_em IS NOT NULL FROM sessao WHERE id = ?", Boolean.class, id))
                 .isTrue();
-        assertThatThrownBy(() -> controles.retomar(id)).isInstanceOf(SessaoEncerrada.class);
-        assertThatThrownBy(() -> controles.pausar(id)).isInstanceOf(SessaoEncerrada.class);
-        assertThatThrownBy(() -> controles.reiniciar(id)).isInstanceOf(SessaoEncerrada.class);
-        assertThatThrownBy(() -> controles.encerrar(id)).isInstanceOf(SessaoEncerrada.class);
+        assertThatThrownBy(() -> controles.retomar(id)).isInstanceOf(SessaoJaEncerrada.class);
+        assertThatThrownBy(() -> controles.pausar(id)).isInstanceOf(SessaoJaEncerrada.class);
+        assertThatThrownBy(() -> controles.reiniciar(id)).isInstanceOf(SessaoJaEncerrada.class);
+        assertThatThrownBy(() -> controles.encerrar(id)).isInstanceOf(SessaoJaEncerrada.class);
         assertThat(controles.estado(id).status()).isEqualTo(StatusDaSessao.ENCERRADA);
     }
 

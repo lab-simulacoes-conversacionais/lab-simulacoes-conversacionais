@@ -66,7 +66,7 @@ public record Sessao(
      * ser respondida e até o limite guardado no início (RN-18). Reiniciar não zera a contagem (RN-19).
      *
      * @param estado o estado atual da sessão, com as perguntas feitas e a tela
-     * @throws SessaoEncerrada se a sessão já terminou (RN-19)
+     * @throws SessaoJaEncerrada se a sessão já terminou (RN-19)
      * @throws SessaoForaDoEstado se ela estiver pausada
      * @throws PerguntaSemResposta se a pergunta anterior ainda espera a resposta
      * @throws LimiteDePerguntasAtingido se a turma já fez todas as perguntas (RN-18)
@@ -90,7 +90,7 @@ public record Sessao(
      * O personagem só responde com a sessão em andamento: depois de uma pausa, quem decide continuar é o
      * professor (RN-17, RN-20).
      *
-     * @throws SessaoEncerrada se a sessão já terminou (RN-19)
+     * @throws SessaoJaEncerrada se a sessão já terminou (RN-19)
      * @throws SessaoForaDoEstado se ela estiver pausada
      */
     public void aceitarResposta() {
@@ -98,7 +98,7 @@ public record Sessao(
     }
 
     /**
-     * @throws SessaoEncerrada se a sessão já terminou (RN-19)
+     * @throws SessaoJaEncerrada se a sessão já terminou (RN-19)
      * @throws SessaoForaDoEstado se ela já estiver pausada
      */
     public MudancaNaSessao pausar(MotivoDaPausa motivo, Instant em) {
@@ -169,7 +169,7 @@ public record Sessao(
      * Vale para qualquer motivo de pausa: depois de um bloqueio, do limite de 50 minutos ou de uma
      * suspensão, quem decide continuar é o professor (RN-17, RN-20, RN-25).
      *
-     * @throws SessaoEncerrada se a sessão já terminou (RN-19)
+     * @throws SessaoJaEncerrada se a sessão já terminou (RN-19)
      * @throws SessaoForaDoEstado se ela não estiver pausada
      */
     public MudancaNaSessao retomar(Instant em) {
@@ -181,7 +181,7 @@ public record Sessao(
      * Não muda o estado: marca o ponto de corte a partir do qual a tela e o histórico enviado à IA
      * recomeçam. O que já aconteceu continua no registro da sessão (RN-19).
      *
-     * @throws SessaoEncerrada se a sessão já terminou
+     * @throws SessaoJaEncerrada se a sessão já terminou
      */
     public MudancaNaSessao reiniciar(Instant em) {
         exigirAberta("reiniciar");
@@ -192,7 +192,7 @@ public record Sessao(
      * Encerra a sessão, pausada ou não. Encerrada não pode ser reaberta: para continuar o tema,
      * inicia-se outra sessão (RN-19).
      *
-     * @throws SessaoEncerrada se ela já tiver sido encerrada
+     * @throws SessaoJaEncerrada se ela já tiver sido encerrada
      */
     public Sessao encerrar(Instant em) {
         Objects.requireNonNull(em, "em");
@@ -209,7 +209,7 @@ public record Sessao(
 
     private void exigirAberta(String acao) {
         if (status == StatusDaSessao.ENCERRADA) {
-            throw new SessaoEncerrada(id, acao);
+            throw new SessaoJaEncerrada(id, acao);
         }
     }
 

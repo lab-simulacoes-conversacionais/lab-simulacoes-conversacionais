@@ -33,7 +33,7 @@ import br.ufg.inf.labsimulacoes.sessoes.dominio.MotivoDaPausa;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.PerguntaBloqueada;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.PerguntaSemResposta;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.RespostaEmAndamento;
-import br.ufg.inf.labsimulacoes.sessoes.dominio.SessaoEncerrada;
+import br.ufg.inf.labsimulacoes.sessoes.dominio.SessaoJaEncerrada;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.SessaoForaDoEstado;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.StatusDaSessao;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -327,7 +327,7 @@ class ConversaEmSalaTest {
     void sessaoEncerradaNaoRecebePergunta() {
         controles.encerrar(sessao);
 
-        assertThatThrownBy(() -> conversa.enviarPergunta(sessao, "Oi")).isInstanceOf(SessaoEncerrada.class);
+        assertThatThrownBy(() -> conversa.enviarPergunta(sessao, "Oi")).isInstanceOf(SessaoJaEncerrada.class);
     }
 
     @Test

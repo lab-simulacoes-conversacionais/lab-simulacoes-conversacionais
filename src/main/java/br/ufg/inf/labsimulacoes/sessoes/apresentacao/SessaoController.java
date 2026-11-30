@@ -10,7 +10,7 @@ import br.ufg.inf.labsimulacoes.sessoes.aplicacao.InicioDeSessao;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.CenarioSemVersaoAprovada;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.EstadoDaSessao;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.Sessao;
-import br.ufg.inf.labsimulacoes.sessoes.dominio.SessaoEncerrada;
+import br.ufg.inf.labsimulacoes.sessoes.dominio.SessaoJaEncerrada;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.SessaoForaDoEstado;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.SessaoNaoEncontrada;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.StatusDaSessao;
@@ -182,7 +182,7 @@ class SessaoController {
                 "A sessão já estava assim. A tela foi atualizada; tente de novo se precisar.");
     }
 
-    @ExceptionHandler(SessaoEncerrada.class)
+    @ExceptionHandler(SessaoJaEncerrada.class)
     ModelAndView sessaoEncerrada(HttpServletResponse resposta) {
         return ConversaController.aviso(resposta, HttpStatus.CONFLICT,
                 "A sessão foi encerrada. Para continuar o tema, inicie uma nova sessão.");
