@@ -6,10 +6,13 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataAccessException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -96,12 +99,59 @@ class EsquemaBaseTest {
                 .isInstanceOf(DataAccessException.class);
     }
 
+    /**
+     * RN-28: de 1 a 5. A sessão é encerrada para a recusa vir da faixa, e não da regra de só a encerrada ter
+     * engajamento. Cada valor roda numa execução própria, porque o primeiro comando recusado aborta a transação.
+     */
+    @ParameterizedTest
+    @ValueSource(ints = {0, 6})
+    void engajamentoVaiDeUmACinco(int engajamento) {
+        assertThatThrownBy(() -> inserirSessao("ENCERRADA", null, true, engajamento))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("sessao_engajamento_check");
+    }
+
+    /** RF-29, RN-28: a participação da turma é registrada no encerramento; a sessão aberta não a tem. */
     @Test
-    void engajamentoVaiDeUmACinco() {
+    void sessaoEmAndamentoNaoTemEngajamento() {
+        assertThatThrownBy(() -> inserirSessao("EM_ANDAMENTO", null, false, 3))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("ck_sessao_engajamento_so_encerrada");
+    }
+
+    @Test
+    void sessaoPausadaNaoTemEngajamento() {
+        assertThatThrownBy(() -> inserirSessao("PAUSADA", "MANUAL", false, 3))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("ck_sessao_engajamento_so_encerrada");
+    }
+
+    /** A sessão aberta também não ganha engajamento depois, por UPDATE. */
+    @Test
+    void engajamentoNaoEntraNaSessaoAbertaPorAtualizacao() {
         long sessao = inserirSessao(turma);
 
-        assertThatThrownBy(() -> jdbc.update("UPDATE sessao SET engajamento = 6 WHERE id = ?", sessao))
-                .isInstanceOf(DataAccessException.class);
+        assertThatThrownBy(() -> jdbc.update("UPDATE sessao SET engajamento = 3 WHERE id = ?", sessao))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("ck_sessao_engajamento_so_encerrada");
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {1, 3, 5})
+    void sessaoEncerradaAceitaEngajamento(int engajamento) {
+        long sessao = inserirSessao("ENCERRADA", null, true, engajamento);
+
+        assertThat(jdbc.queryForObject("SELECT engajamento FROM sessao WHERE id = ?", Integer.class, sessao))
+                .isEqualTo(engajamento);
+    }
+
+    /** RN-28: a nota é opcional; a sessão encerrada sem ela é gravada e fica fora das métricas. */
+    @Test
+    void sessaoEncerradaSemEngajamentoEAceita() {
+        long sessao = inserirSessao("ENCERRADA", null, true, null);
+
+        assertThat(jdbc.queryForObject("SELECT engajamento FROM sessao WHERE id = ?", Integer.class, sessao))
+                .isNull();
     }
 
     @Test
@@ -217,6 +267,15 @@ class EsquemaBaseTest {
         return id("""
                 INSERT INTO sessao (professor_id, turma_id, cenario_versao_id)
                 VALUES (?, ?, ?) RETURNING id""", usuario, idTurma, versao);
+    }
+
+    /** Uma sessão já no status dado, na turma dos dados base, com ou sem engajamento. */
+    private long inserirSessao(String status, String motivoDaPausa, boolean encerrada, Integer engajamento) {
+        return id("""
+                INSERT INTO sessao (professor_id, turma_id, cenario_versao_id, status, motivo_pausa, encerrada_em,
+                                    engajamento)
+                VALUES (?, ?, ?, ?, ?, CASE WHEN ? THEN now() END, ?) RETURNING id""",
+                usuario, turma, versao, status, motivoDaPausa, encerrada, engajamento);
     }
 
     private long inserirLog() {
