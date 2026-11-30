@@ -131,6 +131,27 @@ class SessoesJdbcTest {
                 .isNull();
     }
 
+    /** O resumo lê o registro gravado; a sessão aberta e a encerrada antes do RF-29 não têm registro. */
+    @Test
+    void registroDoEncerramentoELidoComoFoiGravado() {
+        Sessao aberta = sessoes.salvar(Sessao.iniciar(professor, turma, versao, 40, AGORA));
+        assertThat(sessoes.registroDoEncerramento(aberta.id())).as("aberta").isEmpty();
+
+        var comNota = new RegistroDoEncerramento(new NotaDeEngajamento(2), 4, 3, 900, 120);
+        sessoes.registrarEncerramento(aberta.encerrar(AGORA.plusSeconds(1020)), comNota);
+        assertThat(sessoes.registroDoEncerramento(aberta.id())).contains(comNota);
+
+        Sessao semNota = sessoes.salvar(Sessao.iniciar(professor, dados.turma(), versao, 40, AGORA));
+        var semRegistro = new RegistroDoEncerramento(null, 0, 0, 60, 0);
+        sessoes.registrarEncerramento(semNota.encerrar(AGORA.plusSeconds(60)), semRegistro);
+        assertThat(sessoes.registroDoEncerramento(semNota.id())).contains(semRegistro);
+
+        Sessao antiga = sessoes.salvar(Sessao.iniciar(professor, dados.turma(), versao, 40, AGORA));
+        sessoes.salvar(antiga.encerrar(AGORA.plusSeconds(60)));
+        assertThat(sessoes.registroDoEncerramento(antiga.id())).as("antes do RF-29").isEmpty();
+        assertThat(sessoes.registroDoEncerramento(-1)).as("inexistente").isEmpty();
+    }
+
     @Test
     void contaSoAsRespostasDaIa() {
         Sessao salva = sessoes.salvar(Sessao.iniciar(professor, turma, versao, 40, AGORA));

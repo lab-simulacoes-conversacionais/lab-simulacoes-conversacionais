@@ -79,6 +79,16 @@ public class ControlesDaSessao {
     }
 
     /**
+     * RF-29: o que ficou gravado no encerramento, para o resumo, sem recalcular. Vazio na sessão aberta e na
+     * encerrada antes do RF-29, que não tem contadores (RN-10: só o professor da sessão o vê).
+     */
+    @Transactional(readOnly = true)
+    public Optional<RegistroDoEncerramento> registroDoEncerramento(long id) {
+        leitura.doProfessorLogado(sessoes.buscar(id), id);
+        return sessoes.registroDoEncerramento(id);
+    }
+
+    /**
      * @throws br.ufg.inf.labsimulacoes.sessoes.dominio.SessaoForaDoEstado se já estiver pausada
      * @throws br.ufg.inf.labsimulacoes.sessoes.dominio.SessaoJaEncerrada se já estiver encerrada (RN-19)
      */

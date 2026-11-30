@@ -1,6 +1,8 @@
 package br.ufg.inf.labsimulacoes.sessoes.dominio;
 
+import java.util.List;
 import java.util.Optional;
+import java.util.stream.IntStream;
 
 /**
  * RN-28: a participação da turma que o professor registra ao encerrar a sessão, de 1 a 5. Os requisitos dão
@@ -21,6 +23,11 @@ public record NotaDeEngajamento(int valor) {
         if (valor < MINIMA || valor > MAXIMA) {
             throw new NotaDeEngajamentoInvalida(valor);
         }
+    }
+
+    /** A escala inteira, de 1 a 5, na ordem: as opções que a tela do encerramento oferece. */
+    public static List<NotaDeEngajamento> todas() {
+        return IntStream.rangeClosed(MINIMA, MAXIMA).mapToObj(NotaDeEngajamento::new).toList();
     }
 
     /** O nome do ponto da escala no RN-28; vazio no 2 e no 4, que ficam entre os pontos nomeados. */

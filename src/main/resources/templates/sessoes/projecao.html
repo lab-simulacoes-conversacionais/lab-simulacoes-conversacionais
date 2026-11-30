@@ -71,21 +71,8 @@
       <h2 id="encerramento-titulo">Encerrar esta sessão?</h2>
       <button class="icon-button" type="button" data-fechar aria-label="Fechar">×</button>
     </div>
-    <div class="modal-body">
-      <div class="danger-callout">
-        <span aria-hidden="true">!</span>
-        <div>
-          <strong>Esta ação é irreversível.</strong>
-          <p>Depois de encerrar, a turma não pode fazer novas perguntas. A conversa continua registrada.</p>
-        </div>
-      </div>
-    </div>
-    <div class="modal-footer">
-      <button class="btn btn-ghost" type="button" data-fechar>Continuar conversa</button>
-      <button class="btn btn-danger" type="button" th:hx-post="@{/sessoes/{id}/encerrar(id=${tela.id})}" hx-swap="none">
-        Encerrar sessão
-      </button>
-    </div>
+    <!-- RF-29: a participação da turma (1 a 5) ou o encerramento sem registrá-la; único caminho que encerra. -->
+    <form th:replace="~{sessoes/encerramento :: formulario}"></form>
   </dialog>
 
   <!-- Os avisos neutros que a tela põe na conversa quando a resposta não vem (#43). -->

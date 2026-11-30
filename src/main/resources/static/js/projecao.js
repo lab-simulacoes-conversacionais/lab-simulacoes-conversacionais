@@ -35,12 +35,18 @@
   });
 
   // ---------------------------------------------------------------------------------------------
-  // Modais, como no protótipo: encerrar pede confirmação; sinalizar erro (RF-23) abre o formulário da
+  // Modais, como no protótipo: encerrar pede a participação da turma (RF-29), ou o encerramento sem
+  // registrá-la, e é o único caminho que encerra; sinalizar erro (RF-23) abre o formulário da
   // última resposta, que o HTMX do botão traz do servidor enquanto o modal mostra que está carregando.
   // ---------------------------------------------------------------------------------------------
   const CARREGANDO = conteudoDaSinalizacao.innerHTML;
   tela.addEventListener("click", (evento) => {
-    if (evento.target.closest("[data-abrir-encerramento]")) encerramento.showModal();
+    // RF-29: o foco vai para a participação da turma (a marcada, ou a primeira); as setas trocam a opção.
+    if (evento.target.closest("[data-abrir-encerramento]")) {
+      encerramento.showModal();
+      const opcoes = encerramento.querySelectorAll("input[name='nota']");
+      ([...opcoes].find((opcao) => opcao.checked) ?? opcoes[0])?.focus();
+    }
     if (evento.target.closest("[data-abrir-sinalizacao]")) {
       conteudoDaSinalizacao.innerHTML = CARREGANDO;
       sinalizacao.showModal();

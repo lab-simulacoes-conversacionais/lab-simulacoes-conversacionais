@@ -25,6 +25,12 @@ class NotaDeEngajamentoTest {
                         + valor + " (RN-28)");
     }
 
+    /** As opções da tela do encerramento: a escala inteira, em ordem. */
+    @Test
+    void todasVaoDeUmACincoEmOrdem() {
+        assertThat(NotaDeEngajamento.todas()).extracting(NotaDeEngajamento::valor).containsExactly(1, 2, 3, 4, 5);
+    }
+
     /** Os três pontos que o RN-28 nomeia; o 2 e o 4 ficam entre eles. */
     @Test
     void rotulosDoRn28() {

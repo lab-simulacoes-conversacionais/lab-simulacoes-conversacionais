@@ -37,6 +37,13 @@ public interface Sessoes {
      */
     void registrarEncerramento(Sessao encerrada, RegistroDoEncerramento registro);
 
+    /**
+     * O que foi gravado no encerramento, para o resumo da sessão: a nota, se houver, e os contadores, como estão
+     * no banco, inclusive a resposta somada depois do encerramento. Vazio se a sessão não existir, ainda não foi
+     * encerrada ou foi encerrada antes do RF-29, sem contadores.
+     */
+    Optional<RegistroDoEncerramento> registroDoEncerramento(long sessaoId);
+
     /** As respostas do personagem gravadas na sessão, contadas no banco: as bloqueadas não são gravadas. */
     int contarRespostasDaIa(long sessaoId);
 
