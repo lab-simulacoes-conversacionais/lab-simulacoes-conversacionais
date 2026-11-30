@@ -16,6 +16,25 @@ A aplicação aplica as migrations ao iniciar e fica em <http://localhost:8080>.
 
 Para parar, use `docker compose down`. Para apagar também os dados do banco, use `docker compose down -v`. Se alguma porta já estiver em uso, copie `.env.example` para `.env` e troque o valor.
 
+### Dados de exemplo
+
+No perfil `local`, a aplicação cria ao subir usuários e turmas de exemplo, para testar sem cadastrar nada antes. Todos usam a senha `lab-local-2026`:
+
+| E-mail | Perfis |
+| --- | --- |
+| `admin@lab.local` | Administrador |
+| `professora@lab.local` | Professor |
+| `professor@lab.local` | Professor |
+| `curadora@lab.local` | Curador |
+| `professor.curador@lab.local` | Professor e Curador (não aprova o que criou, RN-36) |
+
+As turmas são da "Escola de Exemplo": 6º ano A (matutino), 8º ano A (matutino), 8º ano B (vespertino) e 9º ano A (vespertino).
+
+- **Só o que falta:** cada subida cria só os usuários e as turmas que ainda não existem, pelo e-mail e pela identificação da turma. O que você alterar não é desfeito. Para voltar ao começo, apague o banco com `docker compose down -v`.
+- **Só na máquina de cada pessoa:** o `DadosDeExemplo` existe só no perfil `local` e nunca roda no `prod`. A senha é conhecida de todos e não protege nada; por isso é a única que fica no repositório.
+- **Como mudar:** `DADOS_EXEMPLO=false` desliga a criação e `DADOS_EXEMPLO_SENHA` troca a senha dos usuários criados daí em diante. Os testes desligam os dados de exemplo e criam os próprios.
+- **Log:** cada usuário criado gera uma linha `ALTERAR_PERFIS` no log de auditoria, como no cadastro pelo administrador (RN-35).
+
 ### Desenvolvendo fora do Docker
 
 Também é preciso ter o **JDK 21** com `JAVA_HOME` configurado. Não é preciso instalar o Maven, porque o projeto traz o Maven Wrapper. Os testes usam Testcontainers, então o Docker precisa estar rodando.
@@ -33,7 +52,7 @@ Também é preciso ter o **JDK 21** com `JAVA_HOME` configurado. Não é preciso
 | `local` | Padrão, quando nenhum perfil é informado | Valores padrão que combinam com o `docker-compose.yml` |
 | `prod` | Nas VMs de homologação e do piloto, com `SPRING_PROFILES_ACTIVE=prod` | Só variáveis de ambiente, sem valores padrão: `DB_URL`, `DB_USER`, `DB_PASSWORD`, `REDIS_HOST`, `REDIS_PORT` e `REDIS_PASSWORD` |
 
-Senhas e chaves nunca entram no repositório. Valores pessoais ficam no `.env`, que o Git ignora.
+Senhas e chaves nunca entram no repositório. A exceção é a senha dos [dados de exemplo](#dados-de-exemplo), que só valem no perfil `local`. Valores pessoais ficam no `.env`, que o Git ignora.
 
 A variável `SESSAO_INATIVIDADE` vale nos dois perfis e define o tempo sem atividade até a sessão expirar. O padrão é `60m`, maior que uma hora-aula, e a menor unidade é o minuto.
 
@@ -62,7 +81,7 @@ O `AutorizacaoDosCasosDeUsoTest` falha o build se um método público de um `@Se
 
 ### Primeiro administrador
 
-Só um administrador cadastra usuários, então o primeiro é criado ao subir, a partir de `ADMIN_INICIAL_EMAIL` e `ADMIN_INICIAL_SENHA`, que valem nos dois perfis. Se já houver um administrador ativo, as variáveis são ignoradas e podem ser removidas. Sem elas, a aplicação sobe normalmente, sem administrador, e registra um aviso.
+Só um administrador cadastra usuários, então o primeiro é criado ao subir, a partir de `ADMIN_INICIAL_EMAIL` e `ADMIN_INICIAL_SENHA`, que valem nos dois perfis. No perfil `local`, os [dados de exemplo](#dados-de-exemplo) já trazem o `admin@lab.local`. Se já houver um administrador ativo, as variáveis são ignoradas e podem ser removidas. Sem elas, a aplicação sobe normalmente, sem administrador, e registra um aviso.
 
 ### CSRF nas requisições HTMX
 
