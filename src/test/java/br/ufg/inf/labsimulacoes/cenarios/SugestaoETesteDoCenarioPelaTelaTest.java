@@ -18,15 +18,19 @@ import br.ufg.inf.labsimulacoes.cenarios.dominio.Habilidades;
 import br.ufg.inf.labsimulacoes.ia.AdaptadorDeIa;
 import br.ufg.inf.labsimulacoes.ia.FalhaNoProvedorDeIa;
 import br.ufg.inf.labsimulacoes.ia.PedidoDeFala;
+import br.ufg.inf.labsimulacoes.ia.QuestaoSugerida;
+import br.ufg.inf.labsimulacoes.ia.QuizSugerido;
 import br.ufg.inf.labsimulacoes.ia.RespostaDoPersonagem;
 import br.ufg.inf.labsimulacoes.ia.ResultadoDaModeracao;
 import br.ufg.inf.labsimulacoes.ia.RoteiroSugerido;
 import br.ufg.inf.labsimulacoes.ia.SugestaoDeCenario;
+import br.ufg.inf.labsimulacoes.ia.SugestaoDeQuiz;
 import java.io.IOException;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Pattern;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -82,6 +86,11 @@ class SugestaoETesteDoCenarioPelaTelaTest {
                 List.of("O que você sentiu no primeiro voo?"),
                 "13 a 14 anos",
                 20), metadados()));
+        when(adaptador.sugerirQuiz(any())).thenAnswer(chamada -> new SugestaoDeQuiz(new QuizSugerido(
+                IntStream.rangeClosed(1, 3)
+                        .mapToObj(n -> new QuestaoSugerida("Questão " + n + " sobre o 14-bis?", HABILIDADE,
+                                List.of("Certa " + n, "Errada A" + n, "Errada B" + n, "Errada C" + n), 0))
+                        .toList()), metadados()));
         when(adaptador.moderar(anyString())).thenAnswer(chamada -> ((String) chamada.getArgument(0)).contains(IMPROPRIO)
                 ? new ResultadoDaModeracao(true, List.of("violence"))
                 : ResultadoDaModeracao.aprovado());

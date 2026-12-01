@@ -33,6 +33,8 @@ import br.ufg.inf.labsimulacoes.ia.QuizSugerido;
 import br.ufg.inf.labsimulacoes.ia.RoteiroSugerido;
 import br.ufg.inf.labsimulacoes.ia.SugestaoDeCenario;
 import br.ufg.inf.labsimulacoes.ia.SugestaoDeQuiz;
+import br.ufg.inf.labsimulacoes.ia.TextoComDadoPessoal;
+import br.ufg.inf.labsimulacoes.ia.TipoDeDadoPessoal;
 import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
@@ -194,6 +196,28 @@ class SugestaoDeCenariosTest {
         Cenario sugerido = sugestao.sugerir(PEDIDO);
 
         assertThat(sugerido.versao().conteudo().quiz().temQuestoes()).isFalse();
+    }
+
+    /** RN-13: um dado pessoal que a IA inventou no roteiro barra só o quiz; o rascunho é salvo sem ele. */
+    @Test
+    void dadoPessoalNoRoteiroSalvaORascunhoSemQuiz() {
+        when(adaptador.sugerirQuiz(any())).thenThrow(new TextoComDadoPessoal(TipoDeDadoPessoal.TELEFONE));
+        logar(PROFESSORA, "ROLE_PROFESSOR");
+
+        Cenario sugerido = sugestao.sugerir(PEDIDO);
+
+        assertThat(sugerido.versao().conteudo().quiz().temQuestoes()).isFalse();
+    }
+
+    /** Um erro fora dos esperados é bug: chega a quem chamou, em vez de virar um rascunho sem quiz. */
+    @Test
+    void erroInesperadoNoQuizNaoEEscondido() {
+        when(adaptador.sugerirQuiz(any())).thenThrow(new IllegalStateException("bug no mapeamento"));
+        logar(PROFESSORA, "ROLE_PROFESSOR");
+
+        assertThatThrownBy(() -> sugestao.sugerir(PEDIDO)).isInstanceOf(IllegalStateException.class);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM cenario WHERE autor_id = ?", Integer.class, professora))
+                .isZero();
     }
 
     @Test
