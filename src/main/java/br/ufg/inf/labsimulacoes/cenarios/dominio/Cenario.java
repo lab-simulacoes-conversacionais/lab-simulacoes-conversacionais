@@ -98,8 +98,8 @@ public record Cenario(
         exigirRascunho();
         ConteudoDoCenario conteudo = versao.conteudo();
         if (conteudo.quiz().temQuestoes()) {
-            throw new SugestaoDeQuizNaoPermitida("O rascunho já tem um quiz. Para pedir outro à IA, apague as"
-                    + " questões e salve o rascunho antes, porque a sugestão não substitui o que você escreveu.");
+            throw new SugestaoDeQuizNaoPermitida("O rascunho já tem um quiz. A IA só sugere o quiz de um rascunho"
+                    + " sem questões, para não substituir o que já existe.");
         }
         if (conteudo.curriculo().habilidades().isEmpty()) {
             throw new SugestaoDeQuizNaoPermitida(

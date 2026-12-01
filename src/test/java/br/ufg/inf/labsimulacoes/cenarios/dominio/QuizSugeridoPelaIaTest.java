@@ -168,7 +168,9 @@ class QuizSugeridoPelaIaTest {
 
         assertThatThrownBy(() -> comQuiz.exigirSugestaoDeQuiz(PROFESSORA))
                 .isInstanceOf(SugestaoDeQuizNaoPermitida.class)
-                .hasMessageContaining("já tem um quiz");
+                .hasMessageContaining("já tem um quiz")
+                // A tela de cadastro do quiz é a da #53: até lá, o autor não tem como apagar as questões.
+                .hasMessageNotContaining("apague");
         assertThatThrownBy(() -> comQuiz.comQuizSugerido(PROFESSORA, quizSugerido()))
                 .isInstanceOf(SugestaoDeQuizNaoPermitida.class);
     }
