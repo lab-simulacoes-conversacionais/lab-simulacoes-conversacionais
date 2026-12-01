@@ -69,9 +69,31 @@ public record Sessao(
                 StatusDaSessao.EM_ANDAMENTO, null, em, null);
     }
 
+    /**
+     * RF-30: a sessão de controle, uma aula expositiva sem simulação, também começa em andamento e segue os
+     * mesmos controles e o mesmo encerramento (RF-29), mas sem conversa. Ela fica ligada à versão vigente do
+     * cenário, para aplicar o mesmo quiz da simulação (RN-30).
+     *
+     * @param questoesDoQuiz quantas questões o quiz da versão tem
+     * @throws VersaoSemQuiz se a versão não tiver quiz, porque a sessão de controle não teria o que comparar
+     */
+    public static Sessao iniciarControle(
+            long professorId, long turmaId, long versaoId, int questoesDoQuiz, int limiteDePerguntas, Instant em) {
+        if (questoesDoQuiz < 1) {
+            throw new VersaoSemQuiz(versaoId);
+        }
+        return new Sessao(null, professorId, turmaId, versaoId, TipoDaSessao.CONTROLE, limiteDePerguntas,
+                StatusDaSessao.EM_ANDAMENTO, null, em, null);
+    }
+
     public Sessao comId(long novoId) {
         return new Sessao(novoId, professorId, turmaId, versaoId, tipo, limiteDePerguntas, status, motivoDaPausa,
                 iniciadaEm, encerradaEm);
+    }
+
+    /** RF-30: a sessão de controle é uma aula expositiva, sem conversa com o personagem. */
+    public boolean controle() {
+        return tipo == TipoDaSessao.CONTROLE;
     }
 
     /** RN-10: a sessão é do professor que a iniciou, e só ele a controla. */
@@ -84,12 +106,14 @@ public record Sessao(
      * ser respondida e até o limite guardado no início (RN-18). Reiniciar não zera a contagem (RN-19).
      *
      * @param estado o estado atual da sessão, com as perguntas feitas e a tela
+     * @throws SessaoSemConversa se a sessão for de controle (RF-30)
      * @throws SessaoJaEncerrada se a sessão já terminou (RN-19)
      * @throws SessaoForaDoEstado se ela estiver pausada
      * @throws PerguntaSemResposta se a pergunta anterior ainda espera a resposta
      * @throws LimiteDePerguntasAtingido se a turma já fez todas as perguntas (RN-18)
      */
     public void aceitarPergunta(EstadoDaSessao estado) {
+        exigirConversa();
         exigir(StatusDaSessao.EM_ANDAMENTO, "enviar pergunta para");
         if (estado.perguntaPendente().isPresent()) {
             throw new PerguntaSemResposta(id);
@@ -108,10 +132,12 @@ public record Sessao(
      * O personagem só responde com a sessão em andamento: depois de uma pausa, quem decide continuar é o
      * professor (RN-17, RN-20).
      *
+     * @throws SessaoSemConversa se a sessão for de controle (RF-30)
      * @throws SessaoJaEncerrada se a sessão já terminou (RN-19)
      * @throws SessaoForaDoEstado se ela estiver pausada
      */
     public void aceitarResposta() {
+        exigirConversa();
         exigir(StatusDaSessao.EM_ANDAMENTO, "responder na");
     }
 
@@ -142,12 +168,13 @@ public record Sessao(
     /**
      * O cenário foi suspenso pelas regras de gravidade durante a aula (RN-25). A sessão em andamento pausa com
      * o motivo {@link MotivoDaPausa#CENARIO_SUSPENSO}; o professor encerra ou retoma depois de corrigir o erro
-     * com a turma. A pausada e a encerrada ficam como estão.
+     * com a turma. A pausada e a encerrada ficam como estão. A sessão de controle também: ela não mostra nada
+     * gerado pela IA, então não há erro a corrigir com a turma (RF-30).
      *
-     * @return a pausa, ou vazio se a sessão não estava em andamento
+     * @return a pausa, ou vazio se a sessão não estava em andamento ou é de controle
      */
     public Optional<MudancaNaSessao> suspenderCenario(Instant em) {
-        return status == StatusDaSessao.EM_ANDAMENTO
+        return status == StatusDaSessao.EM_ANDAMENTO && !controle()
                 ? Optional.of(pausar(MotivoDaPausa.CENARIO_SUSPENSO, em))
                 : Optional.empty();
     }
@@ -165,11 +192,14 @@ public record Sessao(
      *
      * @param estado o estado atual da sessão, com as pausas já feitas
      * @param agora o momento da conferência
-     * @return a pausa, ou vazio se a sessão não está em andamento, não chegou aos 50 minutos ou já pausou
-     *     por isso antes
+     * <p>A sessão de controle não pausa pelo tempo: o limite existe para interromper a conversa com o
+     * personagem, que ela não tem (RF-30).
+     *
+     * @return a pausa, ou vazio se a sessão não está em andamento, é de controle, não chegou aos 50 minutos
+     *     ou já pausou por isso antes
      */
     public Optional<MudancaNaSessao> pausarNoLimiteDeTempo(EstadoDaSessao estado, Instant agora) {
-        if (status != StatusDaSessao.EM_ANDAMENTO || estado.limiteDeTempoAtingido()) {
+        if (status != StatusDaSessao.EM_ANDAMENTO || controle() || estado.limiteDeTempoAtingido()) {
             return Optional.empty();
         }
         Duration excedente = estado.tempoDeConversaAte(agora).minus(LIMITE_DE_TEMPO);
@@ -289,6 +319,12 @@ public record Sessao(
         Objects.requireNonNull(agora, "agora");
         Objects.requireNonNull(semAtividade, "semAtividade");
         return ultimoRegistro(estado).isBefore(agora.minus(semAtividade));
+    }
+
+    private void exigirConversa() {
+        if (controle()) {
+            throw new SessaoSemConversa(id);
+        }
     }
 
     private void exigir(StatusDaSessao esperado, String acao) {
