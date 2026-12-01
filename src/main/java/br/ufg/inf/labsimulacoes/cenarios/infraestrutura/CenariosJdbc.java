@@ -488,7 +488,7 @@ class CenariosJdbc implements Cenarios {
                 curriculo,
                 linha.getString("faixa_etaria"),
                 linha.getObject("duracao_prevista_min", Integer.class),
-                quizzes.deJson(linha.getString("quiz")));
+                quizzes.daLinha(linha));
         Long aprovadoPor = linha.getObject("aprovado_por_id", Long.class);
         Aprovacao aprovacao = aprovadoPor == null ? null : new Aprovacao(aprovadoPor, instante(linha, "aprovado_em"));
         return new VersaoDoCenario(
