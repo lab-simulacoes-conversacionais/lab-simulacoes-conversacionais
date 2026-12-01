@@ -8,6 +8,7 @@ import br.ufg.inf.labsimulacoes.sessoes.DadosDeSessao;
 import br.ufg.inf.labsimulacoes.sessoes.DadosDeSessao.VersaoNoBanco;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.EstadoDaSessao;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.MotivoDaPausa;
+import br.ufg.inf.labsimulacoes.sessoes.dominio.ParticipacaoDaTurma;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.SessaoForaDoEstado;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.StatusDaSessao;
 import java.sql.Timestamp;
@@ -158,7 +159,7 @@ class TempoDaSessaoNaAulaTest {
     void encerrarDepoisDosCinquentaMinutosParaOTempoNosCinquenta() {
         long id = sessaoIniciadaHa(Duration.ofMinutes(55));
 
-        EstadoDaSessao encerrada = controles.encerrar(id);
+        EstadoDaSessao encerrada = controles.encerrar(id, ParticipacaoDaTurma.naoRegistrada());
 
         assertThat(encerrada.status()).isEqualTo(StatusDaSessao.ENCERRADA);
         Instant encerradaEm = jdbc.queryForObject("SELECT encerrada_em FROM sessao WHERE id = ?", Timestamp.class, id)

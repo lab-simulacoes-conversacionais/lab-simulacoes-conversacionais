@@ -17,6 +17,7 @@ import br.ufg.inf.labsimulacoes.sessoes.aplicacao.ControlesDaSessao;
 import br.ufg.inf.labsimulacoes.sessoes.aplicacao.EtapasDaConversa;
 import br.ufg.inf.labsimulacoes.sessoes.aplicacao.EtapasDaConversa.Etapa;
 import br.ufg.inf.labsimulacoes.sessoes.aplicacao.InicioDeSessao;
+import br.ufg.inf.labsimulacoes.sessoes.dominio.ParticipacaoDaTurma;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
 import java.util.List;
@@ -283,7 +284,7 @@ class ConversaPelaTelaTest {
     /** RN-19: sessão encerrada não volta; o aviso orienta a iniciar outra. */
     @Test
     void sessaoEncerradaRecusaAPergunta() throws Exception {
-        comoProfessora(() -> controles.encerrar(sessao));
+        comoProfessora(() -> controles.encerrar(sessao, ParticipacaoDaTurma.naoRegistrada()));
 
         var resposta = navegador.perguntar(sessao, "Oi!");
 

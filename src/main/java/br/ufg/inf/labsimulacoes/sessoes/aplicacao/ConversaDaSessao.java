@@ -144,7 +144,7 @@ public class ConversaDaSessao {
      * @throws br.ufg.inf.labsimulacoes.sessoes.dominio.LimiteDePerguntasAtingido se a turma já fez todas
      *     as perguntas (RN-18)
      * @throws br.ufg.inf.labsimulacoes.sessoes.dominio.SessaoForaDoEstado se a sessão estiver pausada
-     * @throws br.ufg.inf.labsimulacoes.sessoes.dominio.SessaoEncerrada se já estiver encerrada (RN-19)
+     * @throws br.ufg.inf.labsimulacoes.sessoes.dominio.SessaoJaEncerrada se já estiver encerrada (RN-19)
      * @throws br.ufg.inf.labsimulacoes.sessoes.dominio.PerguntaSemResposta se a pergunta anterior ainda
      *     espera a resposta, porque o personagem está respondendo ou o provedor falhou
      */
@@ -247,7 +247,7 @@ public class ConversaDaSessao {
      *
      * @return a resposta exibida, ou vazio se não havia pergunta pendente ou se a resposta foi bloqueada
      * @throws br.ufg.inf.labsimulacoes.sessoes.dominio.SessaoForaDoEstado se a sessão estiver pausada
-     * @throws br.ufg.inf.labsimulacoes.sessoes.dominio.SessaoEncerrada se já estiver encerrada (RN-19)
+     * @throws br.ufg.inf.labsimulacoes.sessoes.dominio.SessaoJaEncerrada se já estiver encerrada (RN-19)
      * @throws RespostaEmAndamento se outra resposta estiver sendo gerada nesta sessão e ainda não tiver
      *     sido bloqueada
      * @throws br.ufg.inf.labsimulacoes.ia.FalhaNoProvedorDeIa se o provedor ou a moderação falharem antes
@@ -473,10 +473,17 @@ public class ConversaDaSessao {
     /**
      * A resposta já apareceu na tela, então é gravada mesmo que a sessão tenha sido pausada ou encerrada
      * durante o streaming: toda fala exibida em sala precisa do seu registro (RNF-10).
+     *
+     * <p>Se a sessão foi encerrada enquanto a resposta chegava, os contadores já foram gravados sem ela: a
+     * resposta soma 1 em respostas_ia, na mesma transação e com a sessão travada, para o contador continuar igual
+     * às respostas gravadas (RF-29). A sessão encerrada antes do RF-29, sem contadores, fica sem eles.
      */
     private void gravarResposta(long sessaoId, MensagemExibida resposta, long metadadosId) {
-        sessoes.buscarParaAlterar(sessaoId);
+        Sessao sessao = sessoes.buscarParaAlterar(sessaoId).orElseThrow(() -> new SessaoNaoEncontrada(sessaoId));
         sessoes.registrarMensagem(sessaoId, resposta, metadadosId);
+        if (sessao.status() == StatusDaSessao.ENCERRADA) {
+            sessoes.somarRespostaDepoisDoEncerramento(sessaoId);
+        }
         estados.gravar(leitura.doBanco(sessaoId));
     }
 

@@ -7,6 +7,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.times;
@@ -30,11 +31,13 @@ import br.ufg.inf.labsimulacoes.sessoes.dominio.LimiteDePerguntasAtingido;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.MensagemExibida;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.MensagemExibida.Autoria;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.MotivoDaPausa;
+import br.ufg.inf.labsimulacoes.sessoes.dominio.NotaDeEngajamento;
+import br.ufg.inf.labsimulacoes.sessoes.dominio.ParticipacaoDaTurma;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.PerguntaBloqueada;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.PerguntaSemResposta;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.RespostaEmAndamento;
-import br.ufg.inf.labsimulacoes.sessoes.dominio.SessaoEncerrada;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.SessaoForaDoEstado;
+import br.ufg.inf.labsimulacoes.sessoes.dominio.SessaoJaEncerrada;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.StatusDaSessao;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
@@ -325,9 +328,110 @@ class ConversaEmSalaTest {
 
     @Test
     void sessaoEncerradaNaoRecebePergunta() {
-        controles.encerrar(sessao);
+        controles.encerrar(sessao, ParticipacaoDaTurma.naoRegistrada());
 
-        assertThatThrownBy(() -> conversa.enviarPergunta(sessao, "Oi")).isInstanceOf(SessaoEncerrada.class);
+        assertThatThrownBy(() -> conversa.enviarPergunta(sessao, "Oi")).isInstanceOf(SessaoJaEncerrada.class);
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Contadores do encerramento (RF-29, RN-28)
+    // ---------------------------------------------------------------------------------------------
+
+    /**
+     * A conversa inteira conta, inclusive antes do reinício (RN-19). A pergunta cuja resposta foi bloqueada conta
+     * como pergunta, e a resposta bloqueada, que não é gravada, não conta como resposta (RN-20).
+     */
+    @Test
+    void encerramentoContaPerguntasERespostasDaConversaInteira() {
+        respondeEmTrechos("Sou Santos Dumont.");
+        conversa.enviarPergunta(sessao, "Quem é você?");
+        conversa.responderPendente(sessao, new Tela());
+        passaAResponder("Texto impróprio.");
+        when(adaptador.moderar("Texto impróprio.")).thenReturn(SINALIZADO);
+        conversa.enviarPergunta(sessao, "E agora?");
+        conversa.responderPendente(sessao, new Tela());
+        controles.retomar(sessao);
+        controles.reiniciar(sessao);
+        passaAResponder("Voei em 1906.");
+        conversa.enviarPergunta(sessao, "Quando voou?");
+        conversa.responderPendente(sessao, new Tela());
+
+        controles.encerrar(sessao, ParticipacaoDaTurma.registrada(new NotaDeEngajamento(4)));
+
+        assertThat(contadores())
+                .containsEntry("engajamento", 4)
+                .containsEntry("perguntas_turma", 3)
+                .containsEntry("respostas_ia", 2);
+        assertThat(contar("SELECT count(*) FROM mensagem WHERE sessao_id = ? AND resposta_bloqueada")).isEqualTo(1);
+    }
+
+    /**
+     * Stack, seção 6: o professor encerra enquanto a resposta ainda chega. Ela aparece na tela e é gravada depois,
+     * e soma 1 nas respostas, para o contador continuar igual às respostas gravadas.
+     */
+    @Test
+    void respostaQueChegaDepoisDoEncerramentoSomaNasRespostas() {
+        respondeEmTrechos("Sou Santos Dumont.");
+        conversa.enviarPergunta(sessao, "Quem é você?");
+        conversa.responderPendente(sessao, new Tela());
+        conversa.enviarPergunta(sessao, "E o 14-bis?");
+        doAnswer(chamada -> {
+            controles.encerrar(sessao, ParticipacaoDaTurma.registrada(new NotaDeEngajamento(3)));
+            assertThat(contadores()).as("no encerramento").containsEntry("respostas_ia", 1);
+            Consumer<String> aoReceber = chamada.getArgument(1);
+            aoReceber.accept("Voou em 1906.");
+            return new RespostaDoPersonagem("Voou em 1906.", metadados());
+        }).when(adaptador).responder(any(), any());
+
+        assertThat(conversa.responderPendente(sessao, new Tela())).isPresent();
+
+        assertThat(contadores())
+                .containsEntry("respostas_ia", 2)
+                .containsEntry("perguntas_turma", 2)
+                .containsEntry("engajamento", 3);
+        assertThat(contar("SELECT count(*) FROM mensagem WHERE sessao_id = ? AND autoria = 'IA'")).isEqualTo(2);
+    }
+
+    /**
+     * Uma sessão encerrada antes do RF-29 não tem contadores. A resposta que chega depois do encerramento é
+     * gravada, mas não deixa respostas_ia = 1 solto numa sessão sem os outros contadores.
+     */
+    @Test
+    void respostaTardiaNaSessaoSemContadoresNaoGanhaContagemSolta() {
+        conversa.enviarPergunta(sessao, "Quem é você?");
+        when(adaptador.responder(any(), any())).thenAnswer(chamada -> {
+            // Encerrada como antes do RF-29: só o status e a data, sem nota nem contadores.
+            jdbc.update("UPDATE sessao SET status = 'ENCERRADA', motivo_pausa = NULL, encerrada_em = now() WHERE id = ?",
+                    sessao);
+            Consumer<String> aoReceber = chamada.getArgument(1);
+            aoReceber.accept("Sou Santos Dumont.");
+            return new RespostaDoPersonagem("Sou Santos Dumont.", metadados());
+        });
+
+        assertThat(conversa.responderPendente(sessao, new Tela())).isPresent();
+
+        assertThat(contadores())
+                .containsEntry("respostas_ia", null)
+                .containsEntry("perguntas_turma", null)
+                .containsEntry("engajamento", null);
+        assertThat(contar("SELECT count(*) FROM mensagem WHERE sessao_id = ? AND autoria = 'IA'")).isEqualTo(1);
+    }
+
+    /**
+     * Troca a resposta simulada por outra, inteira num trecho. Usa {@code doAnswer}, porque refazer o stub com
+     * {@code when} chamaria a resposta anterior com argumentos nulos.
+     */
+    private void passaAResponder(String texto) {
+        doAnswer(chamada -> {
+            Consumer<String> aoReceber = chamada.getArgument(1);
+            aoReceber.accept(texto);
+            return new RespostaDoPersonagem(texto, metadados());
+        }).when(adaptador).responder(any(), any());
+    }
+
+    private Map<String, Object> contadores() {
+        return jdbc.queryForMap(
+                "SELECT engajamento::int AS engajamento, perguntas_turma, respostas_ia FROM sessao WHERE id = ?", sessao);
     }
 
     @Test

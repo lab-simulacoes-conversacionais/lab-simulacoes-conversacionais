@@ -10,9 +10,11 @@ import br.ufg.inf.labsimulacoes.sessoes.dominio.CenarioSemVersaoAprovada;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.EstadoDaSessao;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.EstadosDasSessoes;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.MotivoDaPausa;
+import br.ufg.inf.labsimulacoes.sessoes.dominio.NotaDeEngajamento;
+import br.ufg.inf.labsimulacoes.sessoes.dominio.ParticipacaoDaTurma;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.Sessao;
-import br.ufg.inf.labsimulacoes.sessoes.dominio.SessaoEncerrada;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.SessaoForaDoEstado;
+import br.ufg.inf.labsimulacoes.sessoes.dominio.SessaoJaEncerrada;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.SessaoNaoEncontrada;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.StatusDaSessao;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.TurmaComSessaoEmAndamento;
@@ -142,7 +144,7 @@ class SessaoEmSalaTest {
         long outra = inicio.iniciar(turma, cenario.cenarioId()).id();
 
         assertThatThrownBy(() -> controles.retomar(pausada)).isInstanceOf(TurmaComSessaoEmAndamento.class);
-        controles.encerrar(outra);
+        controles.encerrar(outra, ParticipacaoDaTurma.naoRegistrada());
         assertThat(controles.retomar(pausada).status()).isEqualTo(StatusDaSessao.EM_ANDAMENTO);
     }
 
@@ -194,16 +196,17 @@ class SessaoEmSalaTest {
         long id = inicio.iniciar(turma, cenario.cenarioId()).id();
         controles.pausar(id);
 
-        EstadoDaSessao encerrada = controles.encerrar(id);
+        EstadoDaSessao encerrada = controles.encerrar(id, ParticipacaoDaTurma.naoRegistrada());
 
         assertThat(encerrada.status()).isEqualTo(StatusDaSessao.ENCERRADA);
         assertThat(encerrada.tempoEmPausa()).isPositive();
         assertThat(jdbc.queryForObject("SELECT encerrada_em IS NOT NULL FROM sessao WHERE id = ?", Boolean.class, id))
                 .isTrue();
-        assertThatThrownBy(() -> controles.retomar(id)).isInstanceOf(SessaoEncerrada.class);
-        assertThatThrownBy(() -> controles.pausar(id)).isInstanceOf(SessaoEncerrada.class);
-        assertThatThrownBy(() -> controles.reiniciar(id)).isInstanceOf(SessaoEncerrada.class);
-        assertThatThrownBy(() -> controles.encerrar(id)).isInstanceOf(SessaoEncerrada.class);
+        assertThatThrownBy(() -> controles.retomar(id)).isInstanceOf(SessaoJaEncerrada.class);
+        assertThatThrownBy(() -> controles.pausar(id)).isInstanceOf(SessaoJaEncerrada.class);
+        assertThatThrownBy(() -> controles.reiniciar(id)).isInstanceOf(SessaoJaEncerrada.class);
+        assertThatThrownBy(() -> controles.encerrar(id, ParticipacaoDaTurma.naoRegistrada()))
+                .isInstanceOf(SessaoJaEncerrada.class);
         assertThat(controles.estado(id).status()).isEqualTo(StatusDaSessao.ENCERRADA);
     }
 
@@ -264,8 +267,16 @@ class SessaoEmSalaTest {
         logar(dados.usuario("PROFESSOR"), "ROLE_PROFESSOR");
 
         assertThatThrownBy(() -> controles.pausar(id)).isInstanceOf(AccessDeniedException.class);
-        assertThatThrownBy(() -> controles.encerrar(id)).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> controles.encerrar(id, ParticipacaoDaTurma.registrada(new NotaDeEngajamento(5))))
+                .isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> controles.estado(id)).isInstanceOf(AccessDeniedException.class);
+        // RF-29: a recusa não grava a nota nem os contadores.
+        assertThat(jdbc.queryForMap(
+                        "SELECT status, engajamento, perguntas_turma, respostas_ia FROM sessao WHERE id = ?", id))
+                .containsEntry("status", "EM_ANDAMENTO")
+                .containsEntry("engajamento", null)
+                .containsEntry("perguntas_turma", null)
+                .containsEntry("respostas_ia", null);
     }
 
     /** RN-10: só o perfil Professor inicia e conduz sessões; curador e administrador não. */
@@ -277,9 +288,13 @@ class SessaoEmSalaTest {
         assertThatThrownBy(() -> inicio.iniciar(dados.turma(), cenario.cenarioId()))
                 .isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> controles.pausar(id)).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> controles.encerrar(id, ParticipacaoDaTurma.naoRegistrada()))
+                .isInstanceOf(AccessDeniedException.class);
 
         logar(dados.usuario("ADMINISTRADOR"), "ROLE_ADMINISTRADOR");
         assertThatThrownBy(() -> inicio.iniciar(dados.turma(), cenario.cenarioId()))
+                .isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> controles.encerrar(id, ParticipacaoDaTurma.naoRegistrada()))
                 .isInstanceOf(AccessDeniedException.class);
     }
 

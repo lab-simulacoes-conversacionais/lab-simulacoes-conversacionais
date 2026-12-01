@@ -5,8 +5,11 @@
 <div th:replace="~{fragmentos/base :: topo(${email}, ${perfis})}"></div>
 
 <!--
-  Resumo depois do encerramento, como no protótipo. A participação da turma e o relatório chegam com o
-  registro de engajamento (#53) e o painel de métricas (#54).
+  Resumo depois do encerramento, como no protótipo (RF-29, RN-28). Mostra o que ficou gravado na sessão: a
+  participação da turma, se a professora a registrou, as perguntas, as respostas do personagem, a duração
+  efetiva e o tempo em pausa, sem recalcular. A sessão encerrada antes do registro de engajamento não tem
+  contadores: perguntas e tempos são refeitos do histórico, e as respostas ficam sem número. A sessão sem a
+  participação registrada não entra nas métricas, que chegam com o painel (RF-31).
 -->
 <main class="end-page">
   <div class="success-mark"><svg th:replace="~{fragmentos/base :: iconeCheck}"></svg></div>
@@ -21,8 +24,13 @@
         <p th:text="|${turma} · ${data}|">8º A · 19 de junho de 2026</p>
       </div>
     </div>
+    <p class="summary-participacao">
+      <th:block th:if="${participacao}">Participação da turma: <strong th:text="${participacao}">3 de 5 · Cerca de metade</strong></th:block>
+      <th:block th:unless="${participacao}">Participação não registrada</th:block>
+    </p>
     <div class="summary-stats">
       <div><strong th:text="${perguntas}">16</strong><span>Perguntas</span></div>
+      <div><strong th:text="${respostas} ?: '—'">14</strong><span>Respostas</span></div>
       <div><strong th:text="${duracao}">28 min</strong><span>De conversa</span></div>
       <div><strong th:text="${emPausa}">3 min</strong><span>Em pausa</span></div>
     </div>

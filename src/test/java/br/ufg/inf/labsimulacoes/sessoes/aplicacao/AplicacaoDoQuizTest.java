@@ -8,6 +8,7 @@ import br.ufg.inf.labsimulacoes.InfraestruturaDeTeste;
 import br.ufg.inf.labsimulacoes.cenarios.QuestaoAprovada;
 import br.ufg.inf.labsimulacoes.sessoes.DadosDeSessao;
 import br.ufg.inf.labsimulacoes.sessoes.DadosDeSessao.VersaoNoBanco;
+import br.ufg.inf.labsimulacoes.sessoes.dominio.ParticipacaoDaTurma;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.QuizIndisponivel;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.RespostasDaQuestao;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.ResultadoDoQuiz;
@@ -138,7 +139,7 @@ class AplicacaoDoQuizTest {
     /** A contagem de papéis ou cartões pode terminar depois da aula. */
     @Test
     void sessaoEncerradaAindaRecebeORegistro() {
-        controles.encerrar(sessao);
+        controles.encerrar(sessao, ParticipacaoDaTurma.naoRegistrada());
         var resultado = new ResultadoDoQuiz(20, List.of(respostas(2, 5, 5, 5, 5)));
 
         aplicacao.registrar(sessao, resultado);

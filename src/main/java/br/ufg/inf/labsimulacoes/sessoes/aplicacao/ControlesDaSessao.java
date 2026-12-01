@@ -1,16 +1,20 @@
 package br.ufg.inf.labsimulacoes.sessoes.aplicacao;
 
+import br.ufg.inf.labsimulacoes.eventos.SessaoEncerrada;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.EstadoDaSessao;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.EstadosDasSessoes;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.MotivoDaPausa;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.MudancaNaSessao;
+import br.ufg.inf.labsimulacoes.sessoes.dominio.ParticipacaoDaTurma;
+import br.ufg.inf.labsimulacoes.sessoes.dominio.RegistroDoEncerramento;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.Sessao;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.SessaoNaoEncontrada;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.Sessoes;
-
 import br.ufg.inf.labsimulacoes.sessoes.dominio.TurmaComSessaoEmAndamento;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Function;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -32,18 +36,21 @@ public class ControlesDaSessao {
     private final LeituraDaSessao leitura;
     private final LimiteDeTempo limiteDeTempo;
     private final Relogio relogio;
+    private final ApplicationEventPublisher eventos;
 
     ControlesDaSessao(
             Sessoes sessoes,
             EstadosDasSessoes estados,
             LeituraDaSessao leitura,
             LimiteDeTempo limiteDeTempo,
-            Relogio relogio) {
+            Relogio relogio,
+            ApplicationEventPublisher eventos) {
         this.sessoes = sessoes;
         this.estados = estados;
         this.leitura = leitura;
         this.limiteDeTempo = limiteDeTempo;
         this.relogio = relogio;
+        this.eventos = eventos;
     }
 
     /**
@@ -72,8 +79,18 @@ public class ControlesDaSessao {
     }
 
     /**
+     * RF-29: o que ficou gravado no encerramento, para o resumo, sem recalcular. Vazio na sessão aberta e na
+     * encerrada antes do RF-29, que não tem contadores (RN-10: só o professor da sessão o vê).
+     */
+    @Transactional(readOnly = true)
+    public Optional<RegistroDoEncerramento> registroDoEncerramento(long id) {
+        leitura.doProfessorLogado(sessoes.buscar(id), id);
+        return sessoes.registroDoEncerramento(id);
+    }
+
+    /**
      * @throws br.ufg.inf.labsimulacoes.sessoes.dominio.SessaoForaDoEstado se já estiver pausada
-     * @throws br.ufg.inf.labsimulacoes.sessoes.dominio.SessaoEncerrada se já estiver encerrada (RN-19)
+     * @throws br.ufg.inf.labsimulacoes.sessoes.dominio.SessaoJaEncerrada se já estiver encerrada (RN-19)
      */
     @Transactional
     public EstadoDaSessao pausar(long id) {
@@ -82,7 +99,7 @@ public class ControlesDaSessao {
 
     /**
      * @throws br.ufg.inf.labsimulacoes.sessoes.dominio.SessaoForaDoEstado se não estiver pausada
-     * @throws br.ufg.inf.labsimulacoes.sessoes.dominio.SessaoEncerrada se já estiver encerrada (RN-19)
+     * @throws br.ufg.inf.labsimulacoes.sessoes.dominio.SessaoJaEncerrada se já estiver encerrada (RN-19)
      * @throws TurmaComSessaoEmAndamento se, durante a pausa, outra sessão tiver começado na turma (RN-10)
      */
     @Transactional
@@ -98,7 +115,7 @@ public class ControlesDaSessao {
     /**
      * Limpa a tela; perguntas e respostas continuam no registro da sessão (RN-19).
      *
-     * @throws br.ufg.inf.labsimulacoes.sessoes.dominio.SessaoEncerrada se já estiver encerrada
+     * @throws br.ufg.inf.labsimulacoes.sessoes.dominio.SessaoJaEncerrada se já estiver encerrada
      */
     @Transactional
     public EstadoDaSessao reiniciar(long id) {
@@ -109,10 +126,23 @@ public class ControlesDaSessao {
      * Encerrada não pode ser reaberta (RN-19). Se a sessão passou dos 50 minutos sem ninguém conferir, a
      * pausa do limite entra antes, e o tempo de conversa fica em 50 minutos (RN-17).
      *
-     * @throws br.ufg.inf.labsimulacoes.sessoes.dominio.SessaoEncerrada se já estiver encerrada
+     * <p>RF-29, RN-28: na mesma transação, grava a participação da turma, se o professor a registrou, e os
+     * contadores: as perguntas da turma e as respostas da IA, contadas no banco com a sessão travada, a duração
+     * efetiva e o tempo em pausa, com a pausa aberta fechada no encerramento. Tudo sai num único comando, e o
+     * Redis só é gravado depois da confirmação. Uma resposta que termine de chegar depois disso soma no contador
+     * ao ser gravada ({@link ConversaDaSessao}).
+     *
+     * <p>Publica {@link SessaoEncerrada} na mesma transação, com os valores gravados, e não recalculados; sem
+     * nota, o engajamento vai nulo. O registro de publicação do Spring Modulith o guarda junto com o
+     * encerramento, então ele só sai se o encerramento for confirmado.
+     *
+     * @param participacao a nota da participação, ou a escolha explícita de não registrá-la
+     * @throws br.ufg.inf.labsimulacoes.sessoes.dominio.SessaoJaEncerrada se já estiver encerrada; nada é
+     *     regravado nem publicado
      */
     @Transactional
-    public EstadoDaSessao encerrar(long id) {
+    public EstadoDaSessao encerrar(long id, ParticipacaoDaTurma participacao) {
+        Objects.requireNonNull(participacao, "participacao");
         Sessao sessao = leitura.doProfessorLogado(sessoes.buscarParaAlterar(id), id);
         EstadoDaSessao antes = leitura.doBanco(id);
         Optional<MudancaNaSessao> peloTempo = limiteDeTempo.pausarSeChegou(sessao, antes);
@@ -120,10 +150,30 @@ public class ControlesDaSessao {
             sessao = peloTempo.get().sessao();
             antes = antes.aplicar(peloTempo.get().evento());
         }
-        Sessao encerrada = sessoes.salvar(sessao.encerrar(relogio.agora()));
+        Sessao encerrada = sessao.encerrar(relogio.agora());
         EstadoDaSessao depois = antes.encerrar(encerrada.encerradaEm());
+        RegistroDoEncerramento registro = RegistroDoEncerramento.calcular(
+                encerrada, depois, participacao.nota().orElse(null), sessoes.contarRespostasDaIa(id));
+        sessoes.registrarEncerramento(encerrada, registro);
+        eventos.publishEvent(encerramento(encerrada, registro));
         estados.gravar(depois);
         return depois;
+    }
+
+    /** O evento com os mesmos valores gravados na sessão: só ids, números e datas (RNF-01). */
+    private static SessaoEncerrada encerramento(Sessao encerrada, RegistroDoEncerramento registro) {
+        return new SessaoEncerrada(
+                encerrada.id(),
+                encerrada.versaoId(),
+                encerrada.turmaId(),
+                encerrada.professorId(),
+                registro.comNota() ? registro.nota().valor() : null,
+                registro.perguntasDaTurma(),
+                registro.respostasDaIa(),
+                registro.duracaoEfetivaSeg(),
+                registro.tempoEmPausaSeg(),
+                encerrada.iniciadaEm(),
+                encerrada.encerradaEm());
     }
 
     /**

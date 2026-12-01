@@ -10,7 +10,10 @@ import br.ufg.inf.labsimulacoes.sessoes.dominio.EventoDaSessao;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.HistoricoDaSessao;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.MensagemExibida;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.MotivoDaPausa;
+import br.ufg.inf.labsimulacoes.sessoes.dominio.NotaDeEngajamento;
+import br.ufg.inf.labsimulacoes.sessoes.dominio.RegistroDoEncerramento;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.Sessao;
+import br.ufg.inf.labsimulacoes.sessoes.dominio.SessaoJaEncerrada;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.Sessoes;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.StatusDaSessao;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.TurmaComSessaoEmAndamento;
@@ -21,6 +24,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.InvalidDataAccessApiUsageException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -74,6 +78,88 @@ class SessoesJdbcTest {
         Sessao encerrada = sessoes.salvar(pausada.encerrar(AGORA.plusSeconds(60)));
         assertThat(sessoes.buscar(salva.id())).contains(encerrada);
         assertThat(encerrada.status()).isEqualTo(StatusDaSessao.ENCERRADA);
+    }
+
+    /** RF-29: o status, a data, a nota e os contadores saem num único comando. */
+    @Test
+    void encerramentoGravaANotaEOsContadores() {
+        Sessao salva = sessoes.salvar(Sessao.iniciar(professor, turma, versao, 40, AGORA));
+        Sessao encerrada = salva.encerrar(AGORA.plusSeconds(90));
+
+        sessoes.registrarEncerramento(encerrada, new RegistroDoEncerramento(new NotaDeEngajamento(5), 3, 2, 80, 10));
+
+        assertThat(sessoes.buscar(salva.id())).contains(encerrada);
+        assertThat(jdbc.queryForMap("""
+                SELECT engajamento::int AS engajamento, perguntas_turma, respostas_ia, duracao_efetiva_seg,
+                       tempo_pausa_seg
+                FROM sessao WHERE id = ?""", salva.id()))
+                .containsEntry("engajamento", 5)
+                .containsEntry("perguntas_turma", 3)
+                .containsEntry("respostas_ia", 2)
+                .containsEntry("duracao_efetiva_seg", 80)
+                .containsEntry("tempo_pausa_seg", 10);
+    }
+
+    @Test
+    void encerramentoSoGravaASessaoEncerradaEUmaVezSo() {
+        Sessao salva = sessoes.salvar(Sessao.iniciar(professor, turma, versao, 40, AGORA));
+        var registro = new RegistroDoEncerramento(null, 0, 0, 60, 0);
+
+        // O @Repository traduz o IllegalArgumentException, como nos outros guardas desta classe.
+        assertThatThrownBy(() -> sessoes.registrarEncerramento(salva, registro))
+                .isInstanceOf(InvalidDataAccessApiUsageException.class)
+                .hasMessageContaining("ainda não foi encerrada");
+        sessoes.registrarEncerramento(salva.encerrar(AGORA.plusSeconds(60)), registro);
+        assertThatThrownBy(() -> sessoes.registrarEncerramento(salva.encerrar(AGORA.plusSeconds(120)), registro))
+                .isInstanceOf(SessaoJaEncerrada.class);
+    }
+
+    @Test
+    void respostaDepoisDoEncerramentoSoSomaNaSessaoComContadores() {
+        Sessao aberta = sessoes.salvar(Sessao.iniciar(professor, turma, versao, 40, AGORA));
+        assertThat(sessoes.somarRespostaDepoisDoEncerramento(aberta.id())).as("aberta").isFalse();
+        sessoes.registrarEncerramento(aberta.encerrar(AGORA.plusSeconds(60)), new RegistroDoEncerramento(null, 1, 1, 60, 0));
+
+        assertThat(sessoes.somarRespostaDepoisDoEncerramento(aberta.id())).isTrue();
+        assertThat(jdbc.queryForObject("SELECT respostas_ia FROM sessao WHERE id = ?", Integer.class, aberta.id()))
+                .isEqualTo(2);
+
+        Sessao antiga = sessoes.salvar(Sessao.iniciar(professor, dados.turma(), versao, 40, AGORA));
+        sessoes.salvar(antiga.encerrar(AGORA.plusSeconds(60)));
+        assertThat(sessoes.somarRespostaDepoisDoEncerramento(antiga.id())).as("sem contadores").isFalse();
+        assertThat(jdbc.queryForObject("SELECT respostas_ia FROM sessao WHERE id = ?", Integer.class, antiga.id()))
+                .isNull();
+    }
+
+    /** O resumo lê o registro gravado; a sessão aberta e a encerrada antes do RF-29 não têm registro. */
+    @Test
+    void registroDoEncerramentoELidoComoFoiGravado() {
+        Sessao aberta = sessoes.salvar(Sessao.iniciar(professor, turma, versao, 40, AGORA));
+        assertThat(sessoes.registroDoEncerramento(aberta.id())).as("aberta").isEmpty();
+
+        var comNota = new RegistroDoEncerramento(new NotaDeEngajamento(2), 4, 3, 900, 120);
+        sessoes.registrarEncerramento(aberta.encerrar(AGORA.plusSeconds(1020)), comNota);
+        assertThat(sessoes.registroDoEncerramento(aberta.id())).contains(comNota);
+
+        Sessao semNota = sessoes.salvar(Sessao.iniciar(professor, dados.turma(), versao, 40, AGORA));
+        var semRegistro = new RegistroDoEncerramento(null, 0, 0, 60, 0);
+        sessoes.registrarEncerramento(semNota.encerrar(AGORA.plusSeconds(60)), semRegistro);
+        assertThat(sessoes.registroDoEncerramento(semNota.id())).contains(semRegistro);
+
+        Sessao antiga = sessoes.salvar(Sessao.iniciar(professor, dados.turma(), versao, 40, AGORA));
+        sessoes.salvar(antiga.encerrar(AGORA.plusSeconds(60)));
+        assertThat(sessoes.registroDoEncerramento(antiga.id())).as("antes do RF-29").isEmpty();
+        assertThat(sessoes.registroDoEncerramento(-1)).as("inexistente").isEmpty();
+    }
+
+    @Test
+    void contaSoAsRespostasDaIa() {
+        Sessao salva = sessoes.salvar(Sessao.iniciar(professor, turma, versao, 40, AGORA));
+        dados.mensagem(salva.id(), "TURMA", "Quem é você?");
+        dados.mensagem(salva.id(), "IA", "Sou Santos Dumont.");
+        dados.mensagem(salva.id(), "TURMA", "E o 14-bis?");
+
+        assertThat(sessoes.contarRespostasDaIa(salva.id())).isEqualTo(1);
     }
 
     @Test

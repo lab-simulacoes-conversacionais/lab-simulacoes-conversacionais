@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--
+  Formulário do modal de encerramento (RF-29, RN-28): a participação da turma de 1 a 5, com os pontos que o
+  RN-28 nomeia, ou o encerramento sem registrá-la. O modo projeção o inclui no <dialog id="encerramento">, e o
+  envio volta com ele mesmo quando a escolha é recusada, com o aviso em role="alert"; quando é aceita, o
+  servidor responde com o HX-Redirect para o resumo.
+
+  A nota é exigida pelo servidor, e não pelo required: o segundo botão envia sem nota de propósito, e o
+  servidor é quem diz o que faltou. O tamanho dos rádios vem do app.css (.engajamento-opcao).
+
+  Usa do modelo: encerramento (TelaDoEncerramento), com sessaoId, notas e erro.
+-->
+<form th:fragment="formulario" id="encerramento-form" class="encerramento-form" method="post"
+      th:action="@{/sessoes/{id}/encerrar(id=${encerramento.sessaoId})}"
+      th:hx-post="@{/sessoes/{id}/encerrar(id=${encerramento.sessaoId})}"
+      hx-target="this" hx-swap="outerHTML" hx-disabled-elt="find button">
+  <div class="modal-body">
+    <!-- O HTMX foca o [autofocus] do conteúdo novo: depois de uma recusa, o leitor de tela lê o aviso. -->
+    <p id="encerramento-erro" class="field-error" role="alert" tabindex="-1" autofocus
+       th:if="${encerramento.erro}" th:text="${encerramento.erro}">Escolha a participação da turma.</p>
+
+    <fieldset class="engajamento" role="radiogroup" aria-required="true"
+              th:aria-describedby="${encerramento.erro != null} ? 'engajamento-ajuda encerramento-erro' : 'engajamento-ajuda'">
+      <legend>Participação da turma</legend>
+      <p id="engajamento-ajuda" class="modal-ajuda">
+        Quantos estudantes participaram da conversa? Só a sessão com a participação registrada entra nas métricas.
+      </p>
+      <label class="engajamento-opcao" th:each="n : ${encerramento.notas}">
+        <input type="radio" name="nota" th:value="${n.valor()}">
+        <span>
+          <strong th:text="${n.valor()}">1</strong>
+          <small th:if="${n.rotulo().isPresent()}" th:text="${n.rotulo().get()}">Quase ninguém</small>
+        </span>
+      </label>
+    </fieldset>
+
+    <div class="danger-callout">
+      <span aria-hidden="true">!</span>
+      <div>
+        <strong>Esta ação é irreversível.</strong>
+        <p>Depois de encerrar, a turma não pode fazer novas perguntas. A conversa continua registrada.</p>
+      </div>
+    </div>
+  </div>
+  <!-- O Enter dentro do formulário aciona o primeiro botão de envio do HTML: tem de ser "Encerrar sessão",
+       com a nota, e nunca o "Encerrar sem registrar". O app.css inverte o rodapé (row-reverse) para o visual
+       continuar "Continuar conversa", "Encerrar sem registrar", "Encerrar sessão", da esquerda para a direita;
+       a tabulação segue o HTML, num sentido só, da direita para a esquerda. -->
+  <div class="modal-footer">
+    <button class="btn btn-danger" type="submit">Encerrar sessão</button>
+    <button class="btn btn-secondary" type="submit" name="semRegistro" value="true">Encerrar sem registrar</button>
+    <button class="btn btn-ghost" type="button" data-fechar>Continuar conversa</button>
+  </div>
+</form>
+</body>
+</html>
