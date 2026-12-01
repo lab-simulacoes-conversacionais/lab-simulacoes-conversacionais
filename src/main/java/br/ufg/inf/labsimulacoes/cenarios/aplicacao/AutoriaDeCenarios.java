@@ -62,12 +62,17 @@ public class AutoriaDeCenarios {
     /** Só o autor edita o próprio rascunho (Figura 3 dos requisitos). */
     @Transactional
     public Cenario alterarRascunho(long id, ConteudoDoCenario conteudo) {
+        Cenario cenario = doAutorParaAlterar(id);
+        exigirHabilidadesDoCatalogo(conteudo);
+        return cenarios.salvar(cenario.alterarRascunho(conteudo));
+    }
+
+    private Cenario doAutorParaAlterar(long id) {
         Cenario cenario = cenarios.buscarParaAlterar(id).orElseThrow(() -> new CenarioNaoEncontrado(id));
         if (!cenario.temAutor(usuarioLogado.id())) {
             throw new AccessDeniedException("Só o autor edita o rascunho do cenário");
         }
-        exigirHabilidadesDoCatalogo(conteudo);
-        return cenarios.salvar(cenario.alterarRascunho(conteudo));
+        return cenario;
     }
 
     private void exigirHabilidadesDoCatalogo(ConteudoDoCenario conteudo) {
