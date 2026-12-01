@@ -4,6 +4,7 @@ import static br.ufg.inf.labsimulacoes.cenarios.Navegador.cod;
 import static br.ufg.inf.labsimulacoes.cenarios.Navegador.local;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -21,6 +22,7 @@ import br.ufg.inf.labsimulacoes.ia.RoteiroSugerido;
 import br.ufg.inf.labsimulacoes.ia.SugestaoDeCenario;
 import br.ufg.inf.labsimulacoes.ia.SugestaoDeQuiz;
 import java.io.IOException;
+import java.net.http.HttpResponse;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -73,16 +75,26 @@ class QuizSugeridoPelaTelaTest {
         when(adaptador.sugerirQuiz(any())).thenAnswer(chamada -> new SugestaoDeQuiz(questoes(4), metadados()));
     }
 
+    /**
+     * O botão envia o formulário do editor, que salva o rascunho antes do pedido. Um "Salvar" fora da tela vem
+     * antes dele, para o Enter num campo salvar em vez de chamar a IA.
+     */
     @Test
     void rascunhoSemQuizTemOBotaoDeSugerirOQuiz() throws Exception {
         var autora = logado(novoUsuario(Perfil.PROFESSOR));
         long id = rascunho(autora, semQuiz());
 
-        assertThat(autora.get("/cenarios/" + id + "/editar").body())
+        String editor = autora.get("/cenarios/" + id + "/editar").body();
+
+        assertThat(editor)
                 .contains(BOTAO)
-                .contains("form=\"sugerir-quiz\"")
-                .contains("action=\"/cenarios/" + id + "/quiz/sugestao\"")
+                .contains("name=\"acao\" value=\"sugerir-quiz\"")
+                .doesNotContain("/quiz/sugestao")
                 .doesNotContain(AVISO_DO_QUIZ);
+        assertThat(editor.indexOf("name=\"acao\" value=\"salvar\""))
+                .as("o Enter salva")
+                .isNotNegative()
+                .isLessThan(editor.indexOf("value=\"sugerir-quiz\""));
     }
 
     /** O cenário novo ainda não foi salvo, e o quiz é sugerido a partir do rascunho salvo. */
@@ -95,9 +107,10 @@ class QuizSugeridoPelaTelaTest {
     @Test
     void quizSugeridoEntraNoRascunhoEOEditorMostraAMarca() throws Exception {
         var autora = logado(novoUsuario(Perfil.PROFESSOR));
-        long id = rascunho(autora, semQuiz());
+        String formulario = semQuiz();
+        long id = rascunho(autora, formulario);
 
-        var resposta = autora.postForm("/cenarios/" + id + "/quiz/sugestao", "");
+        var resposta = pedirQuiz(autora, id, formulario);
 
         assertThat(local(resposta)).endsWith("/cenarios/" + id + "/editar");
         var editor = autora.get("/cenarios/" + id + "/editar").body();
@@ -112,13 +125,42 @@ class QuizSugeridoPelaTelaTest {
                 WHERE v.cenario_id = ?""", Integer.class, id)).isEqualTo(4);
     }
 
+    /** O pedido salva antes o que foi digitado, e a IA recebe o rascunho já com as alterações. */
+    @Test
+    void pedidoSalvaOFormularioAntesDeChamarAIa() throws Exception {
+        var autora = logado(novoUsuario(Perfil.PROFESSOR));
+        String titulo = titulo("Navegações");
+        long id = rascunho(autora, semQuiz(titulo));
+
+        pedirQuiz(autora, id, semQuiz(titulo).replace(cod("Lisboa, século XV"), cod("Sagres, século XV")));
+
+        assertThat(autora.get("/cenarios/" + id + "/editar").body())
+                .contains("Sagres, século XV")
+                .contains("A IA sugeriu um quiz com 4 questões");
+        verify(adaptador).sugerirQuiz(argThat(pedido -> "Sagres, século XV".equals(pedido.contexto())));
+    }
+
+    /** Um erro de validação volta ao editor sem gravar nada e sem chamar a IA. */
+    @Test
+    void pedidoComErroDeValidacaoNaoChamaAIa() throws Exception {
+        var autora = logado(novoUsuario(Perfil.PROFESSOR));
+        String formulario = semQuiz();
+        long id = rascunho(autora, formulario);
+
+        var resposta = pedirQuiz(autora, id, formulario.replace("duracaoPrevistaMin=15", "duracaoPrevistaMin=999"));
+
+        assertThat(resposta.statusCode()).isEqualTo(200);
+        assertThat(resposta.body()).contains("class=\"field-error\"");
+        verify(adaptador, never()).sugerirQuiz(any());
+    }
+
     /** RN-04: salvar o rascunho manda o quiz de volta sem a marca, e ela continua. */
     @Test
     void salvarORascunhoMantemAMarcaDoQuiz() throws Exception {
         var autora = logado(novoUsuario(Perfil.PROFESSOR));
         String titulo = titulo("Navegações");
         long id = rascunho(autora, semQuiz(titulo));
-        autora.postForm("/cenarios/" + id + "/quiz/sugestao", "");
+        pedirQuiz(autora, id, semQuiz(titulo));
 
         autora.postForm("/cenarios/" + id, semQuiz(titulo) + quizNoFormulario());
 
@@ -131,7 +173,7 @@ class QuizSugeridoPelaTelaTest {
         var autora = logado(novoUsuario(Perfil.PROFESSOR));
         String titulo = titulo("Navegações");
         long id = rascunho(autora, semQuiz(titulo));
-        autora.postForm("/cenarios/" + id + "/quiz/sugestao", "");
+        pedirQuiz(autora, id, semQuiz(titulo));
 
         autora.postForm("/cenarios/" + id, semQuiz(titulo).replace(cod("Lisboa, século XV"), cod("Sagres, século XV")));
 
@@ -147,7 +189,7 @@ class QuizSugeridoPelaTelaTest {
         var autora = logado(novoUsuario(Perfil.PROFESSOR));
         String titulo = titulo("Navegações");
         long id = rascunho(autora, semQuiz(titulo));
-        autora.postForm("/cenarios/" + id + "/quiz/sugestao", "");
+        pedirQuiz(autora, id, semQuiz(titulo));
 
         var resposta = autora.postForm("/cenarios/" + id,
                 semQuiz(titulo).replace("duracaoPrevistaMin=15", "duracaoPrevistaMin=999") + quizNoFormulario());
@@ -159,10 +201,11 @@ class QuizSugeridoPelaTelaTest {
     @Test
     void rascunhoComQuizNaoTemOBotaoEORecusaSemChamarAIa() throws Exception {
         var autora = logado(novoUsuario(Perfil.PROFESSOR));
-        long id = rascunho(autora, semQuiz() + QuizNoFormulario.minimo(HABILIDADE));
+        String formulario = semQuiz() + QuizNoFormulario.minimo(HABILIDADE);
+        long id = rascunho(autora, formulario);
 
         assertThat(autora.get("/cenarios/" + id + "/editar").body()).doesNotContain(BOTAO).doesNotContain(AVISO_DO_QUIZ);
-        autora.postForm("/cenarios/" + id + "/quiz/sugestao", "");
+        pedirQuiz(autora, id, formulario);
 
         assertThat(autora.get("/cenarios/" + id + "/editar").body()).contains("O rascunho já tem um quiz");
         verify(adaptador, never()).sugerirQuiz(any());
@@ -172,9 +215,10 @@ class QuizSugeridoPelaTelaTest {
     void falhaDaIaVoltaAoEditorComOAviso() throws Exception {
         when(adaptador.sugerirQuiz(any())).thenThrow(new FalhaNoProvedorDeIa("fora do ar", null));
         var autora = logado(novoUsuario(Perfil.PROFESSOR));
-        long id = rascunho(autora, semQuiz());
+        String formulario = semQuiz();
+        long id = rascunho(autora, formulario);
 
-        autora.postForm("/cenarios/" + id + "/quiz/sugestao", "");
+        pedirQuiz(autora, id, formulario);
 
         assertThat(autora.get("/cenarios/" + id + "/editar").body())
                 .contains("A IA não conseguiu montar o quiz agora")
@@ -185,9 +229,10 @@ class QuizSugeridoPelaTelaTest {
     void quizForaDoFormatoVoltaAoEditorComOAviso() throws Exception {
         when(adaptador.sugerirQuiz(any())).thenAnswer(chamada -> new SugestaoDeQuiz(questoes(2), metadados()));
         var autora = logado(novoUsuario(Perfil.PROFESSOR));
-        long id = rascunho(autora, semQuiz());
+        String formulario = semQuiz();
+        long id = rascunho(autora, formulario);
 
-        autora.postForm("/cenarios/" + id + "/quiz/sugestao", "");
+        pedirQuiz(autora, id, formulario);
 
         assertThat(autora.get("/cenarios/" + id + "/editar").body())
                 .contains("A IA não montou questões suficientes no formato do quiz");
@@ -197,9 +242,10 @@ class QuizSugeridoPelaTelaTest {
     @Test
     void rascunhoComDadoPessoalVoltaComOAvisoSemChamarAIa() throws Exception {
         var autora = logado(novoUsuario(Perfil.PROFESSOR));
-        long id = rascunho(autora, semQuiz().replace(cod("Lisboa, século XV"), cod("Ligue (62) 98765-4321")));
+        String formulario = semQuiz().replace(cod("Lisboa, século XV"), cod("Ligue (62) 98765-4321"));
+        long id = rascunho(autora, formulario);
 
-        autora.postForm("/cenarios/" + id + "/quiz/sugestao", "");
+        pedirQuiz(autora, id, formulario);
 
         assertThat(autora.get("/cenarios/" + id + "/editar").body())
                 .contains("O rascunho parece ter um dado pessoal");
@@ -209,9 +255,10 @@ class QuizSugeridoPelaTelaTest {
     /** Só o autor edita o rascunho, inclusive pedindo o quiz. */
     @Test
     void outroProfessorNaoPedeOQuiz() throws Exception {
-        long id = rascunho(logado(novoUsuario(Perfil.PROFESSOR)), semQuiz());
+        String formulario = semQuiz();
+        long id = rascunho(logado(novoUsuario(Perfil.PROFESSOR)), formulario);
 
-        var resposta = logado(novoUsuario(Perfil.PROFESSOR)).postForm("/cenarios/" + id + "/quiz/sugestao", "");
+        var resposta = pedirQuiz(logado(novoUsuario(Perfil.PROFESSOR)), id, formulario);
 
         assertThat(resposta.statusCode()).isEqualTo(403);
         verify(adaptador, never()).sugerirQuiz(any());
@@ -223,7 +270,7 @@ class QuizSugeridoPelaTelaTest {
         var autora = logado(novoUsuario(Perfil.PROFESSOR));
         String titulo = titulo("Navegações");
         long id = rascunho(autora, semQuiz(titulo));
-        autora.postForm("/cenarios/" + id + "/quiz/sugestao", "");
+        pedirQuiz(autora, id, semQuiz(titulo));
         assertThat(local(autora.postForm("/cenarios/" + id, semQuiz(titulo) + quizNoFormulario() + "&acao=enviar")))
                 .endsWith("/cenarios/enviado");
 
@@ -263,6 +310,12 @@ class QuizSugeridoPelaTelaTest {
     // ---------------------------------------------------------------------------------------------
     // Apoio
     // ---------------------------------------------------------------------------------------------
+
+    /** O botão "Sugerir quiz com IA" envia o formulário do editor, que salva o rascunho antes do pedido. */
+    private static HttpResponse<String> pedirQuiz(Navegador autora, long id, String formulario)
+            throws IOException, InterruptedException {
+        return autora.postForm("/cenarios/" + id, formulario + "&acao=sugerir-quiz");
+    }
 
     /** Segue o redirecionamento, como o navegador, para o aviso de "Rascunho salvo." não ficar para depois. */
     private long rascunho(Navegador autora, String formulario) throws IOException, InterruptedException {

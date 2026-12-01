@@ -60,8 +60,9 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
  * habilidades. A IA devolve um cenário novo em Rascunho, marcado "Sugerido por IA", que abre no editor para
  * o autor revisar (RN-04). Uma recusa volta ao editor com o pedido aberto e preenchido.
  *
- * <p>No rascunho sem quiz, "Sugerir quiz com IA" pede o quiz a partir do rascunho salvo (RF-27). O quiz
- * entra marcado para o curador conferir os fatos (RN-04); a tela de cadastro das questões é a da #53.
+ * <p>No rascunho sem quiz, "Sugerir quiz com IA" salva o formulário e pede o quiz a partir do rascunho
+ * salvo (RF-27), para nada do que foi digitado se perder. O quiz entra marcado para o curador conferir os
+ * fatos (RN-04); a tela de cadastro das questões é a da #53.
  */
 @Controller
 @RequestMapping("/cenarios")
@@ -69,6 +70,7 @@ class CenariosController {
 
     private static final String EDITOR = "cenarios/editor";
     private static final String ENVIAR = "enviar";
+    private static final String SUGERIR_QUIZ = "sugerir-quiz";
     private static final int TAMANHO_DA_LISTA = 12;
     private static final int LIMITE_DA_BUSCA = 10;
 
@@ -239,12 +241,10 @@ class CenariosController {
     }
 
     /**
-     * Pede à IA o quiz do rascunho salvo (RF-27). O quiz sugerido entra no rascunho, marcado para o curador
-     * conferir os fatos (RN-04), e o editor abre de novo com o resultado. Alterações ainda não salvas no
-     * formulário não vão à IA.
+     * Pede à IA o quiz do rascunho que acabou de ser salvo (RF-27). O quiz sugerido entra no rascunho,
+     * marcado para o curador conferir os fatos (RN-04), e o editor abre de novo com o resultado.
      */
-    @PostMapping("/{id}/quiz/sugestao")
-    String sugerirQuiz(@PathVariable long id, RedirectAttributes mensagens) {
+    private String sugerirQuiz(long id, RedirectAttributes mensagens) {
         try {
             QuizDoCenario quiz = sugestaoDeQuiz.sugerir(id).versao().conteudo().quiz();
             mensagens.addFlashAttribute("sucesso", "A IA sugeriu um quiz com " + quiz.questoes().size()
@@ -322,6 +322,9 @@ class CenariosController {
     }
 
     private String depoisDeSalvar(Cenario cenario, String acao, RedirectAttributes mensagens) {
+        if (SUGERIR_QUIZ.equals(acao)) {
+            return sugerirQuiz(cenario.id(), mensagens);
+        }
         if (!ENVIAR.equals(acao)) {
             mensagens.addFlashAttribute("sucesso", "Rascunho salvo.");
             return "redirect:/cenarios/" + cenario.id() + "/editar";
