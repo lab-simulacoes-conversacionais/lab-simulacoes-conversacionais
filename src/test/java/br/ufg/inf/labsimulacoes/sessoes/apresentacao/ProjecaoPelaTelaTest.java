@@ -3,6 +3,8 @@ package br.ufg.inf.labsimulacoes.sessoes.apresentacao;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import br.ufg.inf.labsimulacoes.InfraestruturaDeTeste;
@@ -115,6 +117,48 @@ class ProjecaoPelaTelaTest {
         assertThat(local(resposta)).endsWith("/sessoes/nova?cenario=" + cenario);
         assertThat(professora.get("/sessoes/nova?cenario=" + cenario).body())
                 .contains("Esta turma já tem uma sessão em andamento");
+    }
+
+    /** RF-30: a sessão de controle começa pelo mesmo formulário, com o tipo, e vai para a projeção. */
+    @Test
+    void iniciaSessaoDeControleComOMesmoQuiz() throws Exception {
+        long comQuiz = dados.cenarioAprovadoComQuiz(dados.idDe(dados.usuario("PROFESSOR")),
+                dados.idDe(dados.usuario("CURADOR"))).cenarioId();
+
+        var resposta = professora.postHtmx("/sessoes", "turma=" + turma + "&cenario=" + comQuiz + "&tipo=CONTROLE");
+
+        var id = SESSAO.matcher(local(resposta));
+        assertThat(id.find()).as("redireciona para a projeção: " + local(resposta)).isTrue();
+        assertThat(jdbc.queryForObject("SELECT tipo FROM sessao WHERE id = ?", String.class, Long.parseLong(id.group(1))))
+                .isEqualTo("CONTROLE");
+    }
+
+    /** RN-30: sem quiz, a aula expositiva não teria o que comparar; volta à preparação com o motivo. */
+    @Test
+    void cenarioSemQuizNaoComecaSessaoDeControle() throws Exception {
+        var resposta = professora.postHtmx("/sessoes", "turma=" + turma + "&cenario=" + cenario + "&tipo=CONTROLE");
+
+        assertThat(local(resposta)).endsWith("/sessoes/nova?cenario=" + cenario);
+        assertThat(professora.get("/sessoes/nova?cenario=" + cenario).body())
+                .contains("Este cenário ainda não tem quiz.");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM sessao WHERE turma_id = ?", Integer.class, turma)).isZero();
+    }
+
+    /** RF-30: a pergunta na sessão de controle é recusada na área de avisos, sem chegar ao provedor. */
+    @Test
+    void perguntaNaSessaoDeControleMostraAviso() throws Exception {
+        long comQuiz = dados.cenarioAprovadoComQuiz(dados.idDe(dados.usuario("PROFESSOR")),
+                dados.idDe(dados.usuario("CURADOR"))).cenarioId();
+        var inicio = professora.postHtmx("/sessoes", "turma=" + turma + "&cenario=" + comQuiz + "&tipo=CONTROLE");
+        var id = SESSAO.matcher(local(inicio));
+        assertThat(id.find()).isTrue();
+
+        var resposta = professora.perguntar(Long.parseLong(id.group(1)), "Quem inventou o avião?");
+
+        assertThat(resposta.statusCode()).isEqualTo(409);
+        assertThat(resposta.headers().firstValue("HX-Retarget")).contains("#aviso-da-sessao");
+        assertThat(resposta.body()).contains("Esta é uma sessão de controle");
+        verify(adaptador, never()).moderar(anyString());
     }
 
     @Test
