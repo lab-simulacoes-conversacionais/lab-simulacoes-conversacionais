@@ -68,7 +68,7 @@ class RetencaoDasConversasTest {
         when(exclusao.travarExecucao()).thenReturn(false);
 
         assertThat(retencao().executar(DEPOIS_DO_PRAZO)).isEmpty();
-        verify(exclusao, never()).encerradasAConferir();
+        verify(exclusao, never()).sessoesAConferir();
         verifyNoInteractions(porSessao);
         verify(exclusao, never()).registrar(any());
     }
@@ -80,14 +80,14 @@ class RetencaoDasConversasTest {
     @Test
     void confereCadaSessaoERegistraOTotal() {
         when(exclusao.travarExecucao()).thenReturn(true);
-        when(exclusao.encerradasAConferir()).thenReturn(List.of(1L, 2L, 3L));
-        when(porSessao.conferir(1, DEPOIS_DO_PRAZO)).thenReturn(new Desfecho(true, 3));
-        when(porSessao.conferir(2, DEPOIS_DO_PRAZO)).thenReturn(new Desfecho(false, 2));
+        when(exclusao.sessoesAConferir()).thenReturn(List.of(1L, 2L, 3L));
+        when(porSessao.conferir(1, DEPOIS_DO_PRAZO)).thenReturn(new Desfecho(false, true, 3));
+        when(porSessao.conferir(2, DEPOIS_DO_PRAZO)).thenReturn(new Desfecho(true, false, 2));
         when(porSessao.conferir(3, DEPOIS_DO_PRAZO)).thenReturn(Desfecho.NADA);
 
         Optional<ExecucaoDaRetencao> execucao = retencao().executar(DEPOIS_DO_PRAZO);
 
-        ExecucaoDaRetencao esperada = new ExecucaoDaRetencao(DEPOIS_DO_PRAZO, FIM_DA_POC, 1, 5, 0);
+        ExecucaoDaRetencao esperada = new ExecucaoDaRetencao(DEPOIS_DO_PRAZO, FIM_DA_POC, 1, 1, 5, 0);
         assertThat(execucao).contains(esperada);
         InOrder ordem = inOrder(exclusao, porSessao);
         ordem.verify(exclusao).travarExecucao();
@@ -104,10 +104,10 @@ class RetencaoDasConversasTest {
     @Test
     void semNadaAConferirRegistraAExecucao() {
         when(exclusao.travarExecucao()).thenReturn(true);
-        when(exclusao.encerradasAConferir()).thenReturn(List.of());
+        when(exclusao.sessoesAConferir()).thenReturn(List.of());
 
         assertThat(retencao().executar(DEPOIS_DO_PRAZO))
-                .contains(new ExecucaoDaRetencao(DEPOIS_DO_PRAZO, FIM_DA_POC, 0, 0, 0));
+                .contains(new ExecucaoDaRetencao(DEPOIS_DO_PRAZO, FIM_DA_POC, 0, 0, 0, 0));
         verifyNoInteractions(porSessao);
     }
 
@@ -115,21 +115,21 @@ class RetencaoDasConversasTest {
     @Test
     void falhaNumaSessaoNaoImpedeAsOutras() {
         when(exclusao.travarExecucao()).thenReturn(true);
-        when(exclusao.encerradasAConferir()).thenReturn(List.of(1L, 9L, 2L));
-        when(porSessao.conferir(1, DEPOIS_DO_PRAZO)).thenReturn(new Desfecho(false, 2));
+        when(exclusao.sessoesAConferir()).thenReturn(List.of(1L, 9L, 2L));
+        when(porSessao.conferir(1, DEPOIS_DO_PRAZO)).thenReturn(new Desfecho(true, false, 2));
         when(porSessao.conferir(9, DEPOIS_DO_PRAZO)).thenThrow(new SessaoNaoEncontrada(9));
-        when(porSessao.conferir(2, DEPOIS_DO_PRAZO)).thenReturn(new Desfecho(true, 4));
+        when(porSessao.conferir(2, DEPOIS_DO_PRAZO)).thenReturn(new Desfecho(false, true, 4));
 
         assertThat(retencao().executar(DEPOIS_DO_PRAZO))
-                .contains(new ExecucaoDaRetencao(DEPOIS_DO_PRAZO, FIM_DA_POC, 1, 6, 1));
-        verify(exclusao).registrar(new ExecucaoDaRetencao(DEPOIS_DO_PRAZO, FIM_DA_POC, 1, 6, 1));
+                .contains(new ExecucaoDaRetencao(DEPOIS_DO_PRAZO, FIM_DA_POC, 1, 1, 6, 1));
+        verify(exclusao).registrar(new ExecucaoDaRetencao(DEPOIS_DO_PRAZO, FIM_DA_POC, 1, 1, 6, 1));
     }
 
     /** Se o registro falhar, a execução falha inteira, e o que foi feito nas sessões é desfeito com ela. */
     @Test
     void falhaNoRegistroFalhaAExecucao() {
         when(exclusao.travarExecucao()).thenReturn(true);
-        when(exclusao.encerradasAConferir()).thenReturn(List.of());
+        when(exclusao.sessoesAConferir()).thenReturn(List.of());
         doThrow(new IllegalStateException("banco fora do ar")).when(exclusao).registrar(any());
 
         assertThatThrownBy(() -> retencao().executar(DEPOIS_DO_PRAZO))

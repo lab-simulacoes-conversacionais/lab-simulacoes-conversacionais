@@ -72,10 +72,10 @@ class ExclusaoDasConversasJdbc implements ExclusaoDasConversas {
     }
 
     @Override
-    public List<Long> encerradasAConferir() {
+    public List<Long> sessoesAConferir() {
         return jdbc.queryForList(
-                "SELECT s.id FROM sessao s WHERE s.status = 'ENCERRADA' AND (NOT (" + COM_OS_CONTADORES
-                        + ") OR EXISTS (SELECT 1 FROM mensagem m WHERE m.sessao_id = s.id)) ORDER BY s.id",
+                "SELECT s.id FROM sessao s WHERE s.status <> 'ENCERRADA' OR NOT (" + COM_OS_CONTADORES
+                        + ") OR EXISTS (SELECT 1 FROM mensagem m WHERE m.sessao_id = s.id) ORDER BY s.id",
                 Long.class);
     }
 
@@ -111,11 +111,12 @@ class ExclusaoDasConversasJdbc implements ExclusaoDasConversas {
     public void registrar(ExecucaoDaRetencao execucao) {
         jdbc.update(
                 """
-                INSERT INTO execucao_retencao (executada_em, fim_da_poc, contadores_calculados, mensagens_apagadas,
-                                               sessoes_com_falha)
-                VALUES (?, ?, ?, ?, ?)""",
+                INSERT INTO execucao_retencao (executada_em, fim_da_poc, sessoes_encerradas, contadores_calculados,
+                                               mensagens_apagadas, sessoes_com_falha)
+                VALUES (?, ?, ?, ?, ?, ?)""",
                 execucao.executadaEm().atOffset(ZoneOffset.UTC),
                 execucao.fimDaPoc(),
+                execucao.sessoesEncerradas(),
                 execucao.contadoresCalculados(),
                 execucao.mensagensApagadas(),
                 execucao.sessoesComFalha());

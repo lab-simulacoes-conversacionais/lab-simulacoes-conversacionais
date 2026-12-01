@@ -32,10 +32,11 @@ public interface ExclusaoDasConversas {
     <T> T isolado(Supplier<T> trabalho);
 
     /**
-     * Ids das sessões encerradas que a retenção ainda precisa conferir: as que têm mensagens e as que estão sem algum
-     * dos contadores do RF-29, como as encerradas antes dele; em ordem de id.
+     * Ids das sessões que a retenção ainda precisa conferir: as abertas, que podem ter ficado esquecidas, e as
+     * encerradas que têm mensagens ou estão sem algum dos contadores do RF-29, como as encerradas antes dele; em
+     * ordem de id.
      */
-    List<Long> encerradasAConferir();
+    List<Long> sessoesAConferir();
 
     /**
      * Grava os quatro contadores juntos na sessão encerrada que está sem algum deles. A nota da participação não muda.

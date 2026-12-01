@@ -61,7 +61,7 @@ class ExclusaoDasConversasJdbcTest {
     }
 
     @Test
-    void listaAsEncerradasComConversaOuSemContadores() {
+    void listaAsAbertasEAsEncerradasComConversaOuSemContadores() {
         long semContadores = encerradaSemContadores();
         long faltandoUm = encerradaSemContadores();
         jdbc.update("UPDATE sessao SET perguntas_turma = 1, respostas_ia = 1, duracao_efetiva_seg = 60 WHERE id = ?",
@@ -73,9 +73,9 @@ class ExclusaoDasConversasJdbcTest {
         conversa(emAndamento);
         long pausada = aberta("PAUSADA", "MANUAL");
 
-        assertThat(exclusao.encerradasAConferir())
-                .contains(semContadores, faltandoUm, comContadoresEConversa)
-                .doesNotContain(jaSemConversa, emAndamento, pausada)
+        assertThat(exclusao.sessoesAConferir())
+                .contains(semContadores, faltandoUm, comContadoresEConversa, emAndamento, pausada)
+                .doesNotContain(jaSemConversa)
                 .isSorted();
     }
 
@@ -93,7 +93,7 @@ class ExclusaoDasConversasJdbcTest {
                 .containsEntry("respostas_ia", 3)
                 .containsEntry("duracao_efetiva_seg", 1500)
                 .containsEntry("tempo_pausa_seg", 300);
-        assertThat(exclusao.encerradasAConferir()).doesNotContain(sessao);
+        assertThat(exclusao.sessoesAConferir()).doesNotContain(sessao);
     }
 
     /** Os quatro são regravados juntos, mesmo quando só um faltava. */
@@ -173,16 +173,17 @@ class ExclusaoDasConversasJdbcTest {
     void registraAExecucao() {
         Instant agora = Instant.now().truncatedTo(ChronoUnit.MICROS);
 
-        exclusao.registrar(new ExecucaoDaRetencao(agora, LocalDate.of(2027, 6, 30), 3, 120, 1));
+        exclusao.registrar(new ExecucaoDaRetencao(agora, LocalDate.of(2027, 6, 30), 2, 3, 120, 1));
 
         Map<String, Object> linha = jdbc.queryForMap(
                 """
-                SELECT fim_da_poc, contadores_calculados, mensagens_apagadas, sessoes_com_falha,
+                SELECT fim_da_poc, sessoes_encerradas, contadores_calculados, mensagens_apagadas, sessoes_com_falha,
                        executada_em = ? AS no_momento_certo
                 FROM execucao_retencao ORDER BY id DESC LIMIT 1""",
                 utc(agora));
         assertThat(linha)
                 .containsEntry("fim_da_poc", java.sql.Date.valueOf(LocalDate.of(2027, 6, 30)))
+                .containsEntry("sessoes_encerradas", 2)
                 .containsEntry("contadores_calculados", 3)
                 .containsEntry("mensagens_apagadas", 120)
                 .containsEntry("sessoes_com_falha", 1)

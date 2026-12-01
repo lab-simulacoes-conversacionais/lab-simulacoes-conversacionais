@@ -24,9 +24,9 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Critérios de aceite da retenção (RN-33, RNF-15), no PostgreSQL real: depois do prazo, as conversas das sessões
- * encerradas são apagadas, e as métricas, as sinalizações e as versões dos cenários continuam intactas; cada
- * execução fica registrada. Textos inventados; o teste desfaz o que gravou.
+ * Critérios de aceite da retenção (RN-33, RNF-15), no PostgreSQL real: depois do prazo, as sessões abertas esquecidas
+ * são encerradas, as conversas das sessões encerradas são apagadas, e as métricas, as sinalizações e as versões dos
+ * cenários continuam intactas; cada execução fica registrada. Textos inventados; o teste desfaz o que gravou.
  *
  * <p>O banco é dividido com os outros testes, então as quantidades da execução são conferidas como mínimos, e o
  * resto só nas sessões do teste.
@@ -59,8 +59,8 @@ class RetencaoAposOPrazoTest {
     private long comRegistro;
     /** Encerrada antes do RF-29: sem nota nem contadores. */
     private long semContadores;
-    /** Ainda pausada, sem encerramento. */
-    private long aberta;
+    /** Pausada há 120 dias e nunca encerrada: esquecida. */
+    private long esquecida;
     private long meta;
     private long sinalizacao;
 
@@ -105,22 +105,55 @@ class RetencaoAposOPrazoTest {
                 semContadores, "Eu, com o 14-bis.", outraMeta, utc(inicioAntigo.plus(Duration.ofMinutes(3))));
         dados.mensagem(semContadores, "TURMA", "E depois?", inicioAntigo.plus(Duration.ofMinutes(20)));
 
-        aberta = jdbc.queryForObject(
-                """
-                INSERT INTO sessao (professor_id, turma_id, cenario_versao_id, limite_perguntas, status, motivo_pausa,
-                                    iniciada_em)
-                VALUES (?, ?, ?, 40, 'PAUSADA', 'MANUAL', ?) RETURNING id""",
-                Long.class, professora, dados.turma(), versao, utc(INICIO));
-        dados.mensagem(aberta, "TURMA", "Você tinha medo de voar?", INICIO.plusSeconds(60));
+        esquecida = aberta("PAUSADA", "MANUAL", INICIO);
+        dados.mensagem(esquecida, "TURMA", "Você tinha medo de voar?", INICIO.plusSeconds(60));
+        evento(esquecida, "PAUSA", "MANUAL", INICIO.plusSeconds(120));
     }
 
     @Test
-    void depoisDoPrazoApagaAsConversasDasEncerradas() {
+    void depoisDoPrazoApagaAsConversas() {
         retencao.executar(AGORA, VENCIDO).orElseThrow();
 
         assertThat(mensagens(comRegistro)).isZero();
         assertThat(mensagens(semContadores)).isZero();
-        assertThat(mensagens(aberta)).isOne();
+        assertThat(mensagens(esquecida)).isZero();
+    }
+
+    /**
+     * A sessão que o professor nunca encerrou é encerrada no último registro, sem a nota, com os contadores, e tem a
+     * conversa apagada: as conversas dela não ficam guardadas para sempre.
+     */
+    @Test
+    void sessaoEsquecidaEhEncerradaEApagada() {
+        ExecucaoDaRetencao execucao = retencao.executar(AGORA, VENCIDO).orElseThrow();
+
+        assertThat(jdbc.queryForMap(
+                        "SELECT status, motivo_pausa, encerrada_em = ? AS no_ultimo_registro FROM sessao WHERE id = ?",
+                        utc(INICIO.plusSeconds(120)), esquecida))
+                .containsEntry("status", "ENCERRADA")
+                .containsEntry("motivo_pausa", null)
+                .containsEntry("no_ultimo_registro", true);
+        assertThat(registro(esquecida))
+                .containsEntry("engajamento", null)
+                .containsEntry("perguntas_turma", 1)
+                .containsEntry("respostas_ia", 0)
+                .containsEntry("duracao_efetiva_seg", 120)
+                .containsEntry("tempo_pausa_seg", 0);
+        assertThat(contar("SELECT count(*) FROM evento_sessao WHERE sessao_id = ?", esquecida)).isOne();
+        assertThat(execucao.sessoesEncerradas()).isGreaterThanOrEqualTo(1);
+    }
+
+    /** A sessão aberta usada há pouco pode estar numa aula: fica aberta, com a conversa. */
+    @Test
+    void sessaoAbertaUsadaHaPoucoFicaAberta() {
+        long recente = aberta("EM_ANDAMENTO", null, AGORA.minus(Duration.ofMinutes(30)));
+        dados.mensagem(recente, "TURMA", "Como era Paris?", AGORA.minus(Duration.ofMinutes(5)));
+
+        retencao.executar(AGORA, VENCIDO).orElseThrow();
+
+        assertThat(jdbc.queryForObject("SELECT status FROM sessao WHERE id = ?", String.class, recente))
+                .isEqualTo("EM_ANDAMENTO");
+        assertThat(mensagens(recente)).isOne();
     }
 
     /** A sessão com o registro do RF-29 fica como estava: a nota e os contadores são as métricas dela. */
@@ -153,7 +186,6 @@ class RetencaoAposOPrazoTest {
                 .containsEntry("duracao_efetiva_seg", 25 * 60)
                 .containsEntry("tempo_pausa_seg", 5 * 60);
         assertThat(execucao.contadoresCalculados()).isGreaterThanOrEqualTo(1);
-        assertThat(registro(aberta)).containsEntry("perguntas_turma", null);
     }
 
     /** A sinalização perde só a referência à mensagem; o que a triagem usa fica nela (RN-33). */
@@ -192,19 +224,22 @@ class RetencaoAposOPrazoTest {
         ExecucaoDaRetencao segunda = retencao.executar(AGORA.plusSeconds(60), VENCIDO).orElseThrow();
 
         assertThat(primeira.mensagensApagadas()).isGreaterThanOrEqualTo(5);
-        assertThat(segunda).isEqualTo(new ExecucaoDaRetencao(AGORA.plusSeconds(60), VENCIDO.fimDaPoc(), 0, 0, 0));
+        assertThat(segunda).isEqualTo(new ExecucaoDaRetencao(AGORA.plusSeconds(60), VENCIDO.fimDaPoc(), 0, 0, 0, 0));
         assertThat(jdbc.queryForList(
                         """
-                        SELECT fim_da_poc, contadores_calculados, mensagens_apagadas, sessoes_com_falha
+                        SELECT fim_da_poc, sessoes_encerradas, contadores_calculados, mensagens_apagadas,
+                               sessoes_com_falha
                         FROM execucao_retencao
                         WHERE executada_em IN (?, ?) ORDER BY executada_em""",
                         utc(AGORA), utc(AGORA.plusSeconds(60))))
                 .containsExactly(
                         Map.of("fim_da_poc", java.sql.Date.valueOf(VENCIDO.fimDaPoc()),
+                                "sessoes_encerradas", primeira.sessoesEncerradas(),
                                 "contadores_calculados", primeira.contadoresCalculados(),
                                 "mensagens_apagadas", primeira.mensagensApagadas(),
                                 "sessoes_com_falha", 0),
                         Map.of("fim_da_poc", java.sql.Date.valueOf(VENCIDO.fimDaPoc()),
+                                "sessoes_encerradas", 0,
                                 "contadores_calculados", 0,
                                 "mensagens_apagadas", 0,
                                 "sessoes_com_falha", 0));
@@ -230,6 +265,26 @@ class RetencaoAposOPrazoTest {
                         "SELECT sessoes_com_falha FROM execucao_retencao WHERE executada_em = ?", Integer.class,
                         utc(AGORA)))
                 .isEqualTo(execucao.sessoesComFalha());
+    }
+
+    /**
+     * O que a retenção já tinha gravado numa sessão que falhou no meio é desfeito: aqui, a pausa dos 50 minutos da
+     * esquecida desde 1950, cuja duração a conta do encerramento não aceita.
+     */
+    @Test
+    void falhaNoMeioDaSessaoDesfazOQueElaJaTinhaGravado() {
+        long desde1950 = aberta("EM_ANDAMENTO", null, Instant.parse("1950-01-01T12:00:00Z"));
+        dados.mensagem(desde1950, "TURMA", "Quem inventou o avião?", INICIO);
+
+        ExecucaoDaRetencao execucao = retencao.executar(AGORA, VENCIDO).orElseThrow();
+
+        assertThat(execucao.sessoesComFalha()).isGreaterThanOrEqualTo(1);
+        assertThat(jdbc.queryForMap("SELECT status, motivo_pausa FROM sessao WHERE id = ?", desde1950))
+                .containsEntry("status", "EM_ANDAMENTO")
+                .containsEntry("motivo_pausa", null);
+        assertThat(contar("SELECT count(*) FROM evento_sessao WHERE sessao_id = ?", desde1950)).isZero();
+        assertThat(mensagens(desde1950)).isOne();
+        assertThat(mensagens(esquecida)).isZero();
     }
 
     /**
@@ -275,6 +330,15 @@ class RetencaoAposOPrazoTest {
                                     encerrada_em)
                 VALUES (?, ?, ?, 40, 'ENCERRADA', ?, ?) RETURNING id""",
                 Long.class, professora, dados.turma(), versao, utc(inicio), utc(fim));
+    }
+
+    private long aberta(String status, String motivo, Instant inicio) {
+        return jdbc.queryForObject(
+                """
+                INSERT INTO sessao (professor_id, turma_id, cenario_versao_id, limite_perguntas, status, motivo_pausa,
+                                    iniciada_em)
+                VALUES (?, ?, ?, 40, ?, ?, ?) RETURNING id""",
+                Long.class, professora, dados.turma(), versao, status, motivo, utc(inicio));
     }
 
     private void evento(long sessao, String tipo, String motivo, Instant em) {

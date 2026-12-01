@@ -62,7 +62,14 @@ class LimiteDeTempo {
      * @return a pausa gravada, ou vazio se ainda não era hora
      */
     Optional<MudancaNaSessao> pausarSeChegou(Sessao travada, EstadoDaSessao antes) {
-        Instant agora = relogio.agora();
+        return pausarSeChegou(travada, antes, relogio.agora());
+    }
+
+    /**
+     * O mesmo, conferido num momento dado, e não na hora atual: a retenção das conversas confere no último registro
+     * da sessão esquecida que encerra (RN-33).
+     */
+    Optional<MudancaNaSessao> pausarSeChegou(Sessao travada, EstadoDaSessao antes, Instant agora) {
         Optional<MudancaNaSessao> pausa = travada.pausarNoLimiteDeTempo(antes, agora);
         pausa.ifPresent(mudanca -> {
             sessoes.salvar(mudanca.sessao());

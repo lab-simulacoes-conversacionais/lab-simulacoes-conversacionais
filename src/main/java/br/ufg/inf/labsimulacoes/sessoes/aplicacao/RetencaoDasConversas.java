@@ -24,10 +24,10 @@ import org.springframework.transaction.annotation.Transactional;
  *
  * <ol>
  *   <li>trava a retenção, para duas instâncias não rodarem juntas;
- *   <li>confere cada sessão encerrada com mensagens ou sem os contadores ({@link RetencaoDaSessao}): calcula os
- *       contadores que faltam, como os das encerradas antes do RF-29, a partir das mensagens e dos eventos, que ainda
- *       existem (Stack, seção 6), e apaga as mensagens quando o domínio libera. As das sessões abertas ficam até elas
- *       serem encerradas e uma execução seguinte as apagar;
+ *   <li>confere cada sessão aberta, e cada encerrada com mensagens ou sem os contadores ({@link RetencaoDaSessao}):
+ *       encerra a sessão aberta que ficou esquecida, calcula os contadores que faltam, como os das encerradas antes do
+ *       RF-29, a partir das mensagens e dos eventos, que ainda existem (Stack, seção 6), e apaga as mensagens quando o
+ *       domínio libera. A sessão aberta usada há pouco fica como está, até ser encerrada ou ficar esquecida;
  *   <li>registra a execução em execucao_retencao, mesmo sem nada a apagar.
  * </ol>
  *
@@ -86,12 +86,14 @@ class RetencaoDasConversas {
             LOG.info("Retenção das conversas já em execução em outra instância");
             return Optional.empty();
         }
+        int encerradas = 0;
         int calculados = 0;
         int apagadas = 0;
         int falhas = 0;
-        for (long sessaoId : exclusao.encerradasAConferir()) {
+        for (long sessaoId : exclusao.sessoesAConferir()) {
             try {
                 RetencaoDaSessao.Desfecho desfecho = exclusao.isolado(() -> porSessao.conferir(sessaoId, agora));
+                encerradas += desfecho.encerrada() ? 1 : 0;
                 calculados += desfecho.contadoresCalculados() ? 1 : 0;
                 apagadas += desfecho.mensagensApagadas();
             } catch (RuntimeException e) {
@@ -101,10 +103,10 @@ class RetencaoDasConversas {
             }
         }
         ExecucaoDaRetencao execucao =
-                new ExecucaoDaRetencao(agora, vigente.fimDaPoc(), calculados, apagadas, falhas);
+                new ExecucaoDaRetencao(agora, vigente.fimDaPoc(), encerradas, calculados, apagadas, falhas);
         exclusao.registrar(execucao);
-        LOG.info("Retenção das conversas (RN-33): {} mensagens apagadas, contadores calculados em {} sessões, {} "
-                        + "sessões com falha", apagadas, calculados, falhas);
+        LOG.info("Retenção das conversas (RN-33): {} mensagens apagadas, {} sessões esquecidas encerradas, contadores "
+                        + "calculados em {} sessões, {} sessões com falha", apagadas, encerradas, calculados, falhas);
         return Optional.of(execucao);
     }
 
