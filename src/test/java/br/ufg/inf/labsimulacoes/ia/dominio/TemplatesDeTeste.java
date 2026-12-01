@@ -10,11 +10,12 @@ public final class TemplatesDeTeste {
 
     public static final String PERSONAGEM = "personagem-v1";
     public static final String SUGESTAO = "sugestao-v1";
+    public static final String QUIZ = "quiz-v1";
 
     private TemplatesDeTeste() {}
 
     public static MontadorComTemplates montador() {
-        return new MontadorComTemplates(ler(PERSONAGEM), ler(SUGESTAO));
+        return new MontadorComTemplates(ler(PERSONAGEM), ler(SUGESTAO), ler(QUIZ));
     }
 
     public static TemplateDePrompt ler(String versao) {

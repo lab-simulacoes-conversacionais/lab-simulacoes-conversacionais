@@ -8,7 +8,9 @@
   Editor de cenário (RF-06) em quatro etapas, como no protótipo. Sem JavaScript, as quatro etapas
   aparecem juntas e o formulário funciona igual; com ele, o cenario-editor.js mostra uma por vez.
   No cenário novo, "Sugerir com IA" abre o pedido de sugestão (RF-07) num diálogo (sugestao.js); sem
-  JavaScript, o link abre a mesma página com o diálogo aberto. O quiz do protótipo chega com a #53.
+  JavaScript, o link abre a mesma página com o diálogo aberto. O quiz do protótipo chega com a #53; até
+  lá, a etapa 4 só mostra quantas questões o quiz tem e, no rascunho sem quiz, o pedido do quiz à IA (RF-27),
+  que salva o formulário antes.
 -->
 <main class="page editor-page">
   <a class="back-link" th:href="@{/cenarios}">Voltar aos meus cenários</a>
@@ -41,6 +43,12 @@
 
   <form id="editor-cenario" class="editor-layout" method="post" data-editor-cenario
         th:action="${id == null} ? @{/cenarios} : @{/cenarios/{id}(id=${id})}">
+    <!--
+      O Enter num campo usa o primeiro botão de envio do formulário. Com o pedido do quiz na etapa 4, que vem
+      antes dos botões do painel, o Enter chamaria a IA; este botão, fora da tela, faz o Enter só salvar.
+    -->
+    <button type="submit" name="acao" value="salvar" class="sr-only" tabindex="-1" aria-hidden="true"
+            th:if="${id != null and formulario.quiz.isEmpty()}">Salvar rascunho</button>
 
     <nav class="editor-steps" aria-label="Etapas do editor" data-etapas hidden>
       <button type="button" th:each="nome, i : ${ {'Personagem', 'Intenção pedagógica', 'Segurança e formato', 'Perguntas disparadoras'} }"
@@ -175,7 +183,8 @@
         </div>
         <!--
           Quiz (RF-27, RN-26). Enquanto a tela de cadastro do quiz não chega, as questões já gravadas voltam
-          como estão a cada envio, para salvar o rascunho não apagar o quiz.
+          como estão a cada envio, para salvar o rascunho não apagar o quiz. O envio sem nenhuma questão
+          mantém o quiz gravado, como o que a IA sugeriu depois que esta página abriu.
         -->
         <div id="quiz" th:if="${!formulario.quiz.isEmpty()}">
           <th:block th:each="questao, q : ${formulario.quiz}">
@@ -185,6 +194,33 @@
                    th:name="|quiz[${q.index}].alternativas[${a.index}]|" th:value="${alternativa}">
             <input type="hidden" th:name="|quiz[${q.index}].correta|" th:value="${questao.correta}">
           </th:block>
+        </div>
+        <!--
+          RF-27: o pedido salva o formulário e a IA sugere o quiz a partir do rascunho salvo, para nada do que
+          foi digitado se perder; RN-04: o quiz sugerido fica marcado.
+        -->
+        <div class="form-stack quiz-da-ia" th:if="${id != null}">
+          <h3 class="skills-title">Quiz</h3>
+          <th:block th:if="${formulario.quiz.isEmpty()}">
+            <p class="field-description">
+              O rascunho ainda não tem quiz. A IA pode sugerir de 3 a 10 questões ligadas às habilidades BNCC
+              vinculadas. O pedido salva o rascunho antes, com o que estiver no formulário.
+            </p>
+            <div>
+              <button class="btn btn-yellow" type="submit" name="acao" value="sugerir-quiz">
+                <span aria-hidden="true">✦</span> Sugerir quiz com IA
+              </button>
+            </div>
+          </th:block>
+          <p class="field-description" th:unless="${formulario.quiz.isEmpty()}"
+             th:text="|O quiz tem ${formulario.quiz.size()} questões.|">O quiz tem 5 questões.</p>
+          <div class="ai-callout" th:if="${quizSugeridoPorIa}" role="note">
+            <span aria-hidden="true">✦</span>
+            <div>
+              <strong>Quiz sugerido por IA</strong>
+              <p>Revise as questões e confira os fatos com as fontes antes de enviar à curadoria.</p>
+            </div>
+          </div>
         </div>
       </fieldset>
 

@@ -14,5 +14,8 @@ public enum FinalidadeDoConsumo {
     TESTE_DO_CURADOR,
 
     /** Sugestão de cenário (RF-07), sem referência. */
-    SUGESTAO
+    SUGESTAO,
+
+    /** Sugestão de quiz para um cenário (RF-27), sem referência. */
+    SUGESTAO_DE_QUIZ
 }

@@ -59,9 +59,12 @@ class ConfiguracaoDoAdaptador {
     MontadorDePrompt montadorDePrompt(
             ResourceLoader carregador,
             @Value("${ia.prompt.personagem}") String versaoDoPersonagem,
-            @Value("${ia.prompt.sugestao}") String versaoDaSugestao) {
+            @Value("${ia.prompt.sugestao}") String versaoDaSugestao,
+            @Value("${ia.prompt.quiz}") String versaoDoQuiz) {
         LeitorDeTemplates leitor = new LeitorDeTemplates(carregador);
         return new MontadorComTemplates(
-                leitor.ler(versaoDoPersonagem, "ia.prompt.personagem"), leitor.ler(versaoDaSugestao, "ia.prompt.sugestao"));
+                leitor.ler(versaoDoPersonagem, "ia.prompt.personagem"),
+                leitor.ler(versaoDaSugestao, "ia.prompt.sugestao"),
+                leitor.ler(versaoDoQuiz, "ia.prompt.quiz"));
     }
 }

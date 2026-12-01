@@ -3,6 +3,7 @@ package br.ufg.inf.labsimulacoes.ia.dominio;
 import br.ufg.inf.labsimulacoes.ia.CenarioDaConversa;
 import br.ufg.inf.labsimulacoes.ia.MensagemDaConversa;
 import br.ufg.inf.labsimulacoes.ia.PedidoDeFala;
+import br.ufg.inf.labsimulacoes.ia.PedidoDeQuiz;
 import br.ufg.inf.labsimulacoes.ia.PedidoDeSugestao;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -21,6 +22,10 @@ import java.util.Map;
  * {@code abertura} entra nas instruções, para a primeira fala apresentar o personagem como simulação
  * (RN-14). Perguntas da turma sem resposta no histórico, porque o provedor falhou ou a resposta foi
  * bloqueada, não contam como fala do personagem.
+ *
+ * <p>A sugestão de cenário e a de quiz usam templates sem marcadores: o pedido vai inteiro na mensagem de
+ * usuário. No quiz, o rascunho do cenário ainda não passou pela curadoria, então também não entra nas
+ * instruções (RNF-09).
  */
 public final class MontadorComTemplates implements MontadorDePrompt {
 
@@ -34,6 +39,7 @@ public final class MontadorComTemplates implements MontadorDePrompt {
 
     private final TemplateDePrompt personagem;
     private final TemplateDePrompt sugestao;
+    private final TemplateDePrompt quiz;
 
     /**
      * Confere os templates na criação, para um marcador desconhecido ou uma seção ausente impedirem a
@@ -41,17 +47,19 @@ public final class MontadorComTemplates implements MontadorDePrompt {
      *
      * @throws IllegalStateException se um template não servir
      */
-    public MontadorComTemplates(TemplateDePrompt personagem, TemplateDePrompt sugestao) {
-        if (personagem == null || sugestao == null) {
-            throw new IllegalArgumentException("Os templates do personagem e da sugestão são obrigatórios");
+    public MontadorComTemplates(TemplateDePrompt personagem, TemplateDePrompt sugestao, TemplateDePrompt quiz) {
+        if (personagem == null || sugestao == null || quiz == null) {
+            throw new IllegalArgumentException("Os templates do personagem, da sugestão e do quiz são obrigatórios");
         }
         this.personagem = personagem;
         this.sugestao = sugestao;
+        this.quiz = quiz;
         Map<String, String> qualquerValor = new LinkedHashMap<>();
         MARCADORES_DO_PERSONAGEM.forEach(nome -> qualquerValor.put(nome, ""));
         preencher(personagem, SECAO_INSTRUCOES, qualquerValor);
         preencher(personagem, SECAO_ABERTURA, qualquerValor);
         preencher(sugestao, SECAO_INSTRUCOES, Map.of());
+        preencher(quiz, SECAO_INSTRUCOES, Map.of());
     }
 
     /**
@@ -84,6 +92,20 @@ public final class MontadorComTemplates implements MontadorDePrompt {
         linha(texto, "Ano", pedido.ano() == null ? null : pedido.ano() + "º ano");
         linha(texto, "Habilidades BNCC", pedido.habilidades().isEmpty() ? null : String.join(", ", pedido.habilidades()));
         return new PromptMontado(sugestao.versao(), preencher(sugestao, SECAO_INSTRUCOES, Map.of()),
+                List.of(MensagemDoPrompt.doUsuario(texto.toString())));
+    }
+
+    @Override
+    public PromptMontado doQuiz(PedidoDeQuiz pedido) {
+        StringBuilder texto = new StringBuilder("Cenário: ").append(pedido.titulo());
+        linha(texto, "Personagem", pedido.personagem());
+        linha(texto, "Contexto", pedido.contexto());
+        linha(texto, "Componente curricular", pedido.componente());
+        linha(texto, "Ano", pedido.ano() == null ? null : pedido.ano() + "º ano");
+        linha(texto, "Habilidades BNCC", String.join(", ", pedido.habilidades()));
+        lista(texto, "Objetivos de aprendizagem", pedido.objetivos());
+        lista(texto, "Fontes de referência", pedido.fontes());
+        return new PromptMontado(quiz.versao(), preencher(quiz, SECAO_INSTRUCOES, Map.of()),
                 List.of(MensagemDoPrompt.doUsuario(texto.toString())));
     }
 
@@ -134,6 +156,13 @@ public final class MontadorComTemplates implements MontadorDePrompt {
 
     private String itens(List<String> itens, String campo) {
         return String.join("\n", exigirItens(itens, campo).stream().map(item -> "- " + item).toList());
+    }
+
+    private static void lista(StringBuilder texto, String rotulo, List<String> itens) {
+        if (!itens.isEmpty()) {
+            texto.append('\n').append(rotulo).append(':');
+            itens.forEach(item -> texto.append("\n- ").append(item));
+        }
     }
 
     private static void linha(StringBuilder texto, String rotulo, String valor) {

@@ -261,6 +261,7 @@ class CuradoriaController {
                 ConteudoExibido.de(cenario.versao().conteudo(), cenario.versao().numero(), descricoes));
         // RN-04: o curador confere os fatos de um cenário sugerido pela IA com as fontes.
         modelo.addAttribute("sugeridoPorIa", cenario.sugeridoPorIa());
+        modelo.addAttribute("quizSugeridoPorIa", cenario.versao().conteudo().quiz().sugeridoPorIa());
         // RN-36: nem o autor do cenário nem quem criou a versão aprova, mesmo com o perfil Curador.
         boolean souAutor = cenario.temAutor(eu) || cenario.versao().criadaPorId() == eu;
         modelo.addAttribute("souAutor", souAutor);

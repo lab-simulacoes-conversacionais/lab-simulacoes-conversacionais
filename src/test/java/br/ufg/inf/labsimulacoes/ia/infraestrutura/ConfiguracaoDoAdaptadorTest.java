@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import br.ufg.inf.labsimulacoes.ia.CenariosDeTeste;
 import br.ufg.inf.labsimulacoes.ia.PedidoDeFala;
+import br.ufg.inf.labsimulacoes.ia.PedidoDeQuiz;
 import br.ufg.inf.labsimulacoes.ia.PedidoDeSugestao;
 import br.ufg.inf.labsimulacoes.ia.dominio.MontadorDePrompt;
 import br.ufg.inf.labsimulacoes.ia.dominio.PrecosPorUso;
@@ -30,6 +31,7 @@ class ConfiguracaoDoAdaptadorTest {
                     "ia.sugestao.preco.saida-por-milhao=2.50",
                     "ia.prompt.personagem=personagem-v1",
                     "ia.prompt.sugestao=sugestao-v1",
+                    "ia.prompt.quiz=quiz-v1",
                     "ia.sugestao.modelo=gpt-6.1-terra",
                     "ia.sugestao.reasoning-effort=low",
                     "ia.sugestao.service-tier=default",
@@ -65,6 +67,8 @@ class ConfiguracaoDoAdaptadorTest {
                     "ia.sugestao.preco.saida-por-milhao=2.50",
                         "ia.prompt.personagem=personagem-v1",
                         "ia.prompt.sugestao=sugestao-v1",
+                        "ia.prompt.quiz=quiz-v1",
+                    "ia.prompt.quiz=quiz-v1",
                         "ia.sugestao.modelo=gpt-6.1-terra",
                         "ia.sugestao.max-tokens=4000")
                 .run(subido -> assertThat(subido.getBean(OpcoesDaSugestao.class))
@@ -91,6 +95,9 @@ class ConfiguracaoDoAdaptadorTest {
                     .isEqualTo("personagem-v1");
             assertThat(montador.daSugestao(new PedidoDeSugestao("Voo", null, null, null, null)).versao())
                     .isEqualTo("sugestao-v1");
+            assertThat(montador.doQuiz(new PedidoDeQuiz("Voo", null, null, null, null, null, List.of("EF08HI03"), null))
+                            .versao())
+                    .isEqualTo("quiz-v1");
         });
     }
 
@@ -112,6 +119,16 @@ class ConfiguracaoDoAdaptadorTest {
             assertThat(subido.getStartupFailure()).rootCause()
                     .hasMessageContaining("\"sugestao-v99\"")
                     .hasMessageContaining("ia.prompt.sugestao");
+        });
+    }
+
+    @Test
+    void versaoDoQuizSemArquivoImpedeASubida() {
+        contexto.withPropertyValues("ia.prompt.quiz=quiz-v99").run(subido -> {
+            assertThat(subido).hasFailed();
+            assertThat(subido.getStartupFailure()).rootCause()
+                    .hasMessageContaining("\"quiz-v99\"")
+                    .hasMessageContaining("ia.prompt.quiz");
         });
     }
 

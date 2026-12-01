@@ -18,15 +18,19 @@ import br.ufg.inf.labsimulacoes.cenarios.dominio.Habilidades;
 import br.ufg.inf.labsimulacoes.ia.AdaptadorDeIa;
 import br.ufg.inf.labsimulacoes.ia.FalhaNoProvedorDeIa;
 import br.ufg.inf.labsimulacoes.ia.PedidoDeFala;
+import br.ufg.inf.labsimulacoes.ia.QuestaoSugerida;
+import br.ufg.inf.labsimulacoes.ia.QuizSugerido;
 import br.ufg.inf.labsimulacoes.ia.RespostaDoPersonagem;
 import br.ufg.inf.labsimulacoes.ia.ResultadoDaModeracao;
 import br.ufg.inf.labsimulacoes.ia.RoteiroSugerido;
 import br.ufg.inf.labsimulacoes.ia.SugestaoDeCenario;
+import br.ufg.inf.labsimulacoes.ia.SugestaoDeQuiz;
 import java.io.IOException;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Pattern;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -82,6 +86,11 @@ class SugestaoETesteDoCenarioPelaTelaTest {
                 List.of("O que você sentiu no primeiro voo?"),
                 "13 a 14 anos",
                 20), metadados()));
+        when(adaptador.sugerirQuiz(any())).thenAnswer(chamada -> new SugestaoDeQuiz(new QuizSugerido(
+                IntStream.rangeClosed(1, 3)
+                        .mapToObj(n -> new QuestaoSugerida("Questão " + n + " sobre o 14-bis?", HABILIDADE,
+                                List.of("Certa " + n, "Errada A" + n, "Errada B" + n, "Errada C" + n), 0))
+                        .toList()), metadados()));
         when(adaptador.moderar(anyString())).thenAnswer(chamada -> ((String) chamada.getArgument(0)).contains(IMPROPRIO)
                 ? new ResultadoDaModeracao(true, List.of("violence"))
                 : ResultadoDaModeracao.aprovado());
@@ -130,8 +139,23 @@ class SugestaoETesteDoCenarioPelaTelaTest {
                 .contains(SELO_DA_IA).contains("Sugerido por IA")
                 .contains("Santos Dumont e o voo do 14-bis")
                 .contains("Rascunho sugerido pela IA. Revise tudo, principalmente os fatos")
+                .doesNotContain("mas sem o quiz")
                 .doesNotContain("data-abrir-sugestao");
         assertThat(professora.get("/cenarios").body()).contains(SELO_DA_IA);
+    }
+
+    /** RF-27: se o quiz falhar, o rascunho abre sem ele, e a mensagem diz, para o autor pedi-lo pelo editor. */
+    @Test
+    void sugestaoSemQuizAvisaQueOQuizFicouDeFora() throws Exception {
+        when(adaptador.sugerirQuiz(any())).thenThrow(new FalhaNoProvedorDeIa("fora do ar", null));
+        var professora = logado(novoUsuario(Perfil.PROFESSOR));
+
+        var id = ID_NO_EDITOR.matcher(local(professora.postForm("/cenarios/sugestao", pedido("O 14-bis"))));
+
+        assertThat(id.find()).as("abre o rascunho no editor").isTrue();
+        assertThat(professora.get("/cenarios/" + id.group(1) + "/editar").body())
+                .contains("Rascunho sugerido pela IA, mas sem o quiz")
+                .contains("Sugerir quiz com IA");
     }
 
     @Test

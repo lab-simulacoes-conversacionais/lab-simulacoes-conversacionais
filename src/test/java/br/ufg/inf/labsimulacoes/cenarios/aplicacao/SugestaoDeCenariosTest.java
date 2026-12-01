@@ -18,6 +18,7 @@ import br.ufg.inf.labsimulacoes.cenarios.dominio.Habilidades;
 import br.ufg.inf.labsimulacoes.cenarios.dominio.HabilidadesForaDoCatalogo;
 import br.ufg.inf.labsimulacoes.cenarios.dominio.LimiteDeSugestoesAtingido;
 import br.ufg.inf.labsimulacoes.cenarios.dominio.PedidoDeSugestaoDeCenario;
+import br.ufg.inf.labsimulacoes.cenarios.dominio.QuizDoCenario;
 import br.ufg.inf.labsimulacoes.cenarios.dominio.Revisor;
 import br.ufg.inf.labsimulacoes.cenarios.dominio.RoteiroDoCenario;
 import br.ufg.inf.labsimulacoes.cenarios.dominio.StatusDaVersao;
@@ -25,9 +26,15 @@ import br.ufg.inf.labsimulacoes.cenarios.dominio.StatusDoCenario;
 import br.ufg.inf.labsimulacoes.cenarios.dominio.VinculoCurricular;
 import br.ufg.inf.labsimulacoes.ia.AdaptadorDeIa;
 import br.ufg.inf.labsimulacoes.ia.FalhaNoProvedorDeIa;
+import br.ufg.inf.labsimulacoes.ia.PedidoDeQuiz;
 import br.ufg.inf.labsimulacoes.ia.PedidoDeSugestao;
+import br.ufg.inf.labsimulacoes.ia.QuestaoSugerida;
+import br.ufg.inf.labsimulacoes.ia.QuizSugerido;
 import br.ufg.inf.labsimulacoes.ia.RoteiroSugerido;
 import br.ufg.inf.labsimulacoes.ia.SugestaoDeCenario;
+import br.ufg.inf.labsimulacoes.ia.SugestaoDeQuiz;
+import br.ufg.inf.labsimulacoes.ia.TextoComDadoPessoal;
+import br.ufg.inf.labsimulacoes.ia.TipoDeDadoPessoal;
 import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
@@ -69,6 +76,10 @@ class SugestaoDeCenariosTest {
             ROTEIRO.perguntasDisparadoras(),
             "13 a 14 anos",
             25);
+    /** O quiz que a IA sugere para o roteiro: o mesmo de {@link ConteudosDeTeste#QUIZ}. */
+    private static final QuizSugerido QUIZ_SUGERIDO = new QuizSugerido(ConteudosDeTeste.QUIZ.questoes().stream()
+            .map(q -> new QuestaoSugerida(q.enunciado(), q.habilidade(), q.alternativas(), q.correta()))
+            .toList());
 
     @MockitoBean
     private AdaptadorDeIa adaptador;
@@ -91,6 +102,7 @@ class SugestaoDeCenariosTest {
     private long professora;
     private long curadora;
     private long geracao;
+    private long geracaoDoQuiz;
 
     @BeforeEach
     void prepararUsuariosCatalogoEGeracao() {
@@ -101,6 +113,10 @@ class SugestaoDeCenariosTest {
                 INSERT INTO resposta_ia_meta (provedor, modelo, versao_prompt)
                 VALUES ('openai', 'modelo', 'sugestao-v1') RETURNING id""", Long.class);
         when(adaptador.sugerirCenario(any())).thenReturn(new SugestaoDeCenario(ROTEIRO_SUGERIDO, geracao));
+        geracaoDoQuiz = jdbc.queryForObject("""
+                INSERT INTO resposta_ia_meta (provedor, modelo, versao_prompt)
+                VALUES ('openai', 'modelo', 'quiz-v1') RETURNING id""", Long.class);
+        when(adaptador.sugerirQuiz(any())).thenReturn(new SugestaoDeQuiz(QUIZ_SUGERIDO, geracaoDoQuiz));
     }
 
     @AfterEach
@@ -130,8 +146,78 @@ class SugestaoDeCenariosTest {
 
         Cenario sugerido = sugestao.sugerir(PEDIDO);
 
-        assertThat(sugerido.versao().conteudo())
-                .isEqualTo(new ConteudoDoCenario("Santos Dumont em Paris", ROTEIRO, CURRICULO, "13 a 14 anos", 25));
+        assertThat(sugerido.versao().conteudo()).isEqualTo(new ConteudoDoCenario(
+                "Santos Dumont em Paris", ROTEIRO, CURRICULO, "13 a 14 anos", 25, quizMarcado()));
+    }
+
+    /** RF-07 e RF-27: a proposta completa já vem com o quiz, marcado para o curador conferir (RN-04). */
+    @Test
+    void rascunhoSugeridoSaiComOQuizMarcadoEProntoParaACuradoria() {
+        logar(PROFESSORA, "ROLE_PROFESSOR");
+
+        Cenario sugerido = sugestao.sugerir(PEDIDO);
+
+        QuizDoCenario quiz = autoria.buscar(sugerido.id()).versao().conteudo().quiz();
+        assertThat(quiz.questoes()).isEqualTo(ConteudosDeTeste.QUIZ.questoes());
+        assertThat(quiz.sugestaoDaIa()).isEqualTo(geracaoDoQuiz);
+        assertThat(sugerido.versao().conteudo().pendencias()).isEmpty();
+    }
+
+    /** O quiz é pedido com o roteiro que a IA acabou de sugerir e as habilidades do pedido. */
+    @Test
+    void quizEPedidoComORoteiroSugerido() {
+        logar(PROFESSORA, "ROLE_PROFESSOR");
+
+        sugestao.sugerir(PEDIDO);
+
+        verify(adaptador).sugerirQuiz(new PedidoDeQuiz("Santos Dumont em Paris", ROTEIRO.personagem(),
+                ROTEIRO.contexto(), "História", 8, ROTEIRO.objetivos(), List.of("EF08HI03"), ROTEIRO.fontes()));
+    }
+
+    /** O roteiro já foi pago: se o quiz falhar, o rascunho é salvo sem ele, e o autor pede depois. */
+    @Test
+    void falhaDoQuizSalvaORascunhoSemQuiz() {
+        when(adaptador.sugerirQuiz(any())).thenThrow(new FalhaNoProvedorDeIa("fora do ar", null));
+        logar(PROFESSORA, "ROLE_PROFESSOR");
+
+        Cenario sugerido = sugestao.sugerir(PEDIDO);
+
+        assertThat(autoria.buscar(sugerido.id()).versao().conteudo().quiz()).isEqualTo(QuizDoCenario.vazio());
+        assertThat(sugerido.sugestaoDaIa()).isEqualTo(geracao);
+    }
+
+    /** RN-26: com menos de 3 questões no formato, o rascunho também sai sem quiz. */
+    @Test
+    void quizForaDoFormatoSalvaORascunhoSemQuiz() {
+        var poucas = new QuizSugerido(QUIZ_SUGERIDO.questoes().subList(0, 2));
+        when(adaptador.sugerirQuiz(any())).thenReturn(new SugestaoDeQuiz(poucas, geracaoDoQuiz));
+        logar(PROFESSORA, "ROLE_PROFESSOR");
+
+        Cenario sugerido = sugestao.sugerir(PEDIDO);
+
+        assertThat(sugerido.versao().conteudo().quiz().temQuestoes()).isFalse();
+    }
+
+    /** RN-13: um dado pessoal que a IA inventou no roteiro barra só o quiz; o rascunho é salvo sem ele. */
+    @Test
+    void dadoPessoalNoRoteiroSalvaORascunhoSemQuiz() {
+        when(adaptador.sugerirQuiz(any())).thenThrow(new TextoComDadoPessoal(TipoDeDadoPessoal.TELEFONE));
+        logar(PROFESSORA, "ROLE_PROFESSOR");
+
+        Cenario sugerido = sugestao.sugerir(PEDIDO);
+
+        assertThat(sugerido.versao().conteudo().quiz().temQuestoes()).isFalse();
+    }
+
+    /** Um erro fora dos esperados é bug: chega a quem chamou, em vez de virar um rascunho sem quiz. */
+    @Test
+    void erroInesperadoNoQuizNaoEEscondido() {
+        when(adaptador.sugerirQuiz(any())).thenThrow(new IllegalStateException("bug no mapeamento"));
+        logar(PROFESSORA, "ROLE_PROFESSOR");
+
+        assertThatThrownBy(() -> sugestao.sugerir(PEDIDO)).isInstanceOf(IllegalStateException.class);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM cenario WHERE autor_id = ?", Integer.class, professora))
+                .isZero();
     }
 
     @Test
@@ -152,7 +238,7 @@ class SugestaoDeCenariosTest {
 
         Cenario ajustado = autoria.alterarRascunho(sugerido.id(), ConteudosDeTeste.completo());
 
-        assertThat(ajustado.versao().conteudo()).isEqualTo(ConteudosDeTeste.completo());
+        assertThat(ajustado.versao().conteudo()).isEqualTo(ConteudosDeTeste.completo().comQuiz(quizMarcado()));
         assertThat(autoria.buscar(sugerido.id()).sugestaoDaIa()).isEqualTo(geracao);
     }
 
@@ -211,6 +297,8 @@ class SugestaoDeCenariosTest {
 
         assertThatThrownBy(() -> sugestao.sugerir(PEDIDO)).isInstanceOf(LimiteDeSugestoesAtingido.class);
         verify(adaptador, times(10)).sugerirCenario(any());
+        // O quiz vem junto e não conta como outro pedido.
+        verify(adaptador, times(10)).sugerirQuiz(any());
     }
 
     /** O limite é de cada usuário: o de um não gasta o do outro. */
@@ -255,6 +343,10 @@ class SugestaoDeCenariosTest {
     void semLoginASugestaoERecusada() {
         assertThatThrownBy(() -> sugestao.sugerir(PEDIDO))
                 .isInstanceOf(AuthenticationCredentialsNotFoundException.class);
+    }
+
+    private QuizDoCenario quizMarcado() {
+        return new QuizDoCenario(ConteudosDeTeste.QUIZ.questoes(), true, geracaoDoQuiz);
     }
 
     private long inserirUsuario(String email) {

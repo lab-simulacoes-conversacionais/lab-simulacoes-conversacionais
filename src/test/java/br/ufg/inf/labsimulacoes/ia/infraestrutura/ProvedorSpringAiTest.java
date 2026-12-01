@@ -9,6 +9,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import br.ufg.inf.labsimulacoes.ia.FalhaNoProvedorDeIa;
+import br.ufg.inf.labsimulacoes.ia.QuizSugerido;
 import br.ufg.inf.labsimulacoes.ia.ResultadoDaModeracao;
 import br.ufg.inf.labsimulacoes.ia.RoteiroSugerido;
 import br.ufg.inf.labsimulacoes.ia.SugestaoDesligada;
@@ -368,6 +369,72 @@ class ProvedorSpringAiTest {
         when(modelo.call(any(Prompt.class))).thenThrow(new IllegalStateException("HTTP 500"));
 
         assertThatThrownBy(() -> provedor.sugerirRoteiro(PROMPT)).isInstanceOf(FalhaNoProvedorDeIa.class);
+    }
+
+    @Test
+    void quizDevolveAsQuestoesEstruturadas() {
+        when(modelo.call(any(Prompt.class))).thenReturn(new ChatResponse(
+                List.of(new Generation(new AssistantMessage("""
+                        {"questoes": [{"enunciado": "Onde o 14-bis voou?", "habilidade": "EF08HI03",
+                          "alternativas": ["Paris", "Rio", "Lisboa", "Londres"], "correta": 0}]}"""))),
+                ChatResponseMetadata.builder().model("gpt-6.1-terra-2026-10-01").usage(new DefaultUsage(500, 300)).build()));
+
+        Geracao<QuizSugerido> geracao = provedor.sugerirQuiz(PROMPT);
+
+        assertThat(geracao.conteudo().questoes()).singleElement().satisfies(questao -> {
+            assertThat(questao.enunciado()).isEqualTo("Onde o 14-bis voou?");
+            assertThat(questao.habilidade()).isEqualTo("EF08HI03");
+            assertThat(questao.alternativas()).containsExactly("Paris", "Rio", "Lisboa", "Londres");
+            assertThat(questao.correta()).isZero();
+        });
+        assertThat(geracao.modelo()).isEqualTo("gpt-6.1-terra-2026-10-01");
+        assertThat(geracao.uso()).isEqualTo(new UsoDoModelo(500, 300));
+    }
+
+    /** RNF-13: o quiz vai com as opções e o teto da sugestão, e pede o formato do quiz. */
+    @Test
+    void quizVaiComAsOpcoesDaSugestaoEPedeOFormatoDoQuiz() {
+        when(modelo.call(any(Prompt.class))).thenReturn(new ChatResponse(
+                List.of(new Generation(new AssistantMessage("{\"questoes\": []}")))));
+
+        Geracao<QuizSugerido> geracao = provedor.sugerirQuiz(PROMPT);
+
+        ArgumentCaptor<Prompt> enviado = ArgumentCaptor.forClass(Prompt.class);
+        verify(modelo).call(enviado.capture());
+        assertThat(((OpenAiChatOptions) enviado.getValue().getOptions()).getMaxCompletionTokens()).isEqualTo(4000);
+        assertThat(enviado.getValue().getInstructions().getLast().getText())
+                .contains(new BeanOutputConverter<>(QuizSugerido.class).getFormat());
+        assertThat(geracao.conteudo().questoes()).isEmpty();
+        assertThat(geracao.parametros()).containsEntry("max_completion_tokens", 4000);
+    }
+
+    /** RNF-13: os tokens de uma resposta que não vira quiz também foram gastos. */
+    @Test
+    void quizQueNaoViraQuizVemSemConteudoEComOConsumo() {
+        when(modelo.call(any(Prompt.class))).thenReturn(new ChatResponse(
+                List.of(new Generation(new AssistantMessage("{\"questoes\": [{\"enunciado\": \"Onde"))),
+                ChatResponseMetadata.builder().usage(new DefaultUsage(500, 4000)).build()));
+
+        Geracao<QuizSugerido> geracao = provedor.sugerirQuiz(PROMPT);
+
+        assertThat(geracao.conteudo()).isNull();
+        assertThat(geracao.uso()).isEqualTo(new UsoDoModelo(500, 4000));
+        assertThat(geracao.modelo()).isEqualTo("gpt-6.1-terra");
+    }
+
+    @Test
+    void quizComASugestaoDesligadaNaoChamaOProvedor() {
+        var desligada = new ProvedorSpringAi(modelo, moderacao, "openai", new OpcoesDaSugestao(null, null, null, 4000));
+
+        assertThatThrownBy(() -> desligada.sugerirQuiz(PROMPT)).isInstanceOf(SugestaoDesligada.class);
+        verify(modelo, never()).call(any(Prompt.class));
+    }
+
+    @Test
+    void erroDoProvedorNoQuizViraFalhaNoProvedor() {
+        when(modelo.call(any(Prompt.class))).thenThrow(new IllegalStateException("HTTP 500"));
+
+        assertThatThrownBy(() -> provedor.sugerirQuiz(PROMPT)).isInstanceOf(FalhaNoProvedorDeIa.class);
     }
 
     @Test

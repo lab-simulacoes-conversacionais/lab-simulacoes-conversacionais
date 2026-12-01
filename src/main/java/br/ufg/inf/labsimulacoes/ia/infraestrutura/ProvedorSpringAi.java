@@ -1,6 +1,7 @@
 package br.ufg.inf.labsimulacoes.ia.infraestrutura;
 
 import br.ufg.inf.labsimulacoes.ia.FalhaNoProvedorDeIa;
+import br.ufg.inf.labsimulacoes.ia.QuizSugerido;
 import br.ufg.inf.labsimulacoes.ia.ResultadoDaModeracao;
 import br.ufg.inf.labsimulacoes.ia.RoteiroSugerido;
 import br.ufg.inf.labsimulacoes.ia.SugestaoDesligada;
@@ -46,9 +47,9 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 /**
- * Provedor de IA pelo Spring AI: ChatClient para as falas e as sugestões, e o modelo de moderação do
- * provedor (Stack, seção 5). O modelo e as opções vêm da configuração spring.ai.*, e trocar de provedor
- * é trocar o starter e essa configuração (RNF-02).
+ * Provedor de IA pelo Spring AI: ChatClient para as falas e as sugestões de cenário e de quiz, e o modelo
+ * de moderação do provedor (Stack, seção 5). O modelo e as opções vêm da configuração spring.ai.*, e
+ * trocar de provedor é trocar o starter e essa configuração (RNF-02).
  *
  * <p>Nenhuma mensagem de erro repete o pedido nem a chave: a causa original fica na exceção.
  */
@@ -135,10 +136,34 @@ class ProvedorSpringAi implements ProvedorDeIa {
         if (!sugestao.ligada()) {
             throw new SugestaoDesligada();
         }
-        ResponseEntity<ChatResponse, RoteiroSugerido> resposta = doProvedor(() -> chat.prompt(paraPrompt(prompt))
+        return gerarEstruturado(prompt, RoteiroSugerido.class, "um roteiro");
+    }
+
+    /**
+     * O quiz vai com as mesmas opções e o mesmo teto da sugestão de cenário. Uma resposta que não vira
+     * quiz chega com o conteúdo nulo e o consumo preenchido.
+     *
+     * @throws SugestaoDesligada se o ambiente não definiu IA_MODELO_SUGESTAO, sem chamar o provedor
+     */
+    @Override
+    public Geracao<QuizSugerido> sugerirQuiz(PromptMontado prompt) {
+        if (!sugestao.ligada()) {
+            throw new SugestaoDesligada();
+        }
+        return gerarEstruturado(prompt, QuizSugerido.class, "um quiz");
+    }
+
+    /**
+     * Chamada com as opções da sugestão e a resposta convertida em {@code tipo}. Uma resposta que não vira
+     * o tipo chega com o conteúdo nulo e o consumo preenchido.
+     *
+     * @param descricao o que se esperava, para o aviso no log, como "um roteiro"
+     */
+    private <T> Geracao<T> gerarEstruturado(PromptMontado prompt, Class<T> tipo, String descricao) {
+        ResponseEntity<ChatResponse, T> resposta = doProvedor(() -> chat.prompt(paraPrompt(prompt))
                 .options(opcoesDaSugestao())
                 .call()
-                .responseEntity(new RoteiroOuNulo()));
+                .responseEntity(new EstruturaOuNulo<>(tipo, descricao)));
         ChatResponse metadados = resposta.response();
         String modelo = modeloDe(metadados, null);
         return new Geracao<>(resposta.entity(), modelo == null ? sugestao.modelo() : modelo, parametrosDaSugestao(),
@@ -289,13 +314,19 @@ class ProvedorSpringAi implements ProvedorDeIa {
     }
 
     /**
-     * Conversor do roteiro que devolve nulo, em vez de lançar, quando a resposta não é um roteiro. O
-     * Spring AI lança a exceção do conversor sem a resposta, e o consumo dela se perderia. O formato
-     * pedido ao modelo é o mesmo do conversor padrão.
+     * Conversor que devolve nulo, em vez de lançar, quando a resposta não vira o tipo esperado. O Spring AI
+     * lança a exceção do conversor sem a resposta, e o consumo dela se perderia. O formato pedido ao modelo
+     * é o mesmo do conversor padrão.
      */
-    private static final class RoteiroOuNulo implements StructuredOutputConverter<RoteiroSugerido> {
+    private static final class EstruturaOuNulo<T> implements StructuredOutputConverter<T> {
 
-        private final BeanOutputConverter<RoteiroSugerido> conversor = new BeanOutputConverter<>(RoteiroSugerido.class);
+        private final BeanOutputConverter<T> conversor;
+        private final String descricao;
+
+        EstruturaOuNulo(Class<T> tipo, String descricao) {
+            this.conversor = new BeanOutputConverter<>(tipo);
+            this.descricao = descricao;
+        }
 
         @Override
         public String getFormat() {
@@ -303,11 +334,11 @@ class ProvedorSpringAi implements ProvedorDeIa {
         }
 
         @Override
-        public RoteiroSugerido convert(String texto) {
+        public T convert(String texto) {
             try {
                 return conversor.convert(texto);
             } catch (RuntimeException e) {
-                LOG.warn("A resposta da sugestão não virou um roteiro: {}", e.getClass().getSimpleName());
+                LOG.warn("A resposta da sugestão não virou {}: {}", descricao, e.getClass().getSimpleName());
                 return null;
             }
         }

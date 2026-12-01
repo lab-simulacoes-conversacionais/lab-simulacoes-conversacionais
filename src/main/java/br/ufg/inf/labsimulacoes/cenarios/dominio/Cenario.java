@@ -69,10 +69,73 @@ public record Cenario(
         return autorId == usuarioId;
     }
 
-    /** Mantém o número da versão: só o que já saiu do rascunho vira histórico. */
+    /**
+     * Mantém o número da versão: só o que já saiu do rascunho vira histórico. O quiz sugerido pela IA
+     * continua marcado enquanto tiver questões, mesmo ajustadas pelo autor (RN-04).
+     */
     public Cenario alterarRascunho(ConteudoDoCenario conteudo) {
         exigirRascunho();
-        return new Cenario(id, autorId, status, versao.comConteudo(conteudo), ultimaDevolucao, sugeridoPorIa, sugestaoDaIa);
+        var comMarca = conteudo.comQuiz(conteudo.quiz().mantendoMarcaDe(versao.conteudo().quiz()));
+        return new Cenario(id, autorId, status, versao.comConteudo(comMarca), ultimaDevolucao, sugeridoPorIa, sugestaoDaIa);
+    }
+
+    /**
+     * Como {@link #alterarRascunho}, mantendo o quiz gravado, para o formulário que não traz o quiz. Até a
+     * tela do quiz (#53), o editor só devolve as questões que carregou: uma aba aberta antes de o quiz
+     * existir apagaria, ao salvar, o quiz gravado depois, como o sugerido pela IA (RF-27, RN-04).
+     */
+    public Cenario alterarRascunhoMantendoQuiz(ConteudoDoCenario conteudo) {
+        return alterarRascunho(conteudo.comQuiz(versao.conteudo().quiz()));
+    }
+
+    /**
+     * RF-27, RN-04: confere se o rascunho pode receber o quiz sugerido pela IA. Quem chama confere antes de
+     * chamar a IA, para um pedido recusado não gastar tokens.
+     *
+     * <p>O rascunho precisa estar sem quiz: ele não guarda histórico, e a sugestão apagaria o que o autor
+     * escreveu. Precisa também de ao menos uma habilidade BNCC, porque cada questão avalia uma delas
+     * (RN-26).
+     *
+     * @throws SugestaoDeQuizNaoPermitida se quem pede não for o autor, se o rascunho já tiver quiz ou se
+     *     não tiver habilidade
+     * @throws CenarioForaDeRascunho se a versão não estiver em rascunho
+     */
+    public void exigirSugestaoDeQuiz(long quemPede) {
+        if (!temAutor(quemPede)) {
+            throw new SugestaoDeQuizNaoPermitida("Só o autor pede o quiz do cenário " + id + " à IA");
+        }
+        exigirRascunho();
+        ConteudoDoCenario conteudo = versao.conteudo();
+        if (conteudo.quiz().temQuestoes()) {
+            throw new SugestaoDeQuizNaoPermitida("O rascunho já tem um quiz. A IA só sugere o quiz de um rascunho"
+                    + " sem questões, para não substituir o que já existe.");
+        }
+        if (conteudo.curriculo().habilidades().isEmpty()) {
+            throw new SugestaoDeQuizNaoPermitida(
+                    "Vincule ao menos uma habilidade BNCC antes de pedir o quiz à IA: cada questão avalia uma delas.");
+        }
+    }
+
+    /**
+     * RF-27, RN-04: o quiz sugerido pela IA entra no rascunho, marcado, para o autor revisar e o curador
+     * conferir os fatos. A IA nunca mexe num quiz que já existe nem em versão fora do rascunho.
+     *
+     * @param quiz montado por {@link QuizDoCenario#sugeridoPelaIa}, com as habilidades do cenário
+     * @throws SugestaoDeQuizNaoPermitida nos casos de {@link #exigirSugestaoDeQuiz}
+     * @throws CenarioForaDeRascunho se a versão não estiver em rascunho
+     * @throws IllegalArgumentException se o quiz não vier marcado ou avaliar habilidade fora do cenário
+     */
+    public Cenario comQuizSugerido(long quemPede, QuizDoCenario quiz) {
+        exigirSugestaoDeQuiz(quemPede);
+        if (quiz == null || !quiz.sugeridoPorIa()) {
+            throw new IllegalArgumentException("O quiz sugerido precisa da marca de sugerido por IA");
+        }
+        ConteudoDoCenario conteudo = versao.conteudo();
+        if (!quiz.avaliaSo(conteudo.curriculo().habilidades())) {
+            throw new IllegalArgumentException("O quiz sugerido avalia habilidades que não são do cenário");
+        }
+        return new Cenario(id, autorId, status, versao.comConteudo(conteudo.comQuiz(quiz)), ultimaDevolucao,
+                sugeridoPorIa, sugestaoDaIa);
     }
 
     /**
