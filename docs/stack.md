@@ -115,6 +115,14 @@ A sessão tem três estados: **Em andamento, Pausada e Encerrada**. A pausa guar
 - **Resposta tardia da IA:** se a sessão for encerrada enquanto a resposta ainda chega, a resposta é gravada depois e soma 1 em `respostas_ia`, na mesma transação e com a sessão travada, só na sessão que tem contadores. O evento já saiu e não sai de novo: ele é um retrato do momento do encerramento, e o total final fica na sessão.
 - **Limitações conhecidas:** o visual do modal de encerramento (rádios, foco, setas e Enter) não tem teste automatizado e é conferido à mão no navegador.
 
+**Sessão de controle** (RF-30) é a aula expositiva, sem simulação, que aplica o mesmo quiz para comparação. Ela tem o tipo `CONTROLE` em `sessao.tipo`, escolhido no início e imutável, e segue o mesmo ciclo: começa Em andamento, ligada à versão vigente do cenário, aplica o quiz pelo mesmo caso de uso (RF-28) e é encerrada com a participação da turma (RF-29). A turma continua com uma sessão em andamento, de qualquer tipo (RN-10). As diferenças ficam em métodos da `Sessao`:
+
+- só começa com uma versão que tenha quiz (`VersaoSemQuiz`);
+- recusa a pergunta e a resposta (`SessaoSemConversa`), antes do bloqueio de dados pessoais e da moderação, então nada chega ao provedor;
+- não pausa nos 50 minutos (RN-17) nem pela suspensão do cenário (RN-25), porque não mostra nada gerado pela IA.
+
+**Comparação com a aula expositiva** (RN-30): a regra fica em `ComparacaoComControle`, no domínio de Sessões, e o painel de métricas (RF-31) a lê pela API `ComparacoesComControle`. Um grupo é a mesma versão do cenário, que define o quiz (o quiz da versão aprovada não muda, RN-08), e a mesma série da turma, comparada sem diferenciar maiúsculas nem espaços. Só entra a sessão encerrada com a nota da participação (RN-28) e com o quiz registrado, e o grupo só aparece com ao menos uma sessão de cada tipo. A API devolve só ids e a série, sem dados do professor (RN-31).
+
 ### Adaptador de IA
 
 O módulo define uma **interface própria** (porta) com três operações: responder no papel do personagem, devolvendo a resposta em trechos; sugerir um cenário a partir de tema, componente, ano e habilidades BNCC; e moderar um texto. A implementação usa o ChatClient e o modelo de moderação do Spring AI, e o provedor é escolhido por configuração. Nenhum outro módulo importa classes do Spring AI, o que cumpre o RNF-02.
