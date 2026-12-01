@@ -23,6 +23,8 @@ import java.util.function.Consumer;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
@@ -342,7 +344,7 @@ class ProjecaoPelaTelaTest {
     void encerrarLevaAoResumo() throws Exception {
         long sessao = iniciar();
 
-        var resposta = professora.postHtmx("/sessoes/" + sessao + "/encerrar", "");
+        var resposta = professora.postHtmx("/sessoes/" + sessao + "/encerrar", "nota=4");
 
         assertThat(resposta.headers().firstValue("HX-Redirect")).contains("/sessoes/" + sessao + "/encerrada");
         assertThat(local(professora.get("/sessoes/" + sessao))).endsWith("/sessoes/" + sessao + "/encerrada");
@@ -350,6 +352,195 @@ class ProjecaoPelaTelaTest {
                 .contains("Boa conversa!")
                 .contains("O voo do 14-bis")
                 .contains("Perguntas");
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Participação da turma no encerramento (RF-29, RN-28)
+    // ---------------------------------------------------------------------------------------------
+
+    /**
+     * O modal é o único caminho que encerra: o botão Encerrar do painel e o atalho E só o abrem. Ele pede a
+     * participação em 5 opções com rótulo, os nomes do RN-28 só no 1, no 3 e no 5, e tem os dois envios.
+     */
+    @Test
+    void modalDeEncerramentoPedeAParticipacaoDaTurma() throws Exception {
+        long sessao = iniciar();
+
+        String corpo = professora.get("/sessoes/" + sessao).body();
+        String modal = trecho(corpo, "<dialog class=\"modal\" id=\"encerramento\"", "</dialog>");
+
+        assertThat(modal)
+                .contains("hx-post=\"/sessoes/" + sessao + "/encerrar\"")
+                .contains("<fieldset class=\"engajamento\" role=\"radiogroup\" aria-required=\"true\"")
+                .contains("<legend>Participação da turma</legend>")
+                .contains("<small>Quase ninguém</small>")
+                .contains("<small>Cerca de metade</small>")
+                .contains("<small>Praticamente todos</small>")
+                .contains("name=\"semRegistro\" value=\"true\">Encerrar sem registrar</button>")
+                .contains("type=\"submit\">Encerrar sessão</button>")
+                .doesNotContain("role=\"alert\"");
+        for (int nota = 1; nota <= 5; nota++) {
+            assertThat(modal).containsPattern(
+                    "<label class=\"engajamento-opcao\">\\s*<input type=\"radio\" name=\"nota\" value=\"" + nota + "\">");
+        }
+        assertThat(Pattern.compile("name=\"nota\"").matcher(modal).results().count()).isEqualTo(5);
+        assertThat(Pattern.compile("<small>").matcher(modal).results().count()).isEqualTo(3);
+        // Nenhum outro elemento da tela encerra sem passar pelo modal.
+        assertThat(Pattern.compile("/encerrar\"").matcher(corpo).results().count()).isEqualTo(2);
+        assertThat(painelDe(corpo)).contains("data-atalho=\"e\" data-abrir-encerramento").doesNotContain("/encerrar");
+    }
+
+    /**
+     * O Enter dentro do formulário aciona o primeiro botão de envio do HTML: tem de ser "Encerrar sessão", com a
+     * nota, e não o "Encerrar sem registrar". Vale para o modal da projeção e para o que volta com a recusa. O
+     * visual continua com o "Encerrar sessão" à direita pelo rodapé invertido do app.css.
+     */
+    @Test
+    void enterNoModalEncerraComANotaENaoSemRegistrar() throws Exception {
+        long sessao = iniciar();
+
+        String naProjecao = professora.get("/sessoes/" + sessao).body();
+        String naRecusa = professora.postHtmx("/sessoes/" + sessao + "/encerrar", "").body();
+
+        for (String pagina : List.of(naProjecao, naRecusa)) {
+            List<String> botoes = botoesDoEncerramento(pagina);
+            assertThat(botoes).hasSize(3);
+            assertThat(botoes.getFirst()).contains("type=\"submit\"").endsWith(">Encerrar sessão")
+                    .doesNotContain("semRegistro");
+            assertThat(botoes.get(1)).contains("type=\"submit\"").contains("name=\"semRegistro\"")
+                    .endsWith(">Encerrar sem registrar");
+            assertThat(botoes.get(2)).contains("type=\"button\"").endsWith(">Continuar conversa");
+        }
+        assertThat(professora.get("/css/app.css").body())
+                .contains(".encerramento-form .modal-footer { flex-direction: row-reverse; justify-content: flex-start; }");
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {1, 2, 3, 4, 5})
+    void encerraComANotaEscolhida(int nota) throws Exception {
+        long sessao = iniciar();
+
+        var resposta = professora.postHtmx("/sessoes/" + sessao + "/encerrar", "nota=" + nota);
+
+        assertThat(resposta.headers().firstValue("HX-Redirect")).contains("/sessoes/" + sessao + "/encerrada");
+        assertThat(jdbc.queryForMap(
+                        "SELECT status, engajamento::int AS engajamento, perguntas_turma FROM sessao WHERE id = ?", sessao))
+                .containsEntry("status", "ENCERRADA")
+                .containsEntry("engajamento", nota)
+                .containsEntry("perguntas_turma", 0);
+    }
+
+    /** RN-28: "Encerrar sem registrar" é uma escolha explícita e vale mesmo com uma nota marcada. */
+    @Test
+    void encerraSemRegistrarAParticipacao() throws Exception {
+        long sessao = iniciar();
+
+        var resposta = professora.postHtmx("/sessoes/" + sessao + "/encerrar", "nota=2&semRegistro=true");
+
+        assertThat(resposta.headers().firstValue("HX-Redirect")).contains("/sessoes/" + sessao + "/encerrada");
+        assertThat(jdbc.queryForMap(
+                        "SELECT status, engajamento, perguntas_turma, respostas_ia FROM sessao WHERE id = ?", sessao))
+                .containsEntry("status", "ENCERRADA")
+                .containsEntry("engajamento", null)
+                .containsEntry("perguntas_turma", 0)
+                .containsEntry("respostas_ia", 0);
+    }
+
+    /** Sem nota e sem o "sem registrar", ou com uma nota inválida, o mesmo modal volta com o aviso. */
+    @ParameterizedTest
+    @ValueSource(strings = {"", "nota=", "nota=0", "nota=6", "nota=-1", "nota=abc", "nota=3.5", "semRegistro=talvez"})
+    void escolhaInvalidaDevolveOModalComOAvisoENaoEncerra(String corpo) throws Exception {
+        long sessao = iniciar();
+
+        var resposta = professora.postHtmx("/sessoes/" + sessao + "/encerrar", corpo);
+
+        assertThat(resposta.statusCode()).isEqualTo(200);
+        assertThat(resposta.headers().firstValue("HX-Redirect")).isEmpty();
+        assertThat(resposta.body())
+                .contains("<form id=\"encerramento-form\"")
+                .containsPattern("<p id=\"encerramento-erro\" class=\"field-error\" role=\"alert\"[^>]*>"
+                        + "Escolha a participação da turma, de 1 \\(quase ninguém\\) a 5")
+                .contains("A sessão continua aberta.")
+                .contains("aria-describedby=\"engajamento-ajuda encerramento-erro\"")
+                .contains("<legend>Participação da turma</legend>");
+        assertThat(jdbc.queryForMap("SELECT status, engajamento, perguntas_turma FROM sessao WHERE id = ?", sessao))
+                .containsEntry("status", "EM_ANDAMENTO")
+                .containsEntry("engajamento", null)
+                .containsEntry("perguntas_turma", null);
+    }
+
+    /** RN-10: outro professor não encerra a sessão, nem com uma nota válida nem com uma inválida. */
+    @Test
+    void outroProfessorNaoEncerraASessao() throws Exception {
+        long sessao = iniciar();
+        Navegador outro = logado(Perfil.PROFESSOR);
+
+        assertThat(outro.postHtmx("/sessoes/" + sessao + "/encerrar", "nota=3").statusCode()).isEqualTo(403);
+        assertThat(outro.postHtmx("/sessoes/" + sessao + "/encerrar", "nota=9").statusCode()).isEqualTo(403);
+        assertThat(jdbc.queryForObject("SELECT status FROM sessao WHERE id = ?", String.class, sessao))
+                .isEqualTo("EM_ANDAMENTO");
+    }
+
+    /**
+     * O resumo lê o que foi gravado no encerramento, e não refaz a conta: os valores no banco foram trocados por
+     * outros, que a conversa real não daria.
+     */
+    @Test
+    void resumoMostraOsValoresGravados() throws Exception {
+        long sessao = iniciar();
+        professora.postHtmx("/sessoes/" + sessao + "/encerrar", "nota=3");
+        jdbc.update("""
+                UPDATE sessao SET perguntas_turma = 7, respostas_ia = 5, duracao_efetiva_seg = 1260, tempo_pausa_seg = 180
+                WHERE id = ?""", sessao);
+
+        String resumo = professora.get("/sessoes/" + sessao + "/encerrada").body();
+
+        assertThat(resumo)
+                .contains("Participação da turma: <strong>3 de 5 · Cerca de metade</strong>")
+                .contains("<strong>7</strong><span>Perguntas</span>")
+                .contains("<strong>5</strong><span>Respostas</span>")
+                .contains("<strong>21 min</strong><span>De conversa</span>")
+                .contains("<strong>3 min</strong><span>Em pausa</span>")
+                .doesNotContain("Participação não registrada")
+                .doesNotContain("#53");
+    }
+
+    /** O 2 e o 4 não têm nome no RN-28: o resumo mostra só o número. */
+    @Test
+    void resumoDeNotaSemRotuloMostraSoONumero() throws Exception {
+        long sessao = iniciar();
+        professora.postHtmx("/sessoes/" + sessao + "/encerrar", "nota=2");
+
+        assertThat(professora.get("/sessoes/" + sessao + "/encerrada").body())
+                .contains("Participação da turma: <strong>2 de 5</strong>");
+    }
+
+    @Test
+    void resumoSemNotaMostraOsContadores() throws Exception {
+        long sessao = iniciar();
+        professora.postHtmx("/sessoes/" + sessao + "/encerrar", "semRegistro=true");
+
+        assertThat(professora.get("/sessoes/" + sessao + "/encerrada").body())
+                .contains("Participação não registrada")
+                .contains("<strong>0</strong><span>Perguntas</span>")
+                .contains("<strong>0</strong><span>Respostas</span>")
+                .doesNotContain("Participação da turma:");
+    }
+
+    /** A sessão encerrada antes do RF-29 não tem contadores: perguntas e tempos vêm do histórico, como antes. */
+    @Test
+    void resumoDeSessaoAntigaRefazAContaSemRespostas() throws Exception {
+        long sessao = iniciar();
+        dados.mensagem(sessao, "TURMA", "Quem é você?");
+        jdbc.update("UPDATE sessao SET status = 'ENCERRADA', encerrada_em = now() WHERE id = ?", sessao);
+        redis.delete("sessao:" + sessao + ":estado");
+
+        assertThat(professora.get("/sessoes/" + sessao + "/encerrada").body())
+                .contains("Participação não registrada")
+                .contains("<strong>1</strong><span>Perguntas</span>")
+                .contains("<strong>—</strong><span>Respostas</span>")
+                .contains("<span>De conversa</span>")
+                .contains("<span>Em pausa</span>");
     }
 
     @Test
@@ -462,6 +653,14 @@ class ProjecaoPelaTelaTest {
     /** A área projetada para a turma: da abertura da seção até onde começa o painel do professor. */
     private static String areaProjetadaDe(String corpo) {
         return trecho(corpo, "<section class=\"projected-area\">", "<aside id=\"painel\"");
+    }
+
+    /** Os botões do formulário de encerramento, na ordem do HTML, da abertura da tag até o texto. */
+    private static List<String> botoesDoEncerramento(String corpo) {
+        String formulario = trecho(corpo, "<form id=\"encerramento-form\"", "</form>");
+        return Pattern.compile("<button[^>]*>[^<]*</button>").matcher(formulario).results()
+                .map(botao -> botao.group().replaceFirst("</button>$", "").strip())
+                .toList();
     }
 
     private static String painelDe(String corpo) {

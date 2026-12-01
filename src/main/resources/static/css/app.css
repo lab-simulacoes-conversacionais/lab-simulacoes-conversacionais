@@ -960,6 +960,26 @@ dialog.modal-triagem { width: min(640px, calc(100% - 32px)); max-height: calc(10
 .gravidade-opcao input[type="radio"]:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 .gravidade-opcao strong { display: block; font-size: 14px; }
 .gravidade-opcao small { color: var(--muted); font-size: 12px; }
+/* RF-29: participação da turma no modal de encerramento. Como nos rádios da sinalização (#38), os rádios
+   desfazem as regras globais "select, input, textarea" (altura 46px, padding, borda) e "form input" (largura
+   100%), e o rótulo desfaz "form label" (display block); os seletores começam pela classe do formulário para
+   ganhar delas em especificidade. */
+.encerramento-form .engajamento { border: 0; margin: 0 0 4px; padding: 0; min-width: 0; }
+.encerramento-form .engajamento legend { padding: 0; font-size: 13px; font-weight: 800; }
+.encerramento-form .modal-ajuda { color: var(--muted); font-size: 12px; margin: 4px 0 8px; }
+.encerramento-form .engajamento-opcao { display: flex; align-items: center; gap: 10px; border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; margin: 8px 0 0; cursor: pointer; font-size: 14px; font-weight: 400; transition: border-color var(--rapido) var(--ease), background-color var(--rapido) var(--ease); }
+.encerramento-form .engajamento-opcao:hover { border-color: #9aa8dc; }
+.encerramento-form .engajamento-opcao:has(input:checked) { border-color: var(--blue); background: #f3f5ff; }
+.engajamento-opcao input[type="radio"] { flex: none; box-sizing: border-box; width: 1.1rem; height: 1.1rem; min-height: 0; padding: 0; margin: 0; border: 0; border-radius: 50%; box-shadow: none; accent-color: var(--blue); }
+.engajamento-opcao input[type="radio"]:focus { box-shadow: none; outline: none; }
+.engajamento-opcao input[type="radio"]:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.engajamento-opcao small { color: var(--muted); font-size: 12px; margin-left: 6px; }
+.encerramento-form .field-error { margin-bottom: 12px; }
+/* O "Encerrar sessão" vem primeiro no HTML, para ser o botão do Enter; o rodapé invertido o mantém à direita,
+   como nos outros modais. Com row-reverse, flex-start encosta os botões à direita. */
+.encerramento-form .modal-footer { flex-direction: row-reverse; justify-content: flex-start; }
+.summary-participacao { margin: 16px 0 0; color: var(--muted); font-size: 14px; }
+.summary-participacao strong { color: var(--ink); }
 
 /* RF-26: consulta do log, só leitura, com filtros de período, usuário e ação. */
 .log-filtros { grid-template-columns: 1fr 1fr 1.3fr 1.3fr auto; margin-bottom: 18px; }

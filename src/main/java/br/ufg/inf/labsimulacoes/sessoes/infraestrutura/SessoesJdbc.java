@@ -4,7 +4,10 @@ import br.ufg.inf.labsimulacoes.sessoes.dominio.EventoDaSessao;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.HistoricoDaSessao;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.MensagemExibida;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.MotivoDaPausa;
+import br.ufg.inf.labsimulacoes.sessoes.dominio.NotaDeEngajamento;
+import br.ufg.inf.labsimulacoes.sessoes.dominio.RegistroDoEncerramento;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.Sessao;
+import br.ufg.inf.labsimulacoes.sessoes.dominio.SessaoJaEncerrada;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.Sessoes;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.StatusDaSessao;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.TurmaComSessaoEmAndamento;
@@ -95,6 +98,72 @@ class SessoesJdbc implements Sessoes {
             }
             throw e;
         }
+    }
+
+    /** O status e a data vêm junto com a nota e os contadores, para o encerramento nunca ficar pela metade. */
+    @Override
+    public void registrarEncerramento(Sessao encerrada, RegistroDoEncerramento registro) {
+        if (encerrada.status() != StatusDaSessao.ENCERRADA) {
+            throw new IllegalArgumentException("A sessão " + encerrada.id() + " ainda não foi encerrada");
+        }
+        int alteradas = jdbc.update(
+                """
+                UPDATE sessao
+                   SET status = 'ENCERRADA', motivo_pausa = NULL, encerrada_em = ?, engajamento = ?,
+                       perguntas_turma = ?, respostas_ia = ?, duracao_efetiva_seg = ?, tempo_pausa_seg = ?
+                 WHERE id = ? AND status <> 'ENCERRADA'""",
+                utc(encerrada.encerradaEm()),
+                registro.comNota() ? registro.nota().valor() : null,
+                registro.perguntasDaTurma(),
+                registro.respostasDaIa(),
+                registro.duracaoEfetivaSeg(),
+                registro.tempoEmPausaSeg(),
+                encerrada.id());
+        if (alteradas != 1) {
+            // A sessão travada e aberta sempre é alterada; senão, o encerramento não regrava o que já foi gravado.
+            throw new SessaoJaEncerrada(encerrada.id(), "encerrar");
+        }
+    }
+
+    /** Só a sessão encerrada com os quatro contadores; a nota pode faltar (RN-28). */
+    @Override
+    public Optional<RegistroDoEncerramento> registroDoEncerramento(long sessaoId) {
+        return jdbc.query(
+                        """
+                        SELECT engajamento, perguntas_turma, respostas_ia, duracao_efetiva_seg, tempo_pausa_seg
+                        FROM sessao
+                        WHERE id = ? AND status = 'ENCERRADA'
+                          AND perguntas_turma IS NOT NULL AND respostas_ia IS NOT NULL
+                          AND duracao_efetiva_seg IS NOT NULL AND tempo_pausa_seg IS NOT NULL""",
+                        (linha, numero) -> {
+                            Integer engajamento = linha.getObject("engajamento", Integer.class);
+                            return new RegistroDoEncerramento(
+                                    engajamento == null ? null : new NotaDeEngajamento(engajamento),
+                                    linha.getInt("perguntas_turma"),
+                                    linha.getInt("respostas_ia"),
+                                    linha.getInt("duracao_efetiva_seg"),
+                                    linha.getInt("tempo_pausa_seg"));
+                        },
+                        sessaoId)
+                .stream()
+                .findFirst();
+    }
+
+    @Override
+    public int contarRespostasDaIa(long sessaoId) {
+        Integer total = jdbc.queryForObject(
+                "SELECT count(*) FROM mensagem WHERE sessao_id = ? AND autoria = 'IA'", Integer.class, sessaoId);
+        return total == null ? 0 : total;
+    }
+
+    @Override
+    public boolean somarRespostaDepoisDoEncerramento(long sessaoId) {
+        return jdbc.update(
+                        """
+                        UPDATE sessao SET respostas_ia = respostas_ia + 1
+                        WHERE id = ? AND status = 'ENCERRADA' AND respostas_ia IS NOT NULL""",
+                        sessaoId)
+                == 1;
     }
 
     @Override

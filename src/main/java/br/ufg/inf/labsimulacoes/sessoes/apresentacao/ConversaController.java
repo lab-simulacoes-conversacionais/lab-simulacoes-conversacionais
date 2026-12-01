@@ -15,8 +15,8 @@ import br.ufg.inf.labsimulacoes.sessoes.dominio.PerguntaBloqueada;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.PerguntaLongaDemais;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.PerguntaSemResposta;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.RespostaEmAndamento;
-import br.ufg.inf.labsimulacoes.sessoes.dominio.SessaoEncerrada;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.SessaoForaDoEstado;
+import br.ufg.inf.labsimulacoes.sessoes.dominio.SessaoJaEncerrada;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.SessaoNaoEncontrada;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
@@ -312,7 +312,7 @@ class ConversaController {
         return aviso(resposta, HttpStatus.CONFLICT, "A sessão está pausada. Retome a sessão para continuar a conversa.");
     }
 
-    @ExceptionHandler(SessaoEncerrada.class)
+    @ExceptionHandler(SessaoJaEncerrada.class)
     ModelAndView sessaoEncerrada(HttpServletResponse resposta) {
         return aviso(resposta, HttpStatus.CONFLICT,
                 "A sessão foi encerrada. Para continuar o tema, inicie uma nova sessão.");

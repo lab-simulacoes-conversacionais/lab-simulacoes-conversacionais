@@ -151,10 +151,10 @@ class SessaoTest {
     void encerradaNaoAceitaNenhumControle() {
         Sessao encerrada = emAndamento().encerrar(DEPOIS);
 
-        assertThatThrownBy(() -> encerrada.pausar(MotivoDaPausa.MANUAL, DEPOIS)).isInstanceOf(SessaoEncerrada.class);
-        assertThatThrownBy(() -> encerrada.retomar(DEPOIS)).isInstanceOf(SessaoEncerrada.class);
-        assertThatThrownBy(() -> encerrada.reiniciar(DEPOIS)).isInstanceOf(SessaoEncerrada.class);
-        assertThatThrownBy(() -> encerrada.encerrar(DEPOIS)).isInstanceOf(SessaoEncerrada.class);
+        assertThatThrownBy(() -> encerrada.pausar(MotivoDaPausa.MANUAL, DEPOIS)).isInstanceOf(SessaoJaEncerrada.class);
+        assertThatThrownBy(() -> encerrada.retomar(DEPOIS)).isInstanceOf(SessaoJaEncerrada.class);
+        assertThatThrownBy(() -> encerrada.reiniciar(DEPOIS)).isInstanceOf(SessaoJaEncerrada.class);
+        assertThatThrownBy(() -> encerrada.encerrar(DEPOIS)).isInstanceOf(SessaoJaEncerrada.class);
     }
 
     @Test
@@ -211,8 +211,8 @@ class SessaoTest {
     void sessaoEncerradaNaoRecebePerguntaNemResponde() {
         Sessao encerrada = emAndamento().encerrar(DEPOIS);
 
-        assertThatThrownBy(() -> encerrada.aceitarPergunta(estado(0, false))).isInstanceOf(SessaoEncerrada.class);
-        assertThatThrownBy(encerrada::aceitarResposta).isInstanceOf(SessaoEncerrada.class);
+        assertThatThrownBy(() -> encerrada.aceitarPergunta(estado(0, false))).isInstanceOf(SessaoJaEncerrada.class);
+        assertThatThrownBy(encerrada::aceitarResposta).isInstanceOf(SessaoJaEncerrada.class);
     }
 
     @Test

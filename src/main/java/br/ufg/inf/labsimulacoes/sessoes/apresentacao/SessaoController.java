@@ -9,9 +9,13 @@ import br.ufg.inf.labsimulacoes.sessoes.aplicacao.ControlesDaSessao;
 import br.ufg.inf.labsimulacoes.sessoes.aplicacao.InicioDeSessao;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.CenarioSemVersaoAprovada;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.EstadoDaSessao;
+import br.ufg.inf.labsimulacoes.sessoes.dominio.NotaDeEngajamento;
+import br.ufg.inf.labsimulacoes.sessoes.dominio.NotaDeEngajamentoInvalida;
+import br.ufg.inf.labsimulacoes.sessoes.dominio.ParticipacaoDaTurma;
+import br.ufg.inf.labsimulacoes.sessoes.dominio.RegistroDoEncerramento;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.Sessao;
-import br.ufg.inf.labsimulacoes.sessoes.dominio.SessaoEncerrada;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.SessaoForaDoEstado;
+import br.ufg.inf.labsimulacoes.sessoes.dominio.SessaoJaEncerrada;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.SessaoNaoEncontrada;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.StatusDaSessao;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.TurmaComSessaoEmAndamento;
@@ -22,6 +26,7 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
+import java.util.Optional;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -120,6 +125,7 @@ class SessaoController {
             return "redirect:/sessoes/" + id + "/encerrada";
         }
         modelo.addAttribute("tela", tela(sessao, controles.estado(id)));
+        modelo.addAttribute("encerramento", TelaDoEncerramento.nova(id));
         return "sessoes/projecao";
     }
 
@@ -146,30 +152,84 @@ class SessaoController {
         return "sessoes/painel :: reiniciada";
     }
 
+    /**
+     * RF-29, RN-28: o modal manda a participação da turma de 1 a 5, pelo botão "Encerrar sessão", ou a escolha
+     * explícita de não registrá-la, pelo "Encerrar sem registrar" ({@code semRegistro=true}), que vale mesmo se
+     * uma nota estiver marcada. Sem uma das duas, ou com uma nota fora da escala, o mesmo modal volta com a
+     * recusa, e nada é encerrado. Status 200, como na sinalização, para o HTMX trocar o formulário.
+     *
+     * @param nota o valor marcado, como veio do formulário
+     * @param semRegistro {@code "true"} quando a professora escolheu não registrar a participação
+     */
     @PostMapping("/{id}/encerrar")
-    String encerrar(@PathVariable long id, HttpServletResponse resposta) {
-        controles.encerrar(id);
+    String encerrar(
+            @PathVariable long id,
+            @RequestParam(required = false) String nota,
+            @RequestParam(required = false) String semRegistro,
+            HttpServletResponse resposta,
+            Model modelo) {
+        controles.sessao(id);
+        Optional<ParticipacaoDaTurma> participacao =
+                "true".equals(semRegistro) ? Optional.of(ParticipacaoDaTurma.naoRegistrada()) : registrada(nota);
+        if (participacao.isEmpty()) {
+            modelo.addAttribute("encerramento", TelaDoEncerramento.recusada(id));
+            return "sessoes/encerramento :: formulario";
+        }
+        controles.encerrar(id, participacao.get());
         resposta.setHeader("HX-Redirect", "/sessoes/" + id + "/encerrada");
         return "sessoes/painel :: vazio";
     }
 
+    /**
+     * RF-29: o resumo mostra o que ficou gravado no encerramento, sem recalcular. A sessão encerrada antes do
+     * RF-29, sem contadores, é refeita do histórico como antes, sem as respostas, que não eram contadas.
+     */
     @GetMapping("/{id}/encerrada")
     String encerrada(@PathVariable long id, Model modelo) {
         Sessao sessao = controles.sessao(id);
         if (sessao.status() != StatusDaSessao.ENCERRADA) {
             return "redirect:/sessoes/" + id;
         }
-        EstadoDaSessao estado = controles.estado(id);
-        VersaoAprovada versao = versao(sessao);
-        Instant fim = sessao.encerradaEm();
-        Duration emPausa = estado.tempoEmPausaAte(fim);
-        modelo.addAttribute("versao", versao);
+        modelo.addAttribute("versao", versao(sessao));
         modelo.addAttribute("turma", nomeDaTurma(sessao.turmaId()));
         modelo.addAttribute("data", DATA.format(sessao.iniciadaEm()));
-        modelo.addAttribute("perguntas", estado.perguntasDaTurma());
-        modelo.addAttribute("duracao", minutos(Duration.between(sessao.iniciadaEm(), fim).minus(emPausa)));
-        modelo.addAttribute("emPausa", minutos(emPausa));
+        Optional<RegistroDoEncerramento> registro = controles.registroDoEncerramento(id);
+        if (registro.isPresent()) {
+            RegistroDoEncerramento gravado = registro.get();
+            modelo.addAttribute("participacao", gravado.comNota() ? participacao(gravado.nota()) : null);
+            modelo.addAttribute("perguntas", gravado.perguntasDaTurma());
+            modelo.addAttribute("respostas", gravado.respostasDaIa());
+            modelo.addAttribute("duracao", minutos(Duration.ofSeconds(gravado.duracaoEfetivaSeg())));
+            modelo.addAttribute("emPausa", minutos(Duration.ofSeconds(gravado.tempoEmPausaSeg())));
+        } else {
+            EstadoDaSessao estado = controles.estado(id);
+            Instant fim = sessao.encerradaEm();
+            Duration emPausa = estado.tempoEmPausaAte(fim);
+            modelo.addAttribute("participacao", null);
+            modelo.addAttribute("perguntas", estado.perguntasDaTurma());
+            modelo.addAttribute("respostas", null);
+            modelo.addAttribute("duracao", minutos(Duration.between(sessao.iniciadaEm(), fim).minus(emPausa)));
+            modelo.addAttribute("emPausa", minutos(emPausa));
+        }
         return "sessoes/encerrada";
+    }
+
+    /** A nota do formulário; vazio se faltar, não for um número ou estiver fora de 1 a 5. */
+    private static Optional<ParticipacaoDaTurma> registrada(String nota) {
+        if (nota == null || nota.isBlank()) {
+            return Optional.empty();
+        }
+        try {
+            return Optional.of(ParticipacaoDaTurma.registrada(new NotaDeEngajamento(Integer.parseInt(nota.strip()))));
+        } catch (NumberFormatException | NotaDeEngajamentoInvalida e) {
+            return Optional.empty();
+        }
+    }
+
+    /** "3 de 5 · Cerca de metade"; o 2 e o 4 vão sem rótulo, como no RN-28. */
+    private static String participacao(NotaDeEngajamento nota) {
+        return nota.valor() + " de " + NotaDeEngajamento.MAXIMA
+                + nota.rotulo().map(rotulo -> " · " + rotulo).orElse("");
     }
 
     // --------------------------------------------------------------------------------------------
@@ -182,7 +242,7 @@ class SessaoController {
                 "A sessão já estava assim. A tela foi atualizada; tente de novo se precisar.");
     }
 
-    @ExceptionHandler(SessaoEncerrada.class)
+    @ExceptionHandler(SessaoJaEncerrada.class)
     ModelAndView sessaoEncerrada(HttpServletResponse resposta) {
         return ConversaController.aviso(resposta, HttpStatus.CONFLICT,
                 "A sessão foi encerrada. Para continuar o tema, inicie uma nova sessão.");
