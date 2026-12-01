@@ -242,6 +242,30 @@ public record Sessao(
         return status == StatusDaSessao.ENCERRADA && registro != null && parada(estado, agora, semAtividade);
     }
 
+    /**
+     * RN-33: a sessão aberta, em andamento ou pausada, que está há mais de {@code semAtividade} sem nenhum registro
+     * ficou esquecida: o professor não a encerrou. Depois do prazo, a retenção a encerra, para as conversas dela não
+     * ficarem guardadas para sempre.
+     *
+     * @param estado o estado desta sessão, refeito do banco com as mensagens
+     * @param agora o momento da retenção
+     * @param semAtividade por quanto tempo, no mínimo, a sessão precisa estar sem registro
+     */
+    public boolean esquecida(EstadoDaSessao estado, Instant agora, Duration semAtividade) {
+        return status != StatusDaSessao.ENCERRADA && parada(estado, agora, semAtividade);
+    }
+
+    /**
+     * RN-33: a retenção encerra a sessão esquecida no último registro dela, e não na hora da retenção, para o tempo
+     * em pausa não contar os dias em que ela ficou esquecida.
+     *
+     * @param estado o estado desta sessão, refeito do banco com as mensagens
+     * @throws SessaoJaEncerrada se ela já tiver sido encerrada
+     */
+    public Sessao encerrarEsquecida(EstadoDaSessao estado) {
+        return encerrar(ultimoRegistro(estado));
+    }
+
     /** Se a sessão está há mais de {@code semAtividade} sem nenhum registro. */
     private boolean parada(EstadoDaSessao estado, Instant agora, Duration semAtividade) {
         Objects.requireNonNull(agora, "agora");

@@ -96,6 +96,65 @@ class SessaoNaRetencaoTest {
                 .isFalse();
     }
 
+    @Test
+    void sessaoAbertaSemRegistroHaMaisDoQueOLimiteFicouEsquecida() {
+        Sessao emAndamento = emAndamento();
+        Sessao pausada = emAndamento.pausar(MotivoDaPausa.MANUAL, ULTIMA_MENSAGEM).sessao();
+        Instant depois = ULTIMA_MENSAGEM.plus(SEM_ATIVIDADE).plusSeconds(1);
+
+        assertThat(emAndamento.esquecida(estado(emAndamento, List.of(), conversa()), depois, SEM_ATIVIDADE)).isTrue();
+        assertThat(pausada.esquecida(
+                        estado(pausada, List.of(EventoDaSessao.pausa(MotivoDaPausa.MANUAL, ULTIMA_MENSAGEM)), conversa()),
+                        depois,
+                        SEM_ATIVIDADE))
+                .isTrue();
+    }
+
+    /** A sessão usada há pouco pode estar numa aula; a retenção não a encerra. */
+    @Test
+    void sessaoComRegistroRecenteNaoEstaEsquecida() {
+        Sessao sessao = emAndamento();
+        EstadoDaSessao estado = estado(sessao, List.of(), conversa());
+
+        assertThat(sessao.esquecida(estado, ULTIMA_MENSAGEM.plus(Duration.ofHours(1)), SEM_ATIVIDADE)).isFalse();
+        assertThat(sessao.esquecida(estado, ULTIMA_MENSAGEM.plus(SEM_ATIVIDADE), SEM_ATIVIDADE)).isFalse();
+    }
+
+    @Test
+    void encerradaNaoEstaEsquecida() {
+        Sessao encerrada = emAndamento().encerrar(ENCERRAMENTO);
+
+        assertThat(encerrada.esquecida(estado(encerrada, List.of(), conversa()), ENCERRAMENTO.plus(Duration.ofDays(9)),
+                        SEM_ATIVIDADE))
+                .isFalse();
+    }
+
+    /** Encerrada no último registro, o tempo em pausa não conta os dias em que ficou esquecida. */
+    @Test
+    void esquecidaEhEncerradaNoUltimoRegistro() {
+        Sessao sessao = emAndamento();
+
+        Sessao encerrada = sessao.encerrarEsquecida(estado(sessao, List.of(), conversa()));
+
+        assertThat(encerrada.status()).isEqualTo(StatusDaSessao.ENCERRADA);
+        assertThat(encerrada.encerradaEm()).isEqualTo(ULTIMA_MENSAGEM);
+    }
+
+    @Test
+    void esquecidaSemNadaRegistradoEhEncerradaNoInicio() {
+        Sessao sessao = emAndamento();
+
+        assertThat(sessao.encerrarEsquecida(estado(sessao, List.of(), List.of())).encerradaEm()).isEqualTo(INICIO);
+    }
+
+    @Test
+    void encerradaNaoEhEncerradaDeNovo() {
+        Sessao encerrada = emAndamento().encerrar(ENCERRAMENTO);
+        EstadoDaSessao estado = estado(encerrada, List.of(), conversa());
+
+        assertThatThrownBy(() -> encerrada.encerrarEsquecida(estado)).isInstanceOf(SessaoJaEncerrada.class);
+    }
+
     private static Sessao emAndamento() {
         return Sessao.iniciar(1, 2, 3, 40, INICIO).comId(7);
     }
