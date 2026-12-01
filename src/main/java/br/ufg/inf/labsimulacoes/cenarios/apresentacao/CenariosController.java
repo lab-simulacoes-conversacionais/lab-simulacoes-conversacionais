@@ -7,6 +7,7 @@ import br.ufg.inf.labsimulacoes.cenarios.HabilidadeDoCatalogo;
 import br.ufg.inf.labsimulacoes.cenarios.aplicacao.AutoriaDeCenarios;
 import br.ufg.inf.labsimulacoes.cenarios.aplicacao.EnvioACuradoria;
 import br.ufg.inf.labsimulacoes.cenarios.aplicacao.SugestaoDeCenarios;
+import br.ufg.inf.labsimulacoes.cenarios.aplicacao.SugestaoDeQuizzes;
 import br.ufg.inf.labsimulacoes.cenarios.dominio.Cenario;
 import br.ufg.inf.labsimulacoes.cenarios.dominio.CenarioForaDeRascunho;
 import br.ufg.inf.labsimulacoes.cenarios.dominio.CenarioIncompleto;
@@ -16,8 +17,11 @@ import br.ufg.inf.labsimulacoes.cenarios.dominio.ExigenciaDoQuiz;
 import br.ufg.inf.labsimulacoes.cenarios.dominio.HabilidadesForaDoCatalogo;
 import br.ufg.inf.labsimulacoes.cenarios.dominio.LimiteDeSugestoesAtingido;
 import br.ufg.inf.labsimulacoes.cenarios.dominio.PendenciaDoCenario;
+import br.ufg.inf.labsimulacoes.cenarios.dominio.QuizDoCenario;
+import br.ufg.inf.labsimulacoes.cenarios.dominio.QuizSugeridoInvalido;
 import br.ufg.inf.labsimulacoes.cenarios.dominio.StatusDaVersao;
 import br.ufg.inf.labsimulacoes.cenarios.dominio.StatusDoCenario;
+import br.ufg.inf.labsimulacoes.cenarios.dominio.SugestaoDeQuizNaoPermitida;
 import br.ufg.inf.labsimulacoes.cenarios.dominio.VersaoDoCenario;
 import br.ufg.inf.labsimulacoes.ia.FalhaNoProvedorDeIa;
 import br.ufg.inf.labsimulacoes.ia.SugestaoDesligada;
@@ -53,6 +57,9 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
  * <p>No cenário novo, "Sugerir com IA" abre o pedido de sugestão (RF-07): tema, componente, ano e
  * habilidades. A IA devolve um cenário novo em Rascunho, marcado "Sugerido por IA", que abre no editor para
  * o autor revisar (RN-04). Uma recusa volta ao editor com o pedido aberto e preenchido.
+ *
+ * <p>No rascunho sem quiz, "Sugerir quiz com IA" pede o quiz a partir do rascunho salvo (RF-27). O quiz
+ * entra marcado para o curador conferir os fatos (RN-04); a tela de cadastro das questões é a da #53.
  */
 @Controller
 @RequestMapping("/cenarios")
@@ -76,6 +83,7 @@ class CenariosController {
     private final AutoriaDeCenarios autoria;
     private final EnvioACuradoria envio;
     private final SugestaoDeCenarios sugestao;
+    private final SugestaoDeQuizzes sugestaoDeQuiz;
     private final CatalogoBncc catalogo;
     private final DescricoesDaBncc descricoes;
     private final UsuarioLogado usuarioLogado;
@@ -85,6 +93,7 @@ class CenariosController {
             AutoriaDeCenarios autoria,
             EnvioACuradoria envio,
             SugestaoDeCenarios sugestao,
+            SugestaoDeQuizzes sugestaoDeQuiz,
             CatalogoBncc catalogo,
             DescricoesDaBncc descricoes,
             UsuarioLogado usuarioLogado,
@@ -92,6 +101,7 @@ class CenariosController {
         this.autoria = autoria;
         this.envio = envio;
         this.sugestao = sugestao;
+        this.sugestaoDeQuiz = sugestaoDeQuiz;
         this.catalogo = catalogo;
         this.descricoes = descricoes;
         this.usuarioLogado = usuarioLogado;
@@ -158,6 +168,7 @@ class CenariosController {
             return "redirect:/cenarios";
         }
         modelo.addAttribute("devolucao", cenario.ultimaDevolucao());
+        modelo.addAttribute("quizSugeridoPorIa", cenario.versao().conteudo().quiz().sugeridoPorIa());
         return editor(modelo, id, FormularioDoCenario.de(cenario.versao().conteudo()), null, cenario.sugeridoPorIa());
     }
 
@@ -214,6 +225,38 @@ class CenariosController {
         modelo.addAttribute("abrirSugestao", true);
         modelo.addAttribute("erroDaSugestao", recusa);
         return editor(modelo, null, FormularioDoCenario.vazio(), null, false);
+    }
+
+    /**
+     * Pede à IA o quiz do rascunho salvo (RF-27). O quiz sugerido entra no rascunho, marcado para o curador
+     * conferir os fatos (RN-04), e o editor abre de novo com o resultado. Alterações ainda não salvas no
+     * formulário não vão à IA.
+     */
+    @PostMapping("/{id}/quiz/sugestao")
+    String sugerirQuiz(@PathVariable long id, RedirectAttributes mensagens) {
+        try {
+            QuizDoCenario quiz = sugestaoDeQuiz.sugerir(id).versao().conteudo().quiz();
+            mensagens.addFlashAttribute("sucesso", "A IA sugeriu um quiz com " + quiz.questoes().size()
+                    + " questões. Revise as questões e confira os fatos com as fontes antes de enviar à curadoria.");
+        } catch (SugestaoDeQuizNaoPermitida | LimiteDeSugestoesAtingido erro) {
+            mensagens.addFlashAttribute("erro", erro.getMessage());
+        } catch (TextoComDadoPessoal erro) {
+            mensagens.addFlashAttribute("erro", erro.aviso("O rascunho"));
+        } catch (QuizSugeridoInvalido erro) {
+            mensagens.addFlashAttribute("erro", "A IA não montou questões suficientes no formato do quiz."
+                    + " Tente de novo em instantes.");
+        } catch (FalhaNoProvedorDeIa erro) {
+            mensagens.addFlashAttribute("erro", "A IA não conseguiu montar o quiz agora. Tente de novo em instantes.");
+        } catch (SugestaoDesligada erro) {
+            mensagens.addFlashAttribute("erro", "A sugestão pela IA não está disponível neste ambiente.");
+        } catch (CenarioForaDeRascunho erro) {
+            mensagens.addFlashAttribute("erro", "Este cenário já saiu do rascunho e não pode mais ser editado.");
+            return "redirect:/cenarios";
+        } catch (CenarioNaoEncontrado erro) {
+            mensagens.addFlashAttribute("erro", "Este cenário não existe.");
+            return "redirect:/cenarios";
+        }
+        return "redirect:/cenarios/" + id + "/editar";
     }
 
     /** Só existe logo depois de um envio; aberta direto, volta à lista. */
@@ -290,6 +333,10 @@ class CenariosController {
     private String editor(Model modelo, Long id, FormularioDoCenario formulario, String erro, boolean sugeridoPorIa) {
         modelo.addAttribute("id", id);
         modelo.addAttribute("sugeridoPorIa", sugeridoPorIa);
+        // RN-04: o quiz sugerido pela IA tem marca própria, também num cenário criado do zero.
+        if (!modelo.containsAttribute("quizSugeridoPorIa")) {
+            modelo.addAttribute("quizSugeridoPorIa", false);
+        }
         // O pedido de sugestão só existe no cenário novo; volta preenchido quando foi recusado.
         if (id == null) {
             if (!modelo.containsAttribute("sugestao")) {
