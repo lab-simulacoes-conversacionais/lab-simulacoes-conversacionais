@@ -77,7 +77,7 @@ class QuizDaVersaoJdbc {
                 ordem,
                 questao.enunciado(),
                 questao.habilidade());
-        List<Object[]> alternativas = IntStream.range(0, QuestaoDoQuiz.ALTERNATIVAS)
+        List<Object[]> alternativas = IntStream.range(0, QuestaoDoQuiz.NUMERO_DE_ALTERNATIVAS)
                 .mapToObj(posicao -> new Object[] {
                     questaoId, posicao + 1, questao.alternativas().get(posicao), posicao == questao.correta()
                 })

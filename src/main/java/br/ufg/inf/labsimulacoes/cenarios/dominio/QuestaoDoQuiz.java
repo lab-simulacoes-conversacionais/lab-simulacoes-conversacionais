@@ -20,7 +20,7 @@ import java.util.stream.IntStream;
  */
 public record QuestaoDoQuiz(String enunciado, String habilidade, List<String> alternativas, int correta) {
 
-    public static final int ALTERNATIVAS = 4;
+    public static final int NUMERO_DE_ALTERNATIVAS = 4;
 
     public QuestaoDoQuiz {
         enunciado = Textos.opcional(enunciado);
@@ -34,7 +34,7 @@ public record QuestaoDoQuiz(String enunciado, String habilidade, List<String> al
         }
         habilidade = habilidade.toUpperCase(Locale.ROOT);
         alternativas = alternativasValidas(enunciado, alternativas);
-        if (correta < 0 || correta >= ALTERNATIVAS) {
+        if (correta < 0 || correta >= NUMERO_DE_ALTERNATIVAS) {
             throw new IllegalArgumentException("A questão “" + enunciado + "” precisa ter uma alternativa correta");
         }
     }
@@ -48,7 +48,7 @@ public record QuestaoDoQuiz(String enunciado, String habilidade, List<String> al
      * "Enunciado [EF08HI03]: (a) …; (b) … (correta); (c) …; (d) …".
      */
     String comoTexto() {
-        String opcoes = IntStream.range(0, ALTERNATIVAS)
+        String opcoes = IntStream.range(0, NUMERO_DE_ALTERNATIVAS)
                 .mapToObj(posicao -> "(" + (char) ('a' + posicao) + ") " + alternativas.get(posicao)
                         + (posicao == correta ? " (correta)" : ""))
                 .collect(Collectors.joining("; "));
@@ -57,16 +57,16 @@ public record QuestaoDoQuiz(String enunciado, String habilidade, List<String> al
 
     /** Alternativa em branco ou repetida deixaria a turma com menos de quatro opções de verdade. */
     private static List<String> alternativasValidas(String enunciado, List<String> alternativas) {
-        if (alternativas == null || alternativas.size() != ALTERNATIVAS) {
+        if (alternativas == null || alternativas.size() != NUMERO_DE_ALTERNATIVAS) {
             throw new IllegalArgumentException(
-                    "A questão “" + enunciado + "” precisa ter " + ALTERNATIVAS + " alternativas");
+                    "A questão “" + enunciado + "” precisa ter " + NUMERO_DE_ALTERNATIVAS + " alternativas");
         }
         List<String> limpas = alternativas.stream().map(Textos::opcional).toList();
         if (limpas.contains(null)) {
             throw new IllegalArgumentException(
-                    "A questão “" + enunciado + "” tem alternativa em branco: preencha as " + ALTERNATIVAS);
+                    "A questão “" + enunciado + "” tem alternativa em branco: preencha as " + NUMERO_DE_ALTERNATIVAS);
         }
-        if (limpas.stream().map(texto -> texto.toLowerCase(Locale.ROOT)).distinct().count() != ALTERNATIVAS) {
+        if (limpas.stream().map(texto -> texto.toLowerCase(Locale.ROOT)).distinct().count() != NUMERO_DE_ALTERNATIVAS) {
             throw new IllegalArgumentException("A questão “" + enunciado + "” tem alternativas repetidas");
         }
         return limpas;
