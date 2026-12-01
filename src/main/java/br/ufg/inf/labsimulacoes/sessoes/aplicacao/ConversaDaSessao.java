@@ -143,6 +143,8 @@ public class ConversaDaSessao {
      * @throws br.ufg.inf.labsimulacoes.ia.FalhaNoProvedorDeIa se a moderação falhar; nada é gravado
      * @throws br.ufg.inf.labsimulacoes.sessoes.dominio.LimiteDePerguntasAtingido se a turma já fez todas
      *     as perguntas (RN-18)
+     * @throws br.ufg.inf.labsimulacoes.sessoes.dominio.SessaoSemConversa se a sessão for de controle (RF-30);
+     *     nada foi enviado ao provedor
      * @throws br.ufg.inf.labsimulacoes.sessoes.dominio.SessaoForaDoEstado se a sessão estiver pausada
      * @throws br.ufg.inf.labsimulacoes.sessoes.dominio.SessaoJaEncerrada se já estiver encerrada (RN-19)
      * @throws br.ufg.inf.labsimulacoes.sessoes.dominio.PerguntaSemResposta se a pergunta anterior ainda
