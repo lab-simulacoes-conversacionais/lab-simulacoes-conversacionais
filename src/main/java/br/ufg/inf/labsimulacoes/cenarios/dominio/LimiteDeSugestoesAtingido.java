@@ -6,7 +6,7 @@ import java.time.Duration;
 public class LimiteDeSugestoesAtingido extends RuntimeException {
 
     public LimiteDeSugestoesAtingido(int pedidosPorJanela, Duration janela) {
-        super("Você já pediu " + pedidosPorJanela + " sugestões de cenário em " + janela.toMinutes()
+        super("Você já pediu " + pedidosPorJanela + " sugestões à IA em " + janela.toMinutes()
                 + " minutos. Tente de novo mais tarde.");
     }
 }

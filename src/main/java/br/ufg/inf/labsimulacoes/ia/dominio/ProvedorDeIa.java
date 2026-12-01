@@ -1,5 +1,6 @@
 package br.ufg.inf.labsimulacoes.ia.dominio;
 
+import br.ufg.inf.labsimulacoes.ia.QuizSugerido;
 import br.ufg.inf.labsimulacoes.ia.ResultadoDaModeracao;
 import br.ufg.inf.labsimulacoes.ia.RoteiroSugerido;
 import java.util.function.Consumer;
@@ -31,6 +32,17 @@ public interface ProvedorDeIa {
      *     sugestão
      */
     Geracao<RoteiroSugerido> sugerirRoteiro(PromptMontado prompt);
+
+    /**
+     * Gera o quiz de um cenário em formato estruturado, com as mesmas opções de modelo da sugestão de
+     * cenário.
+     *
+     * @return a geração com o conteúdo nulo se a resposta não virou um quiz, para o consumo ser
+     *     registrado mesmo assim
+     * @throws br.ufg.inf.labsimulacoes.ia.SugestaoDesligada se o ambiente não definiu o modelo da
+     *     sugestão
+     */
+    Geracao<QuizSugerido> sugerirQuiz(PromptMontado prompt);
 
     ResultadoDaModeracao moderar(String texto);
 }

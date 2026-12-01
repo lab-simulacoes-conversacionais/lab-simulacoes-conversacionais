@@ -114,12 +114,70 @@ class TiposDaPortaTest {
     }
 
     @Test
+    void pedidoDeQuizLimpaOsCamposDoRascunho() {
+        var pedido = new PedidoDeQuiz(" Voo ", " ", null, "História", 8, List.of(" Explicar ", " "),
+                List.of(" EF08HI03 "), null);
+
+        assertThat(pedido.titulo()).isEqualTo("Voo");
+        assertThat(pedido.personagem()).isNull();
+        assertThat(pedido.objetivos()).containsExactly("Explicar");
+        assertThat(pedido.habilidades()).containsExactly("EF08HI03");
+        assertThat(pedido.fontes()).isEmpty();
+    }
+
+    /** RN-13: as fontes são citações, com números que o bloqueio confundiria com telefone ou CPF. */
+    @Test
+    void textoParaConferirTemOTextoLivreSemAsFontes() {
+        var pedido = new PedidoDeQuiz("Voo", "Santos Dumont", null, "História", 8, List.of("Explicar", "Comparar"),
+                List.of("EF08HI03"), List.of("ISBN 8535902775"));
+
+        assertThat(pedido.textoParaConferir()).isEqualTo("Voo\nSantos Dumont\nExplicar\nComparar");
+    }
+
+    /** RN-26: cada questão avalia uma habilidade do cenário, então sem nenhuma não há quiz a sugerir. */
+    @Test
+    void pedidoDeQuizExigeTituloEHabilidade() {
+        assertThatThrownBy(() -> new PedidoDeQuiz(" ", null, null, null, null, null, List.of("EF08HI03"), null))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("título");
+        assertThatThrownBy(() -> new PedidoDeQuiz("Voo", null, null, null, null, null, List.of(" "), null))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("habilidade");
+    }
+
+    @Test
     void roteiroSugeridoAceitaCamposVazios() {
         var roteiro = new RoteiroSugerido(" ", null, null, null, null, null, null, List.of(" Por quê? "), null, 20);
 
         assertThat(roteiro.titulo()).isNull();
         assertThat(roteiro.objetivos()).isEmpty();
         assertThat(roteiro.perguntasDisparadoras()).containsExactly("Por quê?");
+    }
+
+    /** A posição da correta conta a partir da lista que a IA mandou, então uma alternativa nula não some. */
+    @Test
+    void questaoSugeridaMantemAPosicaoDasAlternativas() {
+        var questao = new QuestaoSugerida(" Onde? ", " ", Arrays.asList(" Paris ", null, "Rio", "Lisboa"), 2);
+
+        assertThat(questao.enunciado()).isEqualTo("Onde?");
+        assertThat(questao.habilidade()).isNull();
+        assertThat(questao.alternativas()).containsExactly("Paris", "", "Rio", "Lisboa");
+        assertThat(new QuestaoSugerida(null, null, null, null).alternativas()).isEmpty();
+    }
+
+    @Test
+    void quizSugeridoSemQuestoesFicaVazio() {
+        assertThat(new QuizSugerido(null).questoes()).isEmpty();
+        assertThat(new QuizSugerido(Arrays.asList(null, new QuestaoSugerida("Onde?", null, null, 0)))
+                        .questoes())
+                .hasSize(1);
+    }
+
+    @Test
+    void sugestaoDeQuizExigeOQuiz() {
+        assertThatThrownBy(() -> new SugestaoDeQuiz(null, 1))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("quiz");
     }
 
     @Test

@@ -7,6 +7,7 @@ de cada template é gravada em `resposta_ia_meta.versao_prompt` em toda resposta
 | --- | --- | --- |
 | `personagem-v1.md` | Falas do personagem em sala (RF-16) | `ia.prompt.personagem` |
 | `sugestao-v1.md` | Sugestão de cenário pela IA (RN-04) | `ia.prompt.sugestao` |
+| `quiz-v1.md` | Sugestão de quiz pela IA (RF-27, RN-26) | `ia.prompt.quiz` |
 
 ## Convenção de versões
 
@@ -35,7 +36,7 @@ Texto acrescentado às instruções só na primeira fala da sessão.
 
 - Cada linha `## nome` abre uma seção. Por isso, o texto de uma seção não pode ter linhas começando
   por `## `. Não pode haver texto fora das seções.
-- O personagem precisa das seções `instrucoes` e `abertura`. A sugestão precisa só de `instrucoes`.
+- O personagem precisa das seções `instrucoes` e `abertura`. A sugestão e o quiz precisam só de `instrucoes`.
 - A seção `abertura` entra na mensagem de sistema enquanto o personagem ainda não falou: no início
   da sessão e depois de reiniciar. Assim, a primeira fala apresenta o personagem como simulação (RN-14).
   Uma pergunta que ficou sem resposta (falha do provedor ou resposta bloqueada) não muda isso.
@@ -64,3 +65,7 @@ falhar com o nome do campo, em vez de deixar uma lacuna no prompt.
   e não é preenchido de novo.
 - A pergunta da turma e o histórico nunca entram no template: vão em mensagens separadas (RNF-09).
 - O template da sugestão não tem marcadores. O pedido do professor vai na mensagem de usuário.
+- O template do quiz também não tem marcadores. O rascunho do cenário (título, personagem, contexto,
+  componente, ano, habilidades, objetivos e fontes) vai na mensagem de usuário, porque ainda não passou
+  pela curadoria (RNF-09). O formato das questões é pedido pelo próprio adaptador, junto com o JSON
+  esperado.

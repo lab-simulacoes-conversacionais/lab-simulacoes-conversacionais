@@ -45,6 +45,17 @@ public interface AdaptadorDeIa {
     SugestaoDeCenario sugerirCenario(PedidoDeSugestao pedido);
 
     /**
+     * Ponto de partida para o quiz de um cenário (RF-27, RN-04), com o modelo e a tarifa da sugestão de
+     * cenário. As questões chegam como a IA escreveu: quem chama confere o formato do RN-26, salva o que
+     * servir no rascunho e deixa o quiz marcado para o curador conferir os fatos.
+     *
+     * @throws TextoComDadoPessoal antes de chamar o provedor, se o rascunho tiver um dado pessoal (RN-13)
+     * @throws FalhaNoProvedorDeIa se o provedor falhar ou devolver algo que não vira um quiz
+     * @throws SugestaoDesligada se o ambiente não definiu IA_MODELO_SUGESTAO
+     */
+    SugestaoDeQuiz sugerirQuiz(PedidoDeQuiz pedido);
+
+    /**
      * Confere um texto pelo modelo de moderação do provedor (RN-20). Decidir o que fazer com um texto
      * sinalizado é de quem chama. Não confere dados pessoais, porque também recebe frases geradas pela
      * IA: quem modera um texto digitado chama o {@link BloqueioDeDadosPessoais} antes.

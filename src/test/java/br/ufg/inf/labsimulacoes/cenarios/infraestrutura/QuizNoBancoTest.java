@@ -136,6 +136,106 @@ class QuizNoBancoTest {
                 .hasMessageContaining("imutável");
     }
 
+    // Quiz sugerido pela IA (RF-27, RN-04)
+
+    @Test
+    void quizSugeridoVoltaMarcadoComOsMetadadosDaGeracao() {
+        long geracao = inserirGeracao();
+        Cenario salvo = cenarios.salvar(comQuizSugerido(geracao));
+
+        QuizDoCenario lido = cenarios.buscar(salvo.id()).orElseThrow().versao().conteudo().quiz();
+
+        assertThat(lido.sugeridoPorIa()).isTrue();
+        assertThat(lido.sugestaoDaIa()).isEqualTo(geracao);
+        assertThat(lido.questoes()).isEqualTo(ConteudosDeTeste.QUIZ.questoes());
+        conferirRestricoes();
+    }
+
+    @Test
+    void quizDoAutorNaoTemLinhaDeMarca() {
+        Cenario salvo = cenarios.salvar(Cenario.novo(autor, ConteudosDeTeste.completo()));
+
+        assertThat(cenarios.buscar(salvo.id()).orElseThrow().versao().conteudo().quiz().sugeridoPorIa()).isFalse();
+        assertThat(marcas(salvo.versao().id())).isZero();
+    }
+
+    /** O formulário manda o quiz sem a marca; o domínio a mantém, e o rascunho regravado continua marcado. */
+    @Test
+    void salvarORascunhoDeNovoMantemAMarca() {
+        long geracao = inserirGeracao();
+        Cenario salvo = cenarios.salvar(comQuizSugerido(geracao));
+
+        cenarios.salvar(salvo.alterarRascunho(ConteudosDeTeste.completo()));
+
+        assertThat(cenarios.buscar(salvo.id()).orElseThrow().versao().conteudo().quiz().sugestaoDaIa())
+                .isEqualTo(geracao);
+        assertThat(marcas(salvo.versao().id())).isEqualTo(1);
+    }
+
+    @Test
+    void quizApagadoNoRascunhoApagaAMarca() {
+        Cenario salvo = cenarios.salvar(comQuizSugerido(inserirGeracao()));
+
+        cenarios.salvar(salvo.alterarRascunho(ConteudosDeTeste.completo().comQuiz(QuizDoCenario.vazio())));
+
+        assertThat(cenarios.buscar(salvo.id()).orElseThrow().versao().conteudo().quiz()).isEqualTo(QuizDoCenario.vazio());
+        assertThat(marcas(salvo.versao().id())).isZero();
+    }
+
+    @Test
+    void versaoNovaCopiaAMarcaDoQuiz() {
+        long geracao = inserirGeracao();
+        long versao = cenarios.salvar(comQuizSugerido(geracao)).versao().id();
+        long cenarioId = cenarioDaVersao(versao);
+        aprovarPeloBanco(cenarioId, versao);
+
+        Cenario comVersaoNova = cenarios.salvar(cenarios.buscar(cenarioId).orElseThrow().novaVersao(autor));
+
+        assertThat(marcas(comVersaoNova.versao().id())).isEqualTo(1);
+        assertThat(cenarios.buscar(cenarioId).orElseThrow().versao().conteudo().quiz().sugestaoDaIa())
+                .isEqualTo(geracao);
+    }
+
+    /** RN-08: a marca do quiz aprovado não sai nem entra. */
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "DELETE FROM quiz_sugerido_por_ia WHERE cenario_versao_id = ?",
+        "UPDATE quiz_sugerido_por_ia SET cenario_versao_id = cenario_versao_id WHERE cenario_versao_id = ?"
+    })
+    void marcaDoQuizAprovadoEImutavel(String alteracao) {
+        long versao = cenarios.salvar(comQuizSugerido(inserirGeracao())).versao().id();
+        aprovarPeloBanco(cenarioDaVersao(versao), versao);
+
+        assertThatThrownBy(() -> jdbc.update(alteracao, versao))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("imutável");
+    }
+
+    @Test
+    void quizAprovadoNaoGanhaAMarca() {
+        long versao = cenarios.salvar(Cenario.novo(autor, ConteudosDeTeste.completo())).versao().id();
+        aprovarPeloBanco(cenarioDaVersao(versao), versao);
+
+        assertThatThrownBy(() -> jdbc.update(
+                        "INSERT INTO quiz_sugerido_por_ia (cenario_versao_id) VALUES (?)", versao))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("imutável");
+    }
+
+    /** RNF-10: a retenção apaga os metadados da geração, mesmo de versão aprovada, e a marca continua. */
+    @Test
+    void apagarOsMetadadosDaGeracaoMantemAMarcaDoQuizAprovado() {
+        long geracao = inserirGeracao();
+        Cenario salvo = cenarios.salvar(comQuizSugerido(geracao));
+        aprovarPeloBanco(salvo.id(), salvo.versao().id());
+
+        jdbc.update("DELETE FROM resposta_ia_meta WHERE id = ?", geracao);
+
+        QuizDoCenario lido = cenarios.buscar(salvo.id()).orElseThrow().versao().conteudo().quiz();
+        assertThat(lido.sugeridoPorIa()).isTrue();
+        assertThat(lido.sugestaoDaIa()).isNull();
+    }
+
     /** RN-26: o banco não aceita questão sem as quatro alternativas, conferidas no fim da transação. */
     @Test
     void questaoComMenosDeQuatroAlternativasERecusada() {
@@ -251,6 +351,22 @@ class QuizNoBancoTest {
                 UPDATE cenario_versao SET status = 'APROVADA', aprovado_por_id = ?, aprovado_em = now()
                 WHERE id = ?""", curadora, versao);
         jdbc.update("UPDATE cenario SET status = 'APROVADO', versao_vigente_id = ? WHERE id = ?", versao, cenario);
+    }
+
+    private Cenario comQuizSugerido(long geracao) {
+        var quiz = new QuizDoCenario(ConteudosDeTeste.QUIZ.questoes(), true, geracao);
+        return Cenario.novo(autor, ConteudosDeTeste.completo().comQuiz(quiz));
+    }
+
+    private long inserirGeracao() {
+        return jdbc.queryForObject("""
+                INSERT INTO resposta_ia_meta (provedor, modelo, versao_prompt)
+                VALUES ('openai', 'modelo', 'quiz-v1') RETURNING id""", Long.class);
+    }
+
+    private int marcas(long versao) {
+        return jdbc.queryForObject(
+                "SELECT count(*) FROM quiz_sugerido_por_ia WHERE cenario_versao_id = ?", Integer.class, versao);
     }
 
     private static HabilidadeBncc habilidade(String codigo) {

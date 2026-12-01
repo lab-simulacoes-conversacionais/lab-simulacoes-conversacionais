@@ -16,11 +16,15 @@ import br.ufg.inf.labsimulacoes.ia.CenariosDeTeste;
 import br.ufg.inf.labsimulacoes.ia.FalhaNoProvedorDeIa;
 import br.ufg.inf.labsimulacoes.ia.FinalidadeDoConsumo;
 import br.ufg.inf.labsimulacoes.ia.PedidoDeFala;
+import br.ufg.inf.labsimulacoes.ia.PedidoDeQuiz;
 import br.ufg.inf.labsimulacoes.ia.PedidoDeSugestao;
+import br.ufg.inf.labsimulacoes.ia.QuestaoSugerida;
+import br.ufg.inf.labsimulacoes.ia.QuizSugerido;
 import br.ufg.inf.labsimulacoes.ia.RespostaDoPersonagem;
 import br.ufg.inf.labsimulacoes.ia.ResultadoDaModeracao;
 import br.ufg.inf.labsimulacoes.ia.RoteiroSugerido;
 import br.ufg.inf.labsimulacoes.ia.SugestaoDeCenario;
+import br.ufg.inf.labsimulacoes.ia.SugestaoDeQuiz;
 import br.ufg.inf.labsimulacoes.ia.TextoComDadoPessoal;
 import br.ufg.inf.labsimulacoes.ia.TipoDeDadoPessoal;
 import br.ufg.inf.labsimulacoes.ia.dominio.Geracao;
@@ -51,6 +55,9 @@ class ChamadasAoProvedorTest {
     /** A sugestão com outra tarifa, para os testes distinguirem qual foi usada. */
     private static final TabelaDePrecos PRECOS_DA_SUGESTAO =
             new TabelaDePrecos(new BigDecimal("0.50"), new BigDecimal("2.50"));
+    private static final PedidoDeQuiz PEDIDO_DE_QUIZ = new PedidoDeQuiz(
+            "O voo do 14-bis", "Santos Dumont", "Paris, 1906", "História", 8,
+            List.of("Explicar o voo por meios próprios"), List.of("EF08HI03"), List.of());
 
     private ProvedorDeIa provedor;
     private RegistroDeMetadados registro;
@@ -453,6 +460,107 @@ class ChamadasAoProvedorTest {
         assertThat(gravados().custo()).isEqualByComparingTo("0.000450");
         assertThat(metricas.get(ChamadasAoProvedor.CUSTO).tag(ChamadasAoProvedor.FINALIDADE, "sugestao").counter().count())
                 .isEqualTo(0.00045);
+    }
+
+    // Sugestão de quiz (RF-27)
+
+    @Test
+    void quizDevolveAsQuestoesEGravaOsMetadados() {
+        when(provedor.sugerirQuiz(any())).thenReturn(
+                new Geracao<>(quiz(), "gpt-6.1-terra", Map.of(), UsoDoModelo.desconhecido()));
+
+        SugestaoDeQuiz sugestao = chamadas.sugerirQuiz(PEDIDO_DE_QUIZ);
+
+        assertThat(sugestao).isEqualTo(new SugestaoDeQuiz(quiz(), 42));
+        MetadadosDaResposta gravados = gravados();
+        assertThat(gravados.versaoPrompt()).isEqualTo(TemplatesDeTeste.QUIZ);
+        assertThat(gravados.finalidade()).isEqualTo(FinalidadeDoConsumo.SUGESTAO_DE_QUIZ);
+        assertThat(gravados.referenciaId()).isNull();
+    }
+
+    @Test
+    void quizVaiAoProvedorComORascunhoNaMensagemDoUsuario() {
+        when(provedor.sugerirQuiz(any())).thenReturn(new Geracao<>(quiz(), "m", Map.of(), null));
+
+        chamadas.sugerirQuiz(PEDIDO_DE_QUIZ);
+
+        ArgumentCaptor<PromptMontado> prompt = ArgumentCaptor.forClass(PromptMontado.class);
+        verify(provedor).sugerirQuiz(prompt.capture());
+        assertThat(prompt.getValue().versao()).isEqualTo(TemplatesDeTeste.QUIZ);
+        assertThat(prompt.getValue().mensagens().getLast().texto())
+                .startsWith("Cenário: O voo do 14-bis")
+                .contains("Habilidades BNCC: EF08HI03");
+    }
+
+    /** RNF-13: os tokens de uma resposta que não virou quiz ficam registrados. */
+    @Test
+    void quizSemConteudoFalhaDepoisDeGravarOsMetadados() {
+        when(provedor.sugerirQuiz(any())).thenReturn(new Geracao<>(null, "m", Map.of(), new UsoDoModelo(500, 4000)));
+
+        assertThatThrownBy(() -> chamadas.sugerirQuiz(PEDIDO_DE_QUIZ))
+                .isInstanceOf(FalhaNoProvedorDeIa.class)
+                .hasMessageContaining("quiz");
+        assertThat(gravados().uso()).isEqualTo(new UsoDoModelo(500, 4000));
+        assertThat(falhas("sem-quiz")).isEqualTo(1);
+        assertThat(tokens("sugestao-de-quiz", "saida")).isEqualTo(4000);
+    }
+
+    @Test
+    void falhaDoProvedorNoQuizNaoGravaMetadadosEFicaNaObservacao() {
+        when(provedor.sugerirQuiz(any())).thenThrow(new FalhaNoProvedorDeIa("fora do ar", null));
+
+        assertThatThrownBy(() -> chamadas.sugerirQuiz(PEDIDO_DE_QUIZ)).isInstanceOf(FalhaNoProvedorDeIa.class);
+
+        verify(registro, never()).gravar(any());
+        assertThat(observada("sugestao-de-quiz").erro()).isInstanceOf(FalhaNoProvedorDeIa.class);
+    }
+
+    /** RN-13: o rascunho com dado pessoal não chega ao provedor nem gera metadados. */
+    @Test
+    void rascunhoComDadoPessoalNaoChegaAoProvedor() {
+        var pedido = new PedidoDeQuiz("Voo", null, "Fale com fulano@exemplo.com", null, null, null,
+                List.of("EF08HI03"), null);
+
+        assertThatThrownBy(() -> chamadas.sugerirQuiz(pedido))
+                .isInstanceOf(TextoComDadoPessoal.class)
+                .hasMessageNotContaining("fulano");
+        verifyNoInteractions(provedor, registro);
+        assertThat(bloqueios("email")).isEqualTo(1.0);
+    }
+
+    /** RN-13: um ISBN de 10 dígitos nas fontes parece um telefone com DDD, mas as fontes não passam pelo bloqueio. */
+    @Test
+    void fontesComIsbnChegamAoProvedor() {
+        when(provedor.sugerirQuiz(any())).thenReturn(new Geracao<>(quiz(), "m", Map.of(), null));
+        var pedido = new PedidoDeQuiz("Voo", null, null, null, null, null, List.of("EF08HI03"),
+                List.of("Os irmãos Wright e Santos Dumont, ISBN 8535902775"));
+
+        chamadas.sugerirQuiz(pedido);
+
+        verify(provedor).sugerirQuiz(any());
+        assertThat(metricas.find(BloqueioPorPadroes.METRICA).counter()).isNull();
+    }
+
+    /** RNF-13: o quiz roda com o modelo da sugestão e paga a tarifa dela. */
+    @Test
+    void quizUsaATarifaDaSugestao() {
+        when(provedor.sugerirQuiz(any())).thenReturn(new Geracao<>(quiz(), "m", Map.of(), new UsoDoModelo(400, 100)));
+
+        chamadas.sugerirQuiz(PEDIDO_DE_QUIZ);
+
+        assertThat(gravados().custo()).isEqualByComparingTo("0.000450");
+        assertThat(etapas()).containsExactly("sugestao-de-quiz");
+    }
+
+    @Test
+    void quizExigePedido() {
+        assertThatThrownBy(() -> chamadas.sugerirQuiz(null)).isInstanceOf(IllegalArgumentException.class);
+        verifyNoInteractions(provedor, registro);
+    }
+
+    private static QuizSugerido quiz() {
+        return new QuizSugerido(List.of(new QuestaoSugerida(
+                "Em que cidade o 14-bis voou em 1906?", "EF08HI03", List.of("Paris", "Rio", "Lisboa", "Londres"), 0)));
     }
 
     private double tokens(String finalidade, String tipo) {

@@ -19,6 +19,12 @@ class PrecosPorUsoTest {
         assertThat(PRECOS.para(FinalidadeDoConsumo.SUGESTAO)).isEqualTo(PADRAO);
     }
 
+    /** O quiz roda com o modelo e o nível de serviço da sugestão de cenário. */
+    @Test
+    void quizTemATarifaDaSugestao() {
+        assertThat(PRECOS.para(FinalidadeDoConsumo.SUGESTAO_DE_QUIZ)).isEqualTo(PADRAO);
+    }
+
     /** A fala do personagem, na sala e no teste do curador, roda com a configuração da conversa. */
     @Test
     void falaETesteDoCuradorTemATarifaDaConversa() {

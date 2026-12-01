@@ -4,8 +4,8 @@ import java.time.Duration;
 import java.util.Objects;
 
 /**
- * RNF-13: quantas sugestões de cenário cada usuário pede por janela de tempo. Cada pedido gasta tokens
- * do provedor, então um professor clicando em loop é recusado antes da chamada.
+ * RNF-13: quantas sugestões à IA cada usuário pede por janela de tempo, somando as de cenário e as de quiz.
+ * Cada pedido gasta tokens do provedor, então um professor clicando em loop é recusado antes da chamada.
  *
  * @param pedidosPorJanela quantos pedidos cabem em uma janela
  * @param janela a janela, contada a partir do primeiro pedido dela
