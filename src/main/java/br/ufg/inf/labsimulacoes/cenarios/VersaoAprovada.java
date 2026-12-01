@@ -12,6 +12,7 @@ import java.util.List;
  * @param numero número da versão no cenário
  * @param habilidades códigos BNCC vinculados (RN-02)
  * @param aprovadaEm momento da aprovação
+ * @param quiz as questões do quiz, na ordem de projeção (RF-28); vazio se a versão foi aprovada sem quiz
  */
 public record VersaoAprovada(
         long cenarioId,
@@ -31,7 +32,8 @@ public record VersaoAprovada(
         List<String> habilidades,
         String faixaEtaria,
         Integer duracaoPrevistaMin,
-        Instant aprovadaEm) {
+        Instant aprovadaEm,
+        List<QuestaoAprovada> quiz) {
 
     public VersaoAprovada {
         objetivos = List.copyOf(objetivos);
@@ -39,5 +41,6 @@ public record VersaoAprovada(
         fontes = List.copyOf(fontes);
         perguntasDisparadoras = List.copyOf(perguntasDisparadoras);
         habilidades = List.copyOf(habilidades);
+        quiz = List.copyOf(quiz);
     }
 }
