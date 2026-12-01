@@ -210,6 +210,69 @@ public record Sessao(
         return status == StatusDaSessao.ENCERRADA && registro != null && registro.comNota();
     }
 
+    /**
+     * RN-33: o último momento registrado na sessão: o início, a última pausa, retomada ou reinício, a última
+     * mensagem ou o encerramento, o que for mais recente.
+     *
+     * @param estado o estado desta sessão, refeito do banco com as mensagens
+     * @throws IllegalArgumentException se o estado for de outra sessão
+     */
+    public Instant ultimoRegistro(EstadoDaSessao estado) {
+        Objects.requireNonNull(estado, "estado");
+        if (id == null || id != estado.sessaoId()) {
+            throw new IllegalArgumentException(
+                    "A sessão " + id + " e o estado da sessão " + estado.sessaoId() + " não combinam");
+        }
+        Instant ultimo = estado.ultimaAtividade().filter(iniciadaEm::isBefore).orElse(iniciadaEm);
+        return encerradaEm != null && encerradaEm.isAfter(ultimo) ? encerradaEm : ultimo;
+    }
+
+    /**
+     * RN-33: depois do prazo, a conversa só é apagada da sessão encerrada que já tem os contadores do RF-29, de onde
+     * saem as métricas depois da exclusão, e que está há mais de {@code semAtividade} sem nenhum registro. A espera
+     * garante que uma resposta da IA ainda chegando não seja gravada depois da exclusão, sem a pergunta.
+     *
+     * @param registro os contadores gravados na sessão, ou {@code null} se ela ainda não os tem
+     * @param estado o estado desta sessão, refeito do banco com as mensagens
+     * @param agora o momento da retenção
+     * @param semAtividade por quanto tempo, no mínimo, a sessão precisa estar sem registro
+     */
+    public boolean conversaPodeSerApagada(
+            RegistroDoEncerramento registro, EstadoDaSessao estado, Instant agora, Duration semAtividade) {
+        return status == StatusDaSessao.ENCERRADA && registro != null && parada(estado, agora, semAtividade);
+    }
+
+    /**
+     * RN-33: a sessão aberta, em andamento ou pausada, que está há mais de {@code semAtividade} sem nenhum registro
+     * ficou esquecida: o professor não a encerrou. Depois do prazo, a retenção a encerra, para as conversas dela não
+     * ficarem guardadas para sempre.
+     *
+     * @param estado o estado desta sessão, refeito do banco com as mensagens
+     * @param agora o momento da retenção
+     * @param semAtividade por quanto tempo, no mínimo, a sessão precisa estar sem registro
+     */
+    public boolean esquecida(EstadoDaSessao estado, Instant agora, Duration semAtividade) {
+        return status != StatusDaSessao.ENCERRADA && parada(estado, agora, semAtividade);
+    }
+
+    /**
+     * RN-33: a retenção encerra a sessão esquecida no último registro dela, e não na hora da retenção, para o tempo
+     * em pausa não contar os dias em que ela ficou esquecida.
+     *
+     * @param estado o estado desta sessão, refeito do banco com as mensagens
+     * @throws SessaoJaEncerrada se ela já tiver sido encerrada
+     */
+    public Sessao encerrarEsquecida(EstadoDaSessao estado) {
+        return encerrar(ultimoRegistro(estado));
+    }
+
+    /** Se a sessão está há mais de {@code semAtividade} sem nenhum registro. */
+    private boolean parada(EstadoDaSessao estado, Instant agora, Duration semAtividade) {
+        Objects.requireNonNull(agora, "agora");
+        Objects.requireNonNull(semAtividade, "semAtividade");
+        return ultimoRegistro(estado).isBefore(agora.minus(semAtividade));
+    }
+
     private void exigir(StatusDaSessao esperado, String acao) {
         exigirAberta(acao);
         if (status != esperado) {

@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.MensagemExibida.Autoria;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -197,6 +198,75 @@ class RegistroDoEncerramentoTest {
         assertThatThrownBy(() -> RegistroDoEncerramento.calcular(outra, estadoInicial().encerrar(minutos(5)), NOTA, 0))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("não combinam");
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Contadores refeitos do banco antes da retenção (RN-33)
+    // ---------------------------------------------------------------------------------------------
+
+    /** Os eventos e as perguntas gravados dão os mesmos contadores e tempos do encerramento. */
+    @Test
+    void refazDoHistoricoOsMesmosContadoresDoEncerramento() {
+        MudancaNaSessao pausa = emAndamento().pausar(MotivoDaPausa.MANUAL, minutos(5));
+        MudancaNaSessao retomada = pausa.sessao().retomar(minutos(8));
+        MudancaNaSessao reinicio = retomada.sessao().reiniciar(minutos(10));
+        Sessao encerrada = reinicio.sessao().encerrar(minutos(25));
+        HistoricoDaSessao historico = new HistoricoDaSessao(
+                encerrada, List.of(pausa.evento(), retomada.evento(), reinicio.evento()), 6, List.of());
+        EstadoDaSessao noEncerramento = estadoInicial()
+                .aplicar(pausa.evento())
+                .aplicar(retomada.evento())
+                .aplicar(reinicio.evento());
+        for (int i = 0; i < 6; i++) {
+            noEncerramento = noEncerramento.registrarMensagem(new MensagemExibida(Autoria.TURMA, "Pergunta", minutos(9)));
+        }
+
+        RegistroDoEncerramento refeito = RegistroDoEncerramento.refazer(historico, 5);
+
+        assertThat(refeito).isEqualTo(RegistroDoEncerramento.calcular(
+                encerrada, noEncerramento.encerrar(encerrada.encerradaEm()), null, 5));
+        assertThat(refeito.perguntasDaTurma()).isEqualTo(6);
+        assertThat(refeito.respostasDaIa()).isEqualTo(5);
+        assertThat(refeito.duracaoEfetivaSeg()).isEqualTo(22 * 60);
+        assertThat(refeito.tempoEmPausaSeg()).isEqualTo(3 * 60);
+    }
+
+    /** A pausa que ficou aberta até o encerramento entra no tempo em pausa, como no encerramento. */
+    @Test
+    void refazComAPausaAbertaNoEncerramento() {
+        MudancaNaSessao pausa = emAndamento().pausar(MotivoDaPausa.MANUAL, minutos(12));
+        Sessao encerrada = pausa.sessao().encerrar(minutos(30));
+
+        RegistroDoEncerramento refeito = RegistroDoEncerramento.refazer(
+                new HistoricoDaSessao(encerrada, List.of(pausa.evento()), 0, List.of()), 0);
+
+        assertThat(refeito.duracaoEfetivaSeg()).isEqualTo(12 * 60);
+        assertThat(refeito.tempoEmPausaSeg()).isEqualTo(18 * 60);
+        assertSomaExata(refeito, minutos(30));
+    }
+
+    /** Só o professor dá a nota: a sessão refeita continua fora das métricas (RN-28). */
+    @Test
+    void contadoresRefeitosNaoTemNota() {
+        Sessao encerrada = emAndamento().encerrar(minutos(5));
+
+        RegistroDoEncerramento refeito =
+                RegistroDoEncerramento.refazer(new HistoricoDaSessao(encerrada, List.of(), 2, List.of()), 2);
+
+        assertThat(refeito.comNota()).isFalse();
+        assertThat(encerrada.entraNasMetricas(refeito)).isFalse();
+    }
+
+    @Test
+    void soRefazASessaoEncerrada() {
+        Sessao pausada = emAndamento().pausar(MotivoDaPausa.MANUAL, minutos(5)).sessao();
+
+        assertThatThrownBy(() -> RegistroDoEncerramento.refazer(
+                        new HistoricoDaSessao(emAndamento(), List.of(), 0, List.of()), 0))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Só a sessão encerrada tem os contadores refeitos, e a sessão 10 está EM_ANDAMENTO");
+        assertThatThrownBy(() -> RegistroDoEncerramento.refazer(new HistoricoDaSessao(pausada, List.of(), 0, List.of()), 0))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     // ---------------------------------------------------------------------------------------------

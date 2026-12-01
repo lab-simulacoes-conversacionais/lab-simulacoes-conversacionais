@@ -84,7 +84,7 @@ class SinalizacaoTest {
                 .isInstanceOf(NullPointerException.class);
     }
 
-    /** A referência aos metadados nunca vem sem a cópia; a cópia sem a referência é o que sobra da retenção. */
+    /** A referência aos metadados nunca vem sem a cópia; sem os metadados, sobra a cópia. */
     @Test
     void referenciaAosMetadadosVemComACopia() {
         assertThatThrownBy(() -> new TrechoSinalizado(1L, INICIO, 2, 3, 4L, 5L, null, "P", "R", RESPOSTA))

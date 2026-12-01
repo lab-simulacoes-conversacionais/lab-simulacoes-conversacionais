@@ -5,8 +5,9 @@ import java.util.Objects;
 
 /**
  * O que a sinalização copia da conversa no momento em que é criada (Stack, seção 6): a pergunta e a
- * resposta inteiras, os dados da sessão e os metadados da resposta. As referências podem ficar nulas
- * depois, quando a retenção apaga a mensagem, os metadados ou a sessão (RN-33); as cópias continuam.
+ * resposta inteiras, os dados da sessão e os metadados da resposta. A referência à mensagem fica nula
+ * quando a retenção a apaga (RN-33), e as da sessão e dos metadados, se eles forem apagados um dia;
+ * as cópias continuam.
  *
  * @param sessaoId a sessão; nula só depois da retenção
  * @param mensagemId a resposta da IA sinalizada; nula só depois da retenção
@@ -40,7 +41,7 @@ public record TrechoSinalizado(
 
     /**
      * Provedor, modelo e versão do prompt da resposta, copiados para a sinalização continuar completa
-     * depois que a retenção apagar os metadados (RNF-10).
+     * mesmo que os metadados sejam apagados (RNF-10).
      */
     public record MetadadosCopiados(String provedor, String modelo, String versaoPrompt) {
 

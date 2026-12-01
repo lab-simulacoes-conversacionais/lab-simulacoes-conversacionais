@@ -53,7 +53,7 @@ class CenarioSugeridoPelaIaTest {
         assertThat(devolvido.sugestaoDaIa()).isEqualTo(GERACAO);
     }
 
-    /** RN-04: a retenção pode apagar os metadados da geração, mas o cenário continua marcado. */
+    /** RN-04: sem os metadados da geração, o cenário continua marcado. */
     @Test
     void marcaNaoDependeDosMetadadosDaGeracao() {
         var semMetadados = new Cenario(1L, PROFESSORA, StatusDoCenario.RASCUNHO,

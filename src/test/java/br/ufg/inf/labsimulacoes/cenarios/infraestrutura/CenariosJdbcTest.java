@@ -188,7 +188,7 @@ class CenariosJdbcTest {
         assertThat(cenarios.buscar(salvo.id()).orElseThrow().sugestaoDaIa()).isEqualTo(geracao);
     }
 
-    /** RN-04: a retenção apaga os metadados da geração, e o cenário continua marcado. */
+    /** RN-04: se os metadados da geração forem apagados, a referência fica nula e o cenário continua marcado. */
     @Test
     void apagarOsMetadadosDaGeracaoMantemAMarca() {
         long geracao = inserirMetadadosDaGeracao();

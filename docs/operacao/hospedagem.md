@@ -170,7 +170,7 @@ O `poc23-backup@<ambiente>.timer` roda o [scripts/backup-postgres.sh](../../scri
 - **Conferir se está rodando:** `systemctl list-timers 'poc23-*'` e `journalctl -u poc23-backup@piloto`. Uma falha aparece em `systemctl --failed`.
 - **Restaurar:** [scripts/restore-postgres.sh](../../scripts/restore-postgres.sh) `<ambiente> <arquivo>`. O script pede para digitar o nome do ambiente, guarda o estado atual em um backup novo, para a aplicação, recria o banco e restaura. Tudo o que foi gravado depois do backup se perde.
 
-**Os backups contêm as conversas das sessões.** O RN-33 manda excluir as conversas 90 dias depois do fim da POC. Com a retenção de 14 dias, as cópias que ainda tinham essas conversas expiram no máximo 14 dias depois da exclusão. Não aumente a retenção sem rever esse prazo, e não copie backups para fora da VM sem combinar com o grupo.
+**Os backups contêm as conversas das sessões.** O RN-33 manda excluir as conversas 90 dias depois do fim da POC. A exclusão é feita pela aplicação, uma vez por dia, quando `RETENCAO_FIM_DA_POC` (o último dia da POC, `AAAA-MM-DD`) está definida no `.env` do ambiente; sem ela, nada é apagado. Com a retenção de 14 dias, as cópias que ainda tinham essas conversas expiram no máximo 14 dias depois da exclusão. Não aumente a retenção sem rever esse prazo, e não copie backups para fora da VM sem combinar com o grupo.
 
 **Risco aceito:** por enquanto não há cópia externa, então os backups ficam no mesmo disco da VM. Se a VM ou o disco forem perdidos, os backups vão junto. Se o grupo definir um destino externo, ele precisa da mesma retenção.
 
