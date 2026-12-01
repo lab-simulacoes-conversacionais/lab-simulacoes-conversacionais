@@ -13,13 +13,13 @@ import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 /**
  * Confere o custo da IA no dia e alerta o administrador quando ele passa do custo diário máximo
- * (RNF-13). Roda a cada {@code metricas.custo.verificacao}, sem login, então não é um caso de uso com
- * perfil: lê o limite e o consumo pelas APIs dos módulos, que não conferem perfil.
+ * (RNF-13). Roda a cada {@code metricas.custo.verificacao}, pela {@link AgendaDaVerificacao}, sem login,
+ * então não é um caso de uso com perfil: lê o limite e o consumo pelas APIs dos módulos, que não conferem
+ * perfil.
  *
  * <p>O dia é o do fuso {@code metricas.custo.fuso}, e o custo vem do banco, que é a fonte da verdade.
  * Inclui a fala em sala, o teste do curador e a sugestão de cenário; a moderação não tem custo. Há no
@@ -47,16 +47,6 @@ class VerificacaoDoCustoDiario {
         this.parametros = parametros;
         this.alertas = alertas;
         this.fuso = fuso;
-    }
-
-    /** A conferência agendada. Uma falha fica no log e a próxima conferência tenta de novo. */
-    @Scheduled(fixedDelayString = "${metricas.custo.verificacao}", initialDelayString = "${metricas.custo.verificacao}")
-    void verificarAgora() {
-        try {
-            verificar(Instant.now());
-        } catch (RuntimeException e) {
-            LOG.error("Não deu para conferir o custo diário da IA", e);
-        }
     }
 
     /**

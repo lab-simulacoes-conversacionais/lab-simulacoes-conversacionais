@@ -141,7 +141,7 @@ class VerificacaoDoCustoDiarioTest {
     /** A conferência agendada nunca derruba a aplicação: a falha fica no log. */
     @Test
     void conferenciaAgendadaNaoLancaExcecao() {
-        verificacao.verificarAgora();
+        new AgendaDaVerificacao(verificacao).verificarAgora();
     }
 
     private void definirLimite(String valor) {
