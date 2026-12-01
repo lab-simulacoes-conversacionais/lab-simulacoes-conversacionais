@@ -115,6 +115,24 @@ class AplicacaoDoQuizTest {
     }
 
     /**
+     * RN-27 no banco: os presentes não baixam da maior soma gravada nem ficam nulos por outro caminho, e o
+     * resultado gravado continua podendo ser lido.
+     */
+    @Test
+    void presentesNaoBaixamDasRespostasJaGravadas() {
+        var resultado = new ResultadoDoQuiz(25, List.of(respostas(1, 18, 4, 2, 1), respostas(2, 1, 1, 1, 1)));
+        aplicacao.registrar(sessao, resultado);
+
+        assertThatThrownBy(() -> jdbc.update("UPDATE sessao SET presentes = 24 WHERE id = ?", sessao))
+                .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> jdbc.update("UPDATE sessao SET presentes = NULL WHERE id = ?", sessao))
+                .isInstanceOf(DataIntegrityViolationException.class);
+        jdbc.update("UPDATE sessao SET presentes = 30 WHERE id = ?", sessao);
+
+        assertThat(aplicacao.quiz(sessao).resultado()).contains(new ResultadoDoQuiz(30, resultado.questoes()));
+    }
+
+    /**
      * A projeção numera as questões pela posição, e o registro usa a mesma posição, mesmo que a ordem gravada
      * tenha um buraco.
      */

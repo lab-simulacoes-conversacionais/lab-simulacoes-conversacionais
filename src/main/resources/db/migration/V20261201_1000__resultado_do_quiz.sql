@@ -39,3 +39,32 @@ CREATE TRIGGER tg_resultado_quiz_da_versao
     BEFORE INSERT OR UPDATE OF sessao_id, alternativa_id ON resultado_quiz
     FOR EACH ROW
     EXECUTE FUNCTION confere_alternativa_da_sessao();
+
+-- RN-27: os presentes da sessão nunca ficam abaixo das respostas já gravadas de uma questão, nem nulos
+-- com resultado gravado. Sem isso, uma mudança em sessao.presentes por outro caminho deixaria o resultado
+-- sem poder ser lido. A correção do professor apaga as contagens antes de gravar os presentes novos.
+CREATE FUNCTION confere_presentes_do_quiz() RETURNS trigger AS $$
+DECLARE
+    maior_soma INTEGER;
+BEGIN
+    SELECT max(soma) INTO maior_soma
+    FROM (
+        SELECT sum(r.quantidade) AS soma
+        FROM resultado_quiz r
+        JOIN alternativa a ON a.id = r.alternativa_id
+        WHERE r.sessao_id = NEW.id
+        GROUP BY a.questao_id
+    ) por_questao;
+    IF maior_soma IS NOT NULL AND (NEW.presentes IS NULL OR NEW.presentes < maior_soma) THEN
+        RAISE EXCEPTION 'A sessão % tem % respostas numa questão do quiz e não pode ficar com % presentes (RN-27)',
+            NEW.id, maior_soma, NEW.presentes
+            USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER tg_sessao_presentes_do_quiz
+    BEFORE UPDATE OF presentes ON sessao
+    FOR EACH ROW
+    EXECUTE FUNCTION confere_presentes_do_quiz();

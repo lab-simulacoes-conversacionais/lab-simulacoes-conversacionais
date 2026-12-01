@@ -54,8 +54,9 @@ class ResultadosDoQuizJdbc implements ResultadosDoQuiz {
     /** Quem chama abre a transação: os presentes e as contagens são gravados juntos. */
     @Override
     public void registrar(long sessaoId, long versaoId, ResultadoDoQuiz resultado, Instant em) {
-        jdbc.update("UPDATE sessao SET presentes = ? WHERE id = ?", resultado.presentes(), sessaoId);
+        // As contagens antigas saem antes: o trigger do RN-27 não deixa os presentes baixarem com elas gravadas.
         jdbc.update("DELETE FROM resultado_quiz WHERE sessao_id = ?", sessaoId);
+        jdbc.update("UPDATE sessao SET presentes = ? WHERE id = ?", resultado.presentes(), sessaoId);
         OffsetDateTime registradoEm = em.atOffset(ZoneOffset.UTC);
         List<Object[]> linhas = new ArrayList<>();
         for (RespostasDaQuestao respostas : resultado.questoes()) {
