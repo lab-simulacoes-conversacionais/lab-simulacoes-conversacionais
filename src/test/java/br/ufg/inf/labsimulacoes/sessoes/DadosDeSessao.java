@@ -82,6 +82,57 @@ public final class DadosDeSessao {
         return new VersaoNoBanco(cenarioId, versaoId);
     }
 
+    /**
+     * Cenário Aprovado cuja versão vigente tem um quiz de três questões ligadas à habilidade da versão
+     * (RN-26). O quiz entra com a versão em rascunho, porque o da versão aprovada não muda (RN-08), e só
+     * depois ela é aprovada. Em cada questão, a primeira alternativa é a correta.
+     */
+    public VersaoNoBanco cenarioAprovadoComQuiz(long autorId, long curadorId) {
+        return cenarioAprovadoComQuiz(autorId, curadorId, 1, 2, 3);
+    }
+
+    /**
+     * Como o {@link #cenarioAprovadoComQuiz(long, long)}, com as questões gravadas nas posições dadas da
+     * coluna ordem, que podem ter buraco. O enunciado é "Questão " e a ordem gravada.
+     */
+    public VersaoNoBanco cenarioAprovadoComQuiz(long autorId, long curadorId, int... ordens) {
+        long cenarioId = cenario(autorId, "APROVADO");
+        long versaoId = jdbc.queryForObject(
+                """
+                INSERT INTO cenario_versao (cenario_id, numero, status, titulo, conteudo, componente, etapa, ano,
+                                            faixa_etaria, duracao_prevista_min, criado_por_id)
+                VALUES (?, 1, 'RASCUNHO', 'O voo do 14-bis', ?::jsonb, 'História', 'EF', '8', '13 a 14 anos', 20, ?)
+                RETURNING id""",
+                Long.class,
+                cenarioId,
+                ROTEIRO_COMPLETO.formatted(""),
+                autorId);
+        jdbc.update("""
+                INSERT INTO habilidade_bncc (codigo, descricao, etapa, ano, componente)
+                VALUES ('EF08HI03', 'Descrição', 'EF', '8', 'História') ON CONFLICT DO NOTHING""");
+        jdbc.update("INSERT INTO versao_habilidade (cenario_versao_id, habilidade_codigo) VALUES (?, 'EF08HI03')", versaoId);
+        // Um comando por questão, com as alternativas: o banco confere as quatro e a correta no fim da transação.
+        for (int questao : ordens) {
+            jdbc.update(
+                    """
+                    WITH nova AS (
+                        INSERT INTO questao (cenario_versao_id, ordem, enunciado, habilidade_codigo)
+                        VALUES (?, ?, ?, 'EF08HI03') RETURNING id)
+                    INSERT INTO alternativa (questao_id, ordem, texto, correta)
+                    SELECT nova.id, posicao, 'Alternativa ' || posicao, posicao = 1
+                    FROM nova, generate_series(1, 4) AS posicao""",
+                    versaoId,
+                    questao,
+                    "Questão " + questao + "?");
+        }
+        jdbc.update(
+                "UPDATE cenario_versao SET status = 'APROVADA', aprovado_por_id = ?, aprovado_em = now() WHERE id = ?",
+                curadorId,
+                versaoId);
+        jdbc.update("UPDATE cenario SET versao_vigente_id = ? WHERE id = ?", versaoId, cenarioId);
+        return new VersaoNoBanco(cenarioId, versaoId);
+    }
+
     /** Cenário ainda em rascunho, que não pode ir para a sala (RN-01). */
     public long cenarioEmRascunho(long autorId) {
         long cenarioId = cenario(autorId, "RASCUNHO");
