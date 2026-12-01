@@ -1,6 +1,7 @@
 package br.ufg.inf.labsimulacoes.ia.infraestrutura;
 
 import br.ufg.inf.labsimulacoes.ia.FalhaNoProvedorDeIa;
+import br.ufg.inf.labsimulacoes.ia.QuizSugerido;
 import br.ufg.inf.labsimulacoes.ia.ResultadoDaModeracao;
 import br.ufg.inf.labsimulacoes.ia.RoteiroSugerido;
 import br.ufg.inf.labsimulacoes.ia.SugestaoDesligada;
@@ -46,9 +47,9 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 /**
- * Provedor de IA pelo Spring AI: ChatClient para as falas e as sugestões, e o modelo de moderação do
- * provedor (Stack, seção 5). O modelo e as opções vêm da configuração spring.ai.*, e trocar de provedor
- * é trocar o starter e essa configuração (RNF-02).
+ * Provedor de IA pelo Spring AI: ChatClient para as falas e as sugestões de cenário e de quiz, e o modelo
+ * de moderação do provedor (Stack, seção 5). O modelo e as opções vêm da configuração spring.ai.*, e
+ * trocar de provedor é trocar o starter e essa configuração (RNF-02).
  *
  * <p>Nenhuma mensagem de erro repete o pedido nem a chave: a causa original fica na exceção.
  */
@@ -136,6 +137,20 @@ class ProvedorSpringAi implements ProvedorDeIa {
             throw new SugestaoDesligada();
         }
         return gerarEstruturado(prompt, RoteiroSugerido.class, "um roteiro");
+    }
+
+    /**
+     * O quiz vai com as mesmas opções e o mesmo teto da sugestão de cenário. Uma resposta que não vira
+     * quiz chega com o conteúdo nulo e o consumo preenchido.
+     *
+     * @throws SugestaoDesligada se o ambiente não definiu IA_MODELO_SUGESTAO, sem chamar o provedor
+     */
+    @Override
+    public Geracao<QuizSugerido> sugerirQuiz(PromptMontado prompt) {
+        if (!sugestao.ligada()) {
+            throw new SugestaoDesligada();
+        }
+        return gerarEstruturado(prompt, QuizSugerido.class, "um quiz");
     }
 
     /**

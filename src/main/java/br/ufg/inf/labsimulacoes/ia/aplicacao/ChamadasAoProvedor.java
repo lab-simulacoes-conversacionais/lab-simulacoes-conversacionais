@@ -4,11 +4,14 @@ import br.ufg.inf.labsimulacoes.ia.AdaptadorDeIa;
 import br.ufg.inf.labsimulacoes.ia.FalhaNoProvedorDeIa;
 import br.ufg.inf.labsimulacoes.ia.FinalidadeDoConsumo;
 import br.ufg.inf.labsimulacoes.ia.PedidoDeFala;
+import br.ufg.inf.labsimulacoes.ia.PedidoDeQuiz;
 import br.ufg.inf.labsimulacoes.ia.PedidoDeSugestao;
+import br.ufg.inf.labsimulacoes.ia.QuizSugerido;
 import br.ufg.inf.labsimulacoes.ia.RespostaDoPersonagem;
 import br.ufg.inf.labsimulacoes.ia.ResultadoDaModeracao;
 import br.ufg.inf.labsimulacoes.ia.RoteiroSugerido;
 import br.ufg.inf.labsimulacoes.ia.SugestaoDeCenario;
+import br.ufg.inf.labsimulacoes.ia.SugestaoDeQuiz;
 import br.ufg.inf.labsimulacoes.ia.dominio.Geracao;
 import br.ufg.inf.labsimulacoes.ia.dominio.MetadadosDaResposta;
 import br.ufg.inf.labsimulacoes.ia.dominio.MontadorDePrompt;
@@ -37,15 +40,15 @@ import org.springframework.stereotype.Service;
  *
  * <p>Cada etapa vira uma observação {@value #OBSERVACAO}, com a etapa na chave {@value #CHAVE}, para
  * separar onde vai o tempo até a primeira frase na tela (RNF-03): a montagem do prompt, a espera até o
- * primeiro trecho do modelo, a geração inteira, a sugestão e cada moderação.
+ * primeiro trecho do modelo, a geração inteira, a sugestão de cenário, a de quiz e cada moderação.
  *
  * <p>O consumo de cada resposta gravada também vai para o Micrometer (RNF-13): {@value #CUSTO} em dólares
  * e {@value #TOKENS}, por finalidade e modelo, e {@value #FALHA} quando o provedor responde sem nada
  * aproveitável. Nenhum id de sessão, usuário ou cenário vira tag. Os contadores somam desde a subida da
  * aplicação; o custo do dia vem do banco ({@link br.ufg.inf.labsimulacoes.ia.ConsumoDaIa}).
  *
- * <p>A pergunta da fala e o tema da sugestão passam de novo pelo bloqueio de dados pessoais antes do
- * prompt (RN-13), como segunda barreira atrás do caso de uso. A moderação fica de fora, porque também
+ * <p>A pergunta da fala, o tema da sugestão e o rascunho mandado para o quiz passam de novo pelo bloqueio
+ * de dados pessoais antes de ir ao provedor (RN-13), como segunda barreira atrás do caso de uso. A moderação fica de fora, porque também
  * recebe frases geradas pela IA, que ninguém pode reescrever.
  */
 @Service
@@ -60,6 +63,7 @@ public class ChamadasAoProvedor implements AdaptadorDeIa {
     static final String GERACAO = "geracao";
     static final String MODERACAO = "moderacao";
     static final String SUGESTAO = "sugestao";
+    static final String SUGESTAO_DE_QUIZ = "sugestao-de-quiz";
 
     public static final String CUSTO = "lab.ia.custo";
     public static final String TOKENS = "lab.ia.tokens";
@@ -72,6 +76,7 @@ public class ChamadasAoProvedor implements AdaptadorDeIa {
     static final String SEM_FINALIDADE = "nao-informada";
     static final String RESPOSTA_VAZIA = "resposta-vazia";
     static final String SEM_ROTEIRO = "sem-roteiro";
+    static final String SEM_QUIZ = "sem-quiz";
 
     private final ProvedorDeIa provedor;
     private final MontadorDePrompt montador;
@@ -127,6 +132,24 @@ public class ChamadasAoProvedor implements AdaptadorDeIa {
             throw new FalhaNoProvedorDeIa("O provedor de IA não devolveu um roteiro", null);
         }
         return new SugestaoDeCenario(geracao.conteudo(), metadadosId);
+    }
+
+    /** O rascunho inteiro vai na mensagem de usuário, então é ela que passa pelo bloqueio (RN-13). */
+    @Override
+    public SugestaoDeQuiz sugerirQuiz(PedidoDeQuiz pedido) {
+        if (pedido == null) {
+            throw new IllegalArgumentException("O pedido de quiz é obrigatório");
+        }
+        PromptMontado prompt = montador.doQuiz(pedido);
+        BloqueioPorPadroes.exigir(prompt.mensagens().getLast().texto(), metricas);
+        long inicio = System.nanoTime();
+        Geracao<QuizSugerido> geracao = medir(SUGESTAO_DE_QUIZ, () -> provedor.sugerirQuiz(prompt));
+        long metadadosId = registrar(prompt, geracao, inicio, FinalidadeDoConsumo.SUGESTAO_DE_QUIZ, null).id();
+        if (geracao.conteudo() == null) {
+            contarFalha(SEM_QUIZ);
+            throw new FalhaNoProvedorDeIa("O provedor de IA não devolveu um quiz", null);
+        }
+        return new SugestaoDeQuiz(geracao.conteudo(), metadadosId);
     }
 
     @Override

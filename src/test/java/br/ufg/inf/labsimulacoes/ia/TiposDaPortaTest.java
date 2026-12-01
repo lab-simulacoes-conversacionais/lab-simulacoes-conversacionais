@@ -145,6 +145,32 @@ class TiposDaPortaTest {
         assertThat(roteiro.perguntasDisparadoras()).containsExactly("Por quê?");
     }
 
+    /** A posição da correta conta a partir da lista que a IA mandou, então uma alternativa nula não some. */
+    @Test
+    void questaoSugeridaMantemAPosicaoDasAlternativas() {
+        var questao = new QuestaoSugerida(" Onde? ", " ", Arrays.asList(" Paris ", null, "Rio", "Lisboa"), 2);
+
+        assertThat(questao.enunciado()).isEqualTo("Onde?");
+        assertThat(questao.habilidade()).isNull();
+        assertThat(questao.alternativas()).containsExactly("Paris", "", "Rio", "Lisboa");
+        assertThat(new QuestaoSugerida(null, null, null, null).alternativas()).isEmpty();
+    }
+
+    @Test
+    void quizSugeridoSemQuestoesFicaVazio() {
+        assertThat(new QuizSugerido(null).questoes()).isEmpty();
+        assertThat(new QuizSugerido(Arrays.asList(null, new QuestaoSugerida("Onde?", null, null, 0)))
+                        .questoes())
+                .hasSize(1);
+    }
+
+    @Test
+    void sugestaoDeQuizExigeOQuiz() {
+        assertThatThrownBy(() -> new SugestaoDeQuiz(null, 1))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("quiz");
+    }
+
     @Test
     void sugestaoExigeRoteiro() {
         assertThatThrownBy(() -> new SugestaoDeCenario(null, 1))
