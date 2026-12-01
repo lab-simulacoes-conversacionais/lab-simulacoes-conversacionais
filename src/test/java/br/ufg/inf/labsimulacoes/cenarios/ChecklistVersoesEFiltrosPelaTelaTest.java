@@ -125,7 +125,7 @@ class ChecklistVersoesEFiltrosPelaTelaTest {
                 .contains("v2 · Depois")
                 .contains("<span class=\"sr-only\">removido: </span>" + CONTEXTO + "</mark>")
                 .contains("<span class=\"sr-only\">incluído: </span>Porto, século XVI</mark>")
-                .contains("13 campos sem mudança")
+                .contains("14 campos sem mudança")
                 .contains("/cenarios/" + id + "/versoes");
     }
 
@@ -298,7 +298,8 @@ class ChecklistVersoesEFiltrosPelaTelaTest {
                 + "&fontes=" + cod("Livro didático da rede")
                 + "&faixaEtaria=" + cod("12 a 13 anos")
                 + "&duracaoPrevistaMin=15"
-                + "&perguntasDisparadoras=" + cod("Por que os portugueses navegaram?");
+                + "&perguntasDisparadoras=" + cod("Por que os portugueses navegaram?")
+                + QuizNoFormulario.minimo(HABILIDADE);
     }
 
     private String novoUsuario(Perfil... perfis) {

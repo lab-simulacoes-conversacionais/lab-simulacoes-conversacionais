@@ -71,6 +71,6 @@ public class AutoriaDeCenarios {
     }
 
     private void exigirHabilidadesDoCatalogo(ConteudoDoCenario conteudo) {
-        habilidades.exigirNoCatalogo(conteudo.curriculo().habilidades());
+        habilidades.exigirNoCatalogo(conteudo.habilidadesCitadas());
     }
 }

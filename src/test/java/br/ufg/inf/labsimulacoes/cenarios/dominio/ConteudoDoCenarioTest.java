@@ -1,6 +1,7 @@
 package br.ufg.inf.labsimulacoes.cenarios.dominio;
 
 import static br.ufg.inf.labsimulacoes.cenarios.dominio.ConteudosDeTeste.CURRICULO;
+import static br.ufg.inf.labsimulacoes.cenarios.dominio.ConteudosDeTeste.QUIZ;
 import static br.ufg.inf.labsimulacoes.cenarios.dominio.ConteudosDeTeste.ROTEIRO;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -34,10 +35,13 @@ class ConteudoDoCenarioTest {
                 .hasMessageContaining("título");
     }
 
+    /** Sem quiz não há questão fora das habilidades: falta o quiz inteiro (RN-26). */
     @Test
-    void rascunhoSoComTituloTemTodasAsPendencias() {
+    void rascunhoSoComTituloTemTodasAsPendenciasDePreencher() {
         assertThat(ConteudosDeTeste.soComTitulo().pendencias())
-                .containsExactlyInAnyOrder(PendenciaDoCenario.values());
+                .containsExactlyInAnyOrder(Arrays.stream(PendenciaDoCenario.values())
+                        .filter(pendencia -> pendencia != PendenciaDoCenario.QUIZ_FORA_DAS_HABILIDADES)
+                        .toArray(PendenciaDoCenario[]::new));
     }
 
     /** Cada campo do RN-02 e do RN-03, retirado sozinho, precisa virar a sua pendência. */
@@ -54,23 +58,31 @@ class ConteudoDoCenarioTest {
                 semCurriculo(new VinculoCurricular(null, c.etapa(), c.ano(), c.habilidades()), PendenciaDoCenario.COMPONENTE),
                 semCurriculo(new VinculoCurricular(c.componente(), null, c.ano(), c.habilidades()), PendenciaDoCenario.ETAPA),
                 semCurriculo(new VinculoCurricular(c.componente(), c.etapa(), null, c.habilidades()), PendenciaDoCenario.ANO),
-                semCurriculo(new VinculoCurricular(c.componente(), c.etapa(), c.ano(), List.of()), PendenciaDoCenario.HABILIDADE_BNCC),
                 semRoteiro(new RoteiroDoCenario(null, r.papelDaIa(), r.contexto(), r.objetivos(), r.limitesDeAssunto(), r.fontes(), null), PendenciaDoCenario.PERSONAGEM),
                 semRoteiro(new RoteiroDoCenario(r.personagem(), " ", r.contexto(), r.objetivos(), r.limitesDeAssunto(), r.fontes(), null), PendenciaDoCenario.PAPEL_DA_IA),
                 semRoteiro(new RoteiroDoCenario(r.personagem(), r.papelDaIa(), null, r.objetivos(), r.limitesDeAssunto(), r.fontes(), null), PendenciaDoCenario.CONTEXTO),
                 semRoteiro(new RoteiroDoCenario(r.personagem(), r.papelDaIa(), r.contexto(), List.of(), r.limitesDeAssunto(), r.fontes(), null), PendenciaDoCenario.OBJETIVO),
                 semRoteiro(new RoteiroDoCenario(r.personagem(), r.papelDaIa(), r.contexto(), r.objetivos(), null, r.fontes(), null), PendenciaDoCenario.LIMITES_DE_ASSUNTO),
                 semRoteiro(new RoteiroDoCenario(r.personagem(), r.papelDaIa(), r.contexto(), r.objetivos(), r.limitesDeAssunto(), List.of(), null), PendenciaDoCenario.FONTE),
-                Arguments.of(new ConteudoDoCenario(TITULO, r, c, " ", 20), PendenciaDoCenario.FAIXA_ETARIA),
-                Arguments.of(new ConteudoDoCenario(TITULO, r, c, FAIXA, null), PendenciaDoCenario.DURACAO_PREVISTA));
+                Arguments.of(new ConteudoDoCenario(TITULO, r, c, " ", 20, QUIZ), PendenciaDoCenario.FAIXA_ETARIA),
+                Arguments.of(new ConteudoDoCenario(TITULO, r, c, FAIXA, null, QUIZ), PendenciaDoCenario.DURACAO_PREVISTA));
     }
 
     private static Arguments semCurriculo(VinculoCurricular curriculo, PendenciaDoCenario pendencia) {
-        return Arguments.of(new ConteudoDoCenario(TITULO, ROTEIRO, curriculo, FAIXA, 20), pendencia);
+        return Arguments.of(new ConteudoDoCenario(TITULO, ROTEIRO, curriculo, FAIXA, 20, QUIZ), pendencia);
     }
 
     private static Arguments semRoteiro(RoteiroDoCenario roteiro, PendenciaDoCenario pendencia) {
-        return Arguments.of(new ConteudoDoCenario(TITULO, roteiro, CURRICULO, FAIXA, 20), pendencia);
+        return Arguments.of(new ConteudoDoCenario(TITULO, roteiro, CURRICULO, FAIXA, 20, QUIZ), pendencia);
+    }
+
+    /** Sem habilidade no cenário, as questões do quiz também ficam sem habilidade do cenário (RN-26). */
+    @Test
+    void semHabilidadeBnccOQuizTambemFicaSemHabilidadeDoCenario() {
+        var semHabilidade = new VinculoCurricular(CURRICULO.componente(), CURRICULO.etapa(), CURRICULO.ano(), List.of());
+
+        assertThat(new ConteudoDoCenario(TITULO, ROTEIRO, semHabilidade, FAIXA, 20, QUIZ).pendencias())
+                .containsExactly(PendenciaDoCenario.HABILIDADE_BNCC, PendenciaDoCenario.QUIZ_FORA_DAS_HABILIDADES);
     }
 
     @Test
@@ -78,7 +90,7 @@ class ConteudoDoCenarioTest {
         var roteiro = new RoteiroDoCenario("P", "Papel", "Contexto",
                 Arrays.asList(" ", null), List.of("Limite"), List.of("  "), null);
 
-        assertThat(new ConteudoDoCenario(TITULO, roteiro, CURRICULO, FAIXA, 20).pendencias())
+        assertThat(new ConteudoDoCenario(TITULO, roteiro, CURRICULO, FAIXA, 20, QUIZ).pendencias())
                 .containsExactly(PendenciaDoCenario.OBJETIVO, PendenciaDoCenario.FONTE);
     }
 
@@ -88,7 +100,7 @@ class ConteudoDoCenarioTest {
         var roteiro = new RoteiroDoCenario(r.personagem(), r.papelDaIa(), r.contexto(), r.objetivos(),
                 r.limitesDeAssunto(), r.fontes(), null);
 
-        assertThat(new ConteudoDoCenario(TITULO, roteiro, CURRICULO, FAIXA, 20).pendencias()).isEmpty();
+        assertThat(new ConteudoDoCenario(TITULO, roteiro, CURRICULO, FAIXA, 20, QUIZ).pendencias()).isEmpty();
     }
 
     @ParameterizedTest

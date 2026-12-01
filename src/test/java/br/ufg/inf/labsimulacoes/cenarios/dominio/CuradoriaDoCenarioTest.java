@@ -89,6 +89,52 @@ class CuradoriaDoCenarioTest {
                 .isInstanceOf(CenarioForaDeCuradoria.class);
     }
 
+    /** RN-26: a versão que foi à curadoria antes da E4, sem quiz, volta ao autor em vez de ser aprovada. */
+    @Test
+    void versaoSemQuizNaoEAprovada() {
+        var semQuiz = new VersaoDoCenario(
+                1L, 1, StatusDaVersao.EM_CURADORIA, ConteudosDeTeste.completo().comQuiz(QuizDoCenario.vazio()), AUTOR);
+        var cenario = new Cenario(1L, AUTOR, StatusDoCenario.EM_CURADORIA, semQuiz);
+
+        assertThatThrownBy(() -> cenario.aprovar(CURADORA, ConteudosDeTeste.CONFERIDA, AGORA))
+                .isInstanceOfSatisfying(CenarioIncompleto.class,
+                        incompleto -> assertThat(incompleto.pendencias()).containsExactly(PendenciaDoCenario.QUIZ))
+                .hasMessageStartingWith("A versão não pode ser aprovada")
+                .hasMessageContaining("quiz com 3 a 10 questões");
+    }
+
+    @Test
+    void rascunhoSemQuizNaoVaiACuradoria() {
+        var cenario = Cenario.novo(AUTOR, ConteudosDeTeste.completo().comQuiz(QuizDoCenario.vazio()));
+
+        assertThatThrownBy(() -> cenario.enviarACuradoria(AUTOR))
+                .isInstanceOfSatisfying(CenarioIncompleto.class,
+                        incompleto -> assertThat(incompleto.pendencias()).containsExactly(PendenciaDoCenario.QUIZ))
+                .hasMessageStartingWith("O cenário não pode ir à curadoria");
+    }
+
+    /** Com a exigência desligada, até a tela do quiz existir, o cenário sem quiz segue o fluxo de antes. */
+    @Test
+    void semAExigenciaOCenarioSemQuizVaiACuradoriaEEAprovado() {
+        var cenario = Cenario.novo(AUTOR, ConteudosDeTeste.completo().comQuiz(QuizDoCenario.vazio()));
+
+        Cenario aprovado = cenario.enviarACuradoria(AUTOR, ExigenciaDoQuiz.DESLIGADA)
+                .aprovar(CURADORA, ConteudosDeTeste.CONFERIDA, AGORA, ExigenciaDoQuiz.DESLIGADA);
+
+        assertThat(aprovado.status()).isEqualTo(StatusDoCenario.APROVADO);
+    }
+
+    /** Desligar o quiz não afrouxa o RN-02 nem o RN-03. */
+    @Test
+    void semAExigenciaDoQuizORestoDoConteudoContinuaExigido() {
+        var cenario = Cenario.novo(AUTOR, ConteudosDeTeste.soComTitulo());
+
+        assertThatThrownBy(() -> cenario.enviarACuradoria(AUTOR, ExigenciaDoQuiz.DESLIGADA))
+                .isInstanceOfSatisfying(CenarioIncompleto.class, incompleto -> assertThat(incompleto.pendencias())
+                        .isNotEmpty()
+                        .noneMatch(PendenciaDoCenario::doQuiz));
+    }
+
     @Test
     void aprovadoNaoEAprovadoDeNovo() {
         Cenario aprovado = emCuradoria().aprovar(CURADORA, ConteudosDeTeste.CONFERIDA, AGORA);

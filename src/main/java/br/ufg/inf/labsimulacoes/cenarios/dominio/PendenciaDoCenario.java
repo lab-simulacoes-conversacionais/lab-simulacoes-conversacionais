@@ -5,8 +5,10 @@ import java.util.List;
 import java.util.function.Predicate;
 
 /**
- * O que precisa estar preenchido para o cenário ir à curadoria (RN-02 e RN-03). O título não entra
- * aqui porque é exigido desde o rascunho, e a duração informada já nasce entre 10 e 30 minutos.
+ * O que precisa estar preenchido para o cenário ir à curadoria (RN-02, RN-03 e RN-26). O título não entra
+ * aqui porque é exigido desde o rascunho, e a duração informada já nasce entre 10 e 30 minutos. Pelo mesmo
+ * motivo, o quiz só pode faltar questões: cada questão já nasce com quatro alternativas e uma correta, e o
+ * quiz nunca passa de dez.
  */
 public enum PendenciaDoCenario {
     COMPONENTE("componente curricular", c -> c.curriculo().componente() == null),
@@ -20,7 +22,11 @@ public enum PendenciaDoCenario {
     LIMITES_DE_ASSUNTO("limites de assunto", c -> c.roteiro().limitesDeAssunto().isEmpty()),
     FONTE("ao menos uma fonte de referência", c -> c.roteiro().fontes().isEmpty()),
     FAIXA_ETARIA("faixa etária", c -> c.faixaEtaria() == null),
-    DURACAO_PREVISTA("duração prevista", c -> c.duracaoPrevistaMin() == null);
+    DURACAO_PREVISTA("duração prevista", c -> c.duracaoPrevistaMin() == null),
+    QUIZ("quiz com " + QuizDoCenario.MINIMO_DE_QUESTOES + " a " + QuizDoCenario.MAXIMO_DE_QUESTOES + " questões",
+            c -> !c.quiz().temQuestoesSuficientes()),
+    QUIZ_FORA_DAS_HABILIDADES("cada questão do quiz ligada a uma habilidade da BNCC do cenário",
+            c -> !c.quiz().avaliaSo(c.curriculo().habilidades()));
 
     private final String descricao;
     private final Predicate<ConteudoDoCenario> falta;
@@ -32,6 +38,11 @@ public enum PendenciaDoCenario {
 
     public String descricao() {
         return descricao;
+    }
+
+    /** As pendências do RN-26, que a {@link ExigenciaDoQuiz} pode desligar. */
+    public boolean doQuiz() {
+        return this == QUIZ || this == QUIZ_FORA_DAS_HABILIDADES;
     }
 
     static List<PendenciaDoCenario> de(ConteudoDoCenario conteudo) {

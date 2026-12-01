@@ -5,6 +5,7 @@ import br.ufg.inf.labsimulacoes.cenarios.dominio.CenarioNaoEncontrado;
 import br.ufg.inf.labsimulacoes.cenarios.dominio.Cenarios;
 import br.ufg.inf.labsimulacoes.cenarios.dominio.ChecklistsDeCuradoria;
 import br.ufg.inf.labsimulacoes.cenarios.dominio.ConferenciaDaCuradoria;
+import br.ufg.inf.labsimulacoes.cenarios.dominio.ExigenciaDoQuiz;
 import br.ufg.inf.labsimulacoes.cenarios.dominio.ItemDoChecklist;
 import br.ufg.inf.labsimulacoes.cenarios.dominio.MotivoDaReativacao;
 import br.ufg.inf.labsimulacoes.cenarios.dominio.PerguntasDeTeste;
@@ -36,6 +37,7 @@ public class AprovacaoDeCenario {
     private final RevisorLogado revisorLogado;
     private final EventosDeCenarios eventos;
     private final ContagemDaSuspensao contagem;
+    private final ExigenciaDoQuiz exigenciaDoQuiz;
 
     AprovacaoDeCenario(
             Cenarios cenarios,
@@ -43,13 +45,15 @@ public class AprovacaoDeCenario {
             ChecklistsDeCuradoria checklists,
             RevisorLogado revisorLogado,
             EventosDeCenarios eventos,
-            ContagemDaSuspensao contagem) {
+            ContagemDaSuspensao contagem,
+            ExigenciaDoQuiz exigenciaDoQuiz) {
         this.cenarios = cenarios;
         this.perguntasDeTeste = perguntasDeTeste;
         this.checklists = checklists;
         this.revisorLogado = revisorLogado;
         this.eventos = eventos;
         this.contagem = contagem;
+        this.exigenciaDoQuiz = exigenciaDoQuiz;
     }
 
     /**
@@ -64,6 +68,8 @@ public class AprovacaoDeCenario {
      *     autor (RN-36)
      * @throws br.ufg.inf.labsimulacoes.cenarios.dominio.CenarioForaDeCuradoria se a versão não estiver em
      *     curadoria
+     * @throws br.ufg.inf.labsimulacoes.cenarios.dominio.CenarioIncompleto se a versão foi à curadoria sem o
+     *     que uma regra nova exige, como o quiz, quando a exigência dele está ligada (RN-26)
      */
     @Transactional
     public Cenario aprovar(long id, Collection<ItemDoChecklist> marcados) {
@@ -71,7 +77,7 @@ public class AprovacaoDeCenario {
         Revisor curador = revisorLogado.atual();
         var conferencia = ConferenciaDaCuradoria.de(
                 marcados, perguntasDeTeste.contar(cenario.versao().id(), curador.id()));
-        Cenario aprovado = cenarios.salvar(cenario.aprovar(curador, conferencia, RevisorLogado.agora()));
+        Cenario aprovado = cenarios.salvar(cenario.aprovar(curador, conferencia, RevisorLogado.agora(), exigenciaDoQuiz));
         checklists.registrar(aprovado.versao().id(), curador.id(), conferencia);
         eventos.cenarioAprovado(aprovado);
         if (cenario.status() == StatusDoCenario.SUSPENSO) {

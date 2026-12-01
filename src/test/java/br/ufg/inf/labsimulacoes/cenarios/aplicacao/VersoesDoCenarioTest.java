@@ -344,7 +344,7 @@ class VersoesDoCenarioTest {
     private static ConteudoDoCenario comTitulo(String titulo) {
         var completo = ConteudosDeTeste.completo();
         return new ConteudoDoCenario(titulo, completo.roteiro(), completo.curriculo(), completo.faixaEtaria(),
-                completo.duracaoPrevistaMin());
+                completo.duracaoPrevistaMin(), completo.quiz());
     }
 
     private static void logar(String email, String... perfis) {

@@ -329,7 +329,8 @@ class SugestaoETesteDoCenarioPelaTelaTest {
                 + "&limitesDeAssunto=" + cod("Não inventar fatos")
                 + "&fontes=" + cod("Livro didático da rede")
                 + "&faixaEtaria=" + cod("13 a 14 anos")
-                + "&duracaoPrevistaMin=15";
+                + "&duracaoPrevistaMin=15"
+                + QuizNoFormulario.minimo(HABILIDADE);
     }
 
     private long metadados() {

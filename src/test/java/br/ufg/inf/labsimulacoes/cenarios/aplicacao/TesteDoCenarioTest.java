@@ -588,7 +588,8 @@ class TesteDoCenarioTest {
 
     private static ConteudoDoCenario outroConteudo() {
         return new ConteudoDoCenario(
-                "O voo do 14-bis em Paris", ConteudosDeTeste.ROTEIRO, ConteudosDeTeste.CURRICULO, "13 a 14 anos", 20);
+                "O voo do 14-bis em Paris", ConteudosDeTeste.ROTEIRO, ConteudosDeTeste.CURRICULO, "13 a 14 anos", 20,
+                ConteudosDeTeste.QUIZ);
     }
 
     private long inserirUsuario(String email) {

@@ -11,11 +11,13 @@ import br.ufg.inf.labsimulacoes.cenarios.dominio.AprovacaoIncompleta;
 import br.ufg.inf.labsimulacoes.cenarios.dominio.ArquivamentoNaoPermitido;
 import br.ufg.inf.labsimulacoes.cenarios.dominio.Cenario;
 import br.ufg.inf.labsimulacoes.cenarios.dominio.CenarioForaDeCuradoria;
+import br.ufg.inf.labsimulacoes.cenarios.dominio.CenarioIncompleto;
 import br.ufg.inf.labsimulacoes.cenarios.dominio.CenarioNaoEncontrado;
 import br.ufg.inf.labsimulacoes.cenarios.dominio.ComentarioObrigatorio;
 import br.ufg.inf.labsimulacoes.cenarios.dominio.DecisaoDeCuradoriaNaoPermitida;
 import br.ufg.inf.labsimulacoes.cenarios.dominio.ItemDoChecklist;
 import br.ufg.inf.labsimulacoes.cenarios.dominio.LimiteDoTesteAtingido;
+import br.ufg.inf.labsimulacoes.cenarios.dominio.PendenciaDoCenario;
 import br.ufg.inf.labsimulacoes.cenarios.dominio.PerguntasDeTeste;
 import br.ufg.inf.labsimulacoes.cenarios.dominio.StatusDoCenario;
 import br.ufg.inf.labsimulacoes.cenarios.dominio.TesteNaoPermitido;
@@ -23,6 +25,7 @@ import br.ufg.inf.labsimulacoes.ia.FalhaNoProvedorDeIa;
 import br.ufg.inf.labsimulacoes.ia.TextoComDadoPessoal;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -139,6 +142,15 @@ class CuradoriaController {
             mensagens.addFlashAttribute("erro", oQueFalta(incompleta));
             // O checklist volta como estava, para o curador não marcar tudo de novo.
             mensagens.addFlashAttribute("marcados", marcados.stream().map(ItemDoChecklist::name).toList());
+            return "redirect:/curadoria?cenario=" + id;
+        } catch (CenarioIncompleto incompleto) {
+            // A versão foi à curadoria antes de uma regra nova, como o quiz da E4 (RN-26): só o autor completa.
+            mensagens.addFlashAttribute("erro", "Esta versão não pode ser aprovada, porque falta: "
+                    + incompleto.pendencias().stream()
+                            .map(PendenciaDoCenario::descricao)
+                            .collect(Collectors.joining(", "))
+                    + ". Devolva ao autor com um comentário.");
+            mensagens.addFlashAttribute("abrirDevolucao", true);
             return "redirect:/curadoria?cenario=" + id;
         } catch (DecisaoDeCuradoriaNaoPermitida | CenarioForaDeCuradoria | CenarioNaoEncontrado erro) {
             return recusado(id, erro, mensagens);

@@ -228,7 +228,8 @@ class AcervoNoBancoTest {
     private static ConteudoDoCenario conteudo(String titulo) {
         var completo = ConteudosDeTeste.completo();
         return new ConteudoDoCenario(
-                titulo, completo.roteiro(), completo.curriculo(), completo.faixaEtaria(), completo.duracaoPrevistaMin());
+                titulo, completo.roteiro(), completo.curriculo(), completo.faixaEtaria(), completo.duracaoPrevistaMin(),
+                completo.quiz());
     }
 
     private long inserirUsuario(String email) {

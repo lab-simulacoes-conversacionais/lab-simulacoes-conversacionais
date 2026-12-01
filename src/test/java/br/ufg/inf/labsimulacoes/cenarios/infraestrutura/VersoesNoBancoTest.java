@@ -140,7 +140,7 @@ class VersoesNoBancoTest {
         var completo = ConteudosDeTeste.completo();
         return new ConteudoDoCenario("O voo do 14-bis, revisto", completo.roteiro(),
                 new VinculoCurricular("História", "EF", 8, List.of("EF08HI03", "EF08HI04")),
-                completo.faixaEtaria(), completo.duracaoPrevistaMin());
+                completo.faixaEtaria(), completo.duracaoPrevistaMin(), completo.quiz());
     }
 
     private long inserirUsuario(String email) {

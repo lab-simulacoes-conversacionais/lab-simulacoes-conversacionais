@@ -12,6 +12,7 @@ import br.ufg.inf.labsimulacoes.cenarios.dominio.CenarioForaDeRascunho;
 import br.ufg.inf.labsimulacoes.cenarios.dominio.CenarioIncompleto;
 import br.ufg.inf.labsimulacoes.cenarios.dominio.CenarioNaoEncontrado;
 import br.ufg.inf.labsimulacoes.cenarios.dominio.ConteudoDoCenario;
+import br.ufg.inf.labsimulacoes.cenarios.dominio.ExigenciaDoQuiz;
 import br.ufg.inf.labsimulacoes.cenarios.dominio.HabilidadesForaDoCatalogo;
 import br.ufg.inf.labsimulacoes.cenarios.dominio.LimiteDeSugestoesAtingido;
 import br.ufg.inf.labsimulacoes.cenarios.dominio.PendenciaDoCenario;
@@ -78,6 +79,7 @@ class CenariosController {
     private final CatalogoBncc catalogo;
     private final DescricoesDaBncc descricoes;
     private final UsuarioLogado usuarioLogado;
+    private final ExigenciaDoQuiz exigenciaDoQuiz;
 
     CenariosController(
             AutoriaDeCenarios autoria,
@@ -85,13 +87,15 @@ class CenariosController {
             SugestaoDeCenarios sugestao,
             CatalogoBncc catalogo,
             DescricoesDaBncc descricoes,
-            UsuarioLogado usuarioLogado) {
+            UsuarioLogado usuarioLogado,
+            ExigenciaDoQuiz exigenciaDoQuiz) {
         this.autoria = autoria;
         this.envio = envio;
         this.sugestao = sugestao;
         this.catalogo = catalogo;
         this.descricoes = descricoes;
         this.usuarioLogado = usuarioLogado;
+        this.exigenciaDoQuiz = exigenciaDoQuiz;
     }
 
     // --------------------------------------------------------------------------------------------
@@ -228,7 +232,7 @@ class CenariosController {
      */
     @PostMapping("/pendencias")
     String pendencias(@ModelAttribute FormularioDoCenario formulario, Model modelo) {
-        modelo.addAttribute("pendencias", formulario.pendencias());
+        modelo.addAttribute("pendencias", formulario.pendencias(exigenciaDoQuiz));
         return "cenarios/fragmentos :: requisitos";
     }
 
@@ -296,7 +300,7 @@ class CenariosController {
         }
         modelo.addAttribute("formulario", formulario);
         modelo.addAttribute("habilidadesEscolhidas", descricoes.de(formulario.habilidades()));
-        modelo.addAttribute("pendencias", formulario.pendencias());
+        modelo.addAttribute("pendencias", formulario.pendencias(exigenciaDoQuiz));
         modelo.addAttribute("componentes", COMPONENTES);
         modelo.addAttribute("anos", ANOS);
         modelo.addAttribute("duracaoMinima", ConteudoDoCenario.DURACAO_MINIMA_MIN);

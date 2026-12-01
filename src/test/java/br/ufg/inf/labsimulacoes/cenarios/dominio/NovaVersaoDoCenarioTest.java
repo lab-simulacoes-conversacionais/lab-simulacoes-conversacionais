@@ -47,7 +47,7 @@ class NovaVersaoDoCenarioTest {
     @Test
     void cenarioContinuaAprovadoDuranteACuradoriaDaVersaoNova() {
         var outroConteudo = new ConteudoDoCenario("O voo do 14-bis, revisto", ConteudosDeTeste.ROTEIRO,
-                ConteudosDeTeste.CURRICULO, "13 a 14 anos", 25);
+                ConteudosDeTeste.CURRICULO, "13 a 14 anos", 25, ConteudosDeTeste.QUIZ);
 
         Cenario enviado = aprovado().novaVersao(AUTOR).alterarRascunho(outroConteudo).enviarACuradoria(AUTOR);
         Cenario devolvido = enviado.devolver(CURADORA, "Rever a duração", AGORA);
@@ -112,7 +112,7 @@ class NovaVersaoDoCenarioTest {
     void restauraUmaVersaoAprovadaAnteriorComoAVersaoSeguinte() {
         VersaoDoCenario primeira = aprovado().versao();
         var conteudoNovo = new ConteudoDoCenario("Outro título", ConteudosDeTeste.ROTEIRO, ConteudosDeTeste.CURRICULO,
-                "13 a 14 anos", 20);
+                "13 a 14 anos", 20, ConteudosDeTeste.QUIZ);
         Cenario naSegunda = aprovado().novaVersao(AUTOR).alterarRascunho(conteudoNovo).enviarACuradoria(AUTOR)
                 .aprovar(CURADORA, ConteudosDeTeste.CONFERIDA, AGORA);
 
