@@ -201,6 +201,32 @@ A sessão fica ligada ao professor, à turma e à versão aprovada vigente no in
   Na falha do provedor, o "Tentar de novo" troca só a resposta (`GET /sessoes/{id}/resposta-pendente`), sem recarregar a página. Se a conexão cair no envio de uma pergunta ou de um controle, a tela avisa, e a pergunta digitada continua no campo.
 - **Mensagens:** quem gravar mensagens (RF-16) precisa usar o horário da aplicação em `mensagem.criado_em`, porque o ponto de reinício também usa esse relógio.
 
+### Encerramento e registro de engajamento (RF-29)
+
+Ao encerrar, a professora registra a participação da turma, e o sistema grava na sessão os contadores que as métricas vão usar (RN-28).
+
+- **Na tela:** o botão Encerrar do painel, ou o atalho E, abre o modal `#encerramento` (`sessoes/encerramento.html`). Ele é o único caminho que encerra a sessão.
+  - **Participação da turma:** cinco opções de 1 a 5. Só o 1 (Quase ninguém), o 3 (Cerca de metade) e o 5 (Praticamente todos) têm nome, como no RN-28 (`NotaDeEngajamento`).
+  - **Dois envios:** "Encerrar sessão", com a nota, e "Encerrar sem registrar" (`semRegistro=true`), que vale mesmo com uma nota marcada. O "Encerrar sessão" vem primeiro no HTML, para ser o botão do Enter; o rodapé invertido no `app.css` o mantém à direita.
+  - **Recusa:** sem nota e sem o "sem registrar", ou com uma nota fora de 1 a 5 ou que não é número, o servidor devolve o mesmo modal com o aviso em `role="alert"`, com status 200, como na sinalização. Nada é encerrado. A nota é exigida pelo servidor, e não pelo `required` dos rádios.
+  - **Quem encerra:** só a professora da sessão. Outro professor recebe 403 (RN-10).
+- **O que fica gravado:** a `ControlesDaSessao.encerrar` recebe a participação de forma explícita (`ParticipacaoDaTurma`: nota de 1 a 5 ou não registrada) e faz tudo numa transação:
+  1. trava a sessão e aplica a pausa dos 50 minutos, se ela chegou (RN-17);
+  2. encerra a sessão e fecha a pausa aberta, de qualquer motivo, que entra no tempo em pausa;
+  3. conta, no banco e com a sessão travada, as perguntas da turma (linhas `TURMA`, inclusive as de antes de um reinício e a pergunta cuja resposta foi bloqueada) e as respostas do personagem (linhas `IA`; a resposta bloqueada não é gravada);
+  4. grava status, `encerrada_em`, `engajamento`, `perguntas_turma`, `respostas_ia`, `duracao_efetiva_seg` e `tempo_pausa_seg` num único `UPDATE`;
+  5. publica o evento `SessaoEncerrada` na mesma transação. O Redis só é gravado depois da confirmação.
+- **Tempos em segundos inteiros:** o tempo total e o tempo em pausa são truncados uma vez cada, e a duração efetiva é a diferença, para duração + pausa dar exatamente fim − início (`RegistroDoEncerramento`).
+- **Sem nota, fora das métricas (RN-28):** a sessão encerrada sem nota grava os contadores do mesmo jeito, e o evento sai com `engajamento` nulo. Quem decide deixá-la de fora é quem consumir as métricas; a regra está no domínio (`Sessao.entraNasMetricas`), e o painel de métricas ainda não existe (RF-31).
+- **Resposta que chega depois do encerramento:** se a professora encerra enquanto a resposta do personagem ainda chega, ela é gravada depois e soma 1 em `respostas_ia`, na mesma transação e com a sessão travada, para o contador continuar igual às respostas gravadas. Só soma na sessão que tem contadores. O evento não sai de novo.
+- **Resumo** (`/sessoes/{id}/encerrada`): mostra o que foi gravado, sem recalcular: a participação ("3 de 5 · Cerca de metade"; o 2 e o 4 só com o número), as perguntas, as respostas, o tempo de conversa e o tempo em pausa. Sem nota, mostra "Participação não registrada".
+- **Sessões encerradas antes do RF-29:** não têm nota nem contadores. O resumo refaz as perguntas e os tempos do histórico, como antes, mostra "Participação não registrada" e deixa as respostas com "—", porque elas não eram contadas. Elas não entram nas métricas, e nenhuma migration as preenche (RNF-12).
+- **No banco:** a CHECK `ck_sessao_engajamento_so_encerrada` só aceita engajamento na sessão encerrada. Os contadores não têm CHECK de preenchimento: a garantia fica na aplicação, por causa das sessões anteriores ao RF-29 (`docs/stack.md`, seção 6).
+- **Log de auditoria:** o encerramento não vai ao log, porque o RN-35 não o lista entre as ações críticas.
+- **Limitações conhecidas:**
+  - **Tipo da sessão:** o evento não leva o tipo (simulação ou controle), que a sessão ainda não tem no domínio. Entra com a sessão de controle (RF-30), e o `SessaoEncerradaTest` vai pedir a decisão.
+  - **Verificação visual:** o tamanho dos rádios, o foco ao abrir o modal, as setas e o Enter não têm teste automatizado. Os testes conferem o HTML gerado, a ordem dos botões e a regra de CSS; o resto precisa ser conferido à mão no navegador.
+
 ### Bloqueio de dados pessoais
 
 Um texto digitado com padrão de dado pessoal não vai ao provedor (RF-21, RN-13, RNF-01).
