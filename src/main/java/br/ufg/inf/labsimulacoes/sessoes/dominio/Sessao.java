@@ -12,6 +12,7 @@ import java.util.Optional;
  *
  * @param id {@code null} enquanto não foi gravada
  * @param versaoId versão aprovada vigente no início da sessão (RN-01)
+ * @param tipo simulação ou controle, escolhido no início (RF-30)
  * @param limiteDePerguntas quantas perguntas da turma a sessão aceita, lido dos parâmetros no início e
  *     guardado, para uma alteração do administrador não mudar uma aula em andamento (RN-18)
  * @param motivoDaPausa presente só quando a sessão está pausada
@@ -22,6 +23,7 @@ public record Sessao(
         long professorId,
         long turmaId,
         long versaoId,
+        TipoDaSessao tipo,
         int limiteDePerguntas,
         StatusDaSessao status,
         MotivoDaPausa motivoDaPausa,
@@ -32,6 +34,7 @@ public record Sessao(
     public static final Duration LIMITE_DE_TEMPO = Duration.ofMinutes(50);
 
     public Sessao {
+        Objects.requireNonNull(tipo, "tipo");
         Objects.requireNonNull(status, "status");
         Objects.requireNonNull(iniciadaEm, "iniciadaEm");
         if (limiteDePerguntas < 1) {
@@ -45,15 +48,30 @@ public record Sessao(
         }
     }
 
-    /** A sessão começa em andamento (RF-14). */
+    /** Uma sessão de simulação, o único tipo que existia antes da sessão de controle (RF-30). */
+    public Sessao(
+            Long id,
+            long professorId,
+            long turmaId,
+            long versaoId,
+            int limiteDePerguntas,
+            StatusDaSessao status,
+            MotivoDaPausa motivoDaPausa,
+            Instant iniciadaEm,
+            Instant encerradaEm) {
+        this(id, professorId, turmaId, versaoId, TipoDaSessao.SIMULACAO, limiteDePerguntas, status, motivoDaPausa,
+                iniciadaEm, encerradaEm);
+    }
+
+    /** A sessão de simulação começa em andamento (RF-14). */
     public static Sessao iniciar(long professorId, long turmaId, long versaoId, int limiteDePerguntas, Instant em) {
-        return new Sessao(
-                null, professorId, turmaId, versaoId, limiteDePerguntas, StatusDaSessao.EM_ANDAMENTO, null, em, null);
+        return new Sessao(null, professorId, turmaId, versaoId, TipoDaSessao.SIMULACAO, limiteDePerguntas,
+                StatusDaSessao.EM_ANDAMENTO, null, em, null);
     }
 
     public Sessao comId(long novoId) {
-        return new Sessao(
-                novoId, professorId, turmaId, versaoId, limiteDePerguntas, status, motivoDaPausa, iniciadaEm, encerradaEm);
+        return new Sessao(novoId, professorId, turmaId, versaoId, tipo, limiteDePerguntas, status, motivoDaPausa,
+                iniciadaEm, encerradaEm);
     }
 
     /** RN-10: a sessão é do professor que a iniciou, e só ele a controla. */
@@ -287,6 +305,7 @@ public record Sessao(
     }
 
     private Sessao comStatus(StatusDaSessao novo, MotivoDaPausa motivo, Instant encerramento) {
-        return new Sessao(id, professorId, turmaId, versaoId, limiteDePerguntas, novo, motivo, iniciadaEm, encerramento);
+        return new Sessao(
+                id, professorId, turmaId, versaoId, tipo, limiteDePerguntas, novo, motivo, iniciadaEm, encerramento);
     }
 }

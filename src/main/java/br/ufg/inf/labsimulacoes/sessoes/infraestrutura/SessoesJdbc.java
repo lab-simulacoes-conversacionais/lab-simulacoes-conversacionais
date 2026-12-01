@@ -10,6 +10,7 @@ import br.ufg.inf.labsimulacoes.sessoes.dominio.Sessao;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.SessaoJaEncerrada;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.Sessoes;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.StatusDaSessao;
+import br.ufg.inf.labsimulacoes.sessoes.dominio.TipoDaSessao;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.TurmaComSessaoEmAndamento;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -38,7 +39,7 @@ class SessoesJdbc implements Sessoes {
     private static final String INDICE_DO_RN_10 = "uq_sessao_em_andamento_por_turma";
 
     private static final String COLUNAS = """
-            id, professor_id, turma_id, cenario_versao_id, limite_perguntas, status, motivo_pausa, iniciada_em,
+            id, professor_id, turma_id, cenario_versao_id, tipo, limite_perguntas, status, motivo_pausa, iniciada_em,
             encerrada_em""";
 
     private static final String BUSCAR = "SELECT " + COLUNAS + " FROM sessao WHERE id = ?";
@@ -226,13 +227,14 @@ class SessoesJdbc implements Sessoes {
     private Sessao inserir(Sessao sessao) {
         Long id = jdbc.queryForObject(
                 """
-                INSERT INTO sessao (professor_id, turma_id, cenario_versao_id, limite_perguntas, status, motivo_pausa,
-                                    iniciada_em)
-                VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id""",
+                INSERT INTO sessao (professor_id, turma_id, cenario_versao_id, tipo, limite_perguntas, status,
+                                    motivo_pausa, iniciada_em)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id""",
                 Long.class,
                 sessao.professorId(),
                 sessao.turmaId(),
                 sessao.versaoId(),
+                sessao.tipo().name(),
                 sessao.limiteDePerguntas(),
                 sessao.status().name(),
                 nome(sessao.motivoDaPausa()),
@@ -240,7 +242,7 @@ class SessoesJdbc implements Sessoes {
         return sessao.comId(id);
     }
 
-    /** Professor, turma, versão, limite e início nunca mudam (RN-10, RN-18); só o estado da sessão muda. */
+    /** Professor, turma, versão, tipo, limite e início nunca mudam (RN-10, RN-18); só o estado da sessão muda. */
     private Sessao atualizar(Sessao sessao) {
         jdbc.update(
                 "UPDATE sessao SET status = ?, motivo_pausa = ?, encerrada_em = ? WHERE id = ?",
@@ -264,6 +266,7 @@ class SessoesJdbc implements Sessoes {
                 linha.getLong("professor_id"),
                 linha.getLong("turma_id"),
                 linha.getLong("cenario_versao_id"),
+                TipoDaSessao.valueOf(linha.getString("tipo")),
                 linha.getInt("limite_perguntas"),
                 StatusDaSessao.valueOf(linha.getString("status")),
                 motivo == null ? null : MotivoDaPausa.valueOf(motivo),

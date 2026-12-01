@@ -16,6 +16,7 @@ import br.ufg.inf.labsimulacoes.sessoes.dominio.Sessao;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.SessaoJaEncerrada;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.Sessoes;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.StatusDaSessao;
+import br.ufg.inf.labsimulacoes.sessoes.dominio.TipoDaSessao;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.TurmaComSessaoEmAndamento;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -66,6 +67,16 @@ class SessoesJdbcTest {
         assertThat(sessoes.buscar(salva.id()).orElseThrow().limiteDePerguntas()).isEqualTo(25);
         assertThat(jdbc.queryForObject("SELECT tipo FROM sessao WHERE id = ?", String.class, salva.id()))
                 .isEqualTo("SIMULACAO");
+    }
+
+    @Test
+    void tipoDaSessaoEhGravadoELido() {
+        Sessao controle = sessoes.salvar(new Sessao(null, professor, turma, versao, TipoDaSessao.CONTROLE, 25,
+                StatusDaSessao.EM_ANDAMENTO, null, AGORA, null));
+
+        assertThat(sessoes.buscar(controle.id())).contains(controle);
+        assertThat(jdbc.queryForObject("SELECT tipo FROM sessao WHERE id = ?", String.class, controle.id()))
+                .isEqualTo("CONTROLE");
     }
 
     @Test
