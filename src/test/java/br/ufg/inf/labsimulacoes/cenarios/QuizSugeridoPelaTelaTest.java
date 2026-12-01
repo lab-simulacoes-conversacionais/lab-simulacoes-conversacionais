@@ -123,6 +123,21 @@ class QuizSugeridoPelaTelaTest {
         assertThat(autora.get("/cenarios/" + id + "/editar").body()).contains(AVISO_DO_QUIZ);
     }
 
+    /** RN-04: o editor que volta com um erro de validação continua lembrando de conferir o quiz da IA. */
+    @Test
+    void erroAoSalvarMantemOAvisoDoQuiz() throws Exception {
+        var autora = logado(novoUsuario(Perfil.PROFESSOR));
+        String titulo = titulo("Navegações");
+        long id = rascunho(autora, semQuiz(titulo));
+        autora.postForm("/cenarios/" + id + "/quiz/sugestao", "");
+
+        var resposta = autora.postForm("/cenarios/" + id,
+                semQuiz(titulo).replace("duracaoPrevistaMin=15", "duracaoPrevistaMin=999") + quizNoFormulario());
+
+        assertThat(resposta.statusCode()).isEqualTo(200);
+        assertThat(resposta.body()).contains("class=\"field-error\"").contains(AVISO_DO_QUIZ);
+    }
+
     @Test
     void rascunhoComQuizNaoTemOBotaoEORecusaSemChamarAIa() throws Exception {
         var autora = logado(novoUsuario(Perfil.PROFESSOR));

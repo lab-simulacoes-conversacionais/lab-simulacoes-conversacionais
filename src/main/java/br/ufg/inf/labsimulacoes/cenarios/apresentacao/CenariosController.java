@@ -183,7 +183,10 @@ class CenariosController {
         try {
             alterado = autoria.alterarRascunho(id, formulario.paraConteudo());
         } catch (IllegalArgumentException | HabilidadesForaDoCatalogo erro) {
-            return editor(modelo, id, formulario, erro.getMessage(), autoria.buscar(id).sugeridoPorIa());
+            // As marcas da IA vêm do que está gravado: o formulário não as traz (RN-04).
+            Cenario gravado = autoria.buscar(id);
+            modelo.addAttribute("quizSugeridoPorIa", gravado.versao().conteudo().quiz().sugeridoPorIa());
+            return editor(modelo, id, formulario, erro.getMessage(), gravado.sugeridoPorIa());
         } catch (CenarioForaDeRascunho erro) {
             mensagens.addFlashAttribute("erro", "Este cenário já saiu do rascunho e não pode mais ser editado.");
             return "redirect:/cenarios";
