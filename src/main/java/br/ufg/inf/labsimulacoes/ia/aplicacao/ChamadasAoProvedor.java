@@ -47,9 +47,9 @@ import org.springframework.stereotype.Service;
  * aproveitável. Nenhum id de sessão, usuário ou cenário vira tag. Os contadores somam desde a subida da
  * aplicação; o custo do dia vem do banco ({@link br.ufg.inf.labsimulacoes.ia.ConsumoDaIa}).
  *
- * <p>A pergunta da fala, o tema da sugestão e o rascunho mandado para o quiz passam de novo pelo bloqueio
- * de dados pessoais antes de ir ao provedor (RN-13), como segunda barreira atrás do caso de uso. A moderação fica de fora, porque também
- * recebe frases geradas pela IA, que ninguém pode reescrever.
+ * <p>A pergunta da fala, o tema da sugestão e o texto livre do rascunho mandado para o quiz passam de novo
+ * pelo bloqueio de dados pessoais antes de ir ao provedor (RN-13), como segunda barreira atrás do caso de
+ * uso. A moderação fica de fora, porque também recebe frases geradas pela IA, que ninguém pode reescrever.
  */
 @Service
 @PreAuthorize("hasAnyRole('PROFESSOR', 'CURADOR')")
@@ -134,14 +134,14 @@ public class ChamadasAoProvedor implements AdaptadorDeIa {
         return new SugestaoDeCenario(geracao.conteudo(), metadadosId);
     }
 
-    /** O rascunho inteiro vai na mensagem de usuário, então é ela que passa pelo bloqueio (RN-13). */
+    /** O texto livre do rascunho passa pelo bloqueio; as fontes, não ({@link PedidoDeQuiz#textoParaConferir()}). */
     @Override
     public SugestaoDeQuiz sugerirQuiz(PedidoDeQuiz pedido) {
         if (pedido == null) {
             throw new IllegalArgumentException("O pedido de quiz é obrigatório");
         }
+        BloqueioPorPadroes.exigir(pedido.textoParaConferir(), metricas);
         PromptMontado prompt = montador.doQuiz(pedido);
-        BloqueioPorPadroes.exigir(prompt.mensagens().getLast().texto(), metricas);
         long inicio = System.nanoTime();
         Geracao<QuizSugerido> geracao = medir(SUGESTAO_DE_QUIZ, () -> provedor.sugerirQuiz(prompt));
         long metadadosId = registrar(prompt, geracao, inicio, FinalidadeDoConsumo.SUGESTAO_DE_QUIZ, null).id();

@@ -66,7 +66,8 @@ public class SugestaoDeQuizzes {
      * @throws br.ufg.inf.labsimulacoes.cenarios.dominio.CenarioForaDeRascunho antes de chamar a IA, se a
      *     versão não estiver em rascunho
      * @throws br.ufg.inf.labsimulacoes.ia.TextoComDadoPessoal antes de chamar a IA e de contar o pedido, se
-     *     o rascunho tiver e-mail, telefone, CPF ou endereço (RN-13)
+     *     o texto livre do rascunho tiver e-mail, telefone, CPF ou endereço (RN-13); as fontes não entram
+     *     ({@link PedidoDeQuiz#textoParaConferir()})
      * @throws br.ufg.inf.labsimulacoes.cenarios.dominio.LimiteDeSugestoesAtingido antes de chamar a IA
      * @throws br.ufg.inf.labsimulacoes.ia.FalhaNoProvedorDeIa se o provedor falhar ou não devolver um quiz
      * @throws br.ufg.inf.labsimulacoes.cenarios.dominio.QuizSugeridoInvalido se a IA devolver menos de 3
@@ -81,7 +82,7 @@ public class SugestaoDeQuizzes {
         }
         cenario.exigirSugestaoDeQuiz(quemPede);
         PedidoDeQuiz pedido = QuizDaIa.pedidoDo(cenario.versao().conteudo());
-        dadosPessoais.exigirSemDadoPessoal(QuizDaIa.textoDo(pedido));
+        dadosPessoais.exigirSemDadoPessoal(pedido.textoParaConferir());
         limite.exigirDentro(pedidos.registrar(quemPede, limite.janela()));
 
         SugestaoDeQuiz sugestao = adaptador.sugerirQuiz(pedido);

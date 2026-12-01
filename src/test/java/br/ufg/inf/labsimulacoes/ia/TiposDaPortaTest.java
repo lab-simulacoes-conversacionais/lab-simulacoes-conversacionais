@@ -125,6 +125,15 @@ class TiposDaPortaTest {
         assertThat(pedido.fontes()).isEmpty();
     }
 
+    /** RN-13: as fontes são citações, com números que o bloqueio confundiria com telefone ou CPF. */
+    @Test
+    void textoParaConferirTemOTextoLivreSemAsFontes() {
+        var pedido = new PedidoDeQuiz("Voo", "Santos Dumont", null, "História", 8, List.of("Explicar", "Comparar"),
+                List.of("EF08HI03"), List.of("ISBN 8535902775"));
+
+        assertThat(pedido.textoParaConferir()).isEqualTo("Voo\nSantos Dumont\nExplicar\nComparar");
+    }
+
     /** RN-26: cada questão avalia uma habilidade do cenário, então sem nenhuma não há quiz a sugerir. */
     @Test
     void pedidoDeQuizExigeTituloEHabilidade() {

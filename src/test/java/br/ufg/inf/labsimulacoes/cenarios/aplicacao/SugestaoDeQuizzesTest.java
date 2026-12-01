@@ -227,6 +227,21 @@ class SugestaoDeQuizzesTest {
         verify(adaptador, never()).sugerirQuiz(any());
     }
 
+    /** RN-13: as fontes não passam pelo bloqueio, e um ISBN de 10 dígitos não é tomado por telefone. */
+    @Test
+    void fontesComIsbnNaoBloqueiamOPedido() {
+        var roteiro = ConteudosDeTeste.ROTEIRO;
+        var comIsbn = new RoteiroDoCenario(roteiro.personagem(), roteiro.papelDaIa(), roteiro.contexto(),
+                roteiro.objetivos(), roteiro.limitesDeAssunto(), List.of("Livro sobre o 14-bis, ISBN 8535902775"),
+                roteiro.perguntasDisparadoras());
+        long id = cenarios.salvar(Cenario.novo(professora, new ConteudoDoCenario(
+                "O voo do 14-bis", comIsbn, ConteudosDeTeste.CURRICULO, "13 a 14 anos", 20))).id();
+        logar(PROFESSORA, "ROLE_PROFESSOR");
+
+        assertThat(sugestao.sugerir(id).versao().conteudo().quiz().temQuestoes()).isTrue();
+        verify(adaptador).sugerirQuiz(any());
+    }
+
     /** RNF-13: o quiz conta no mesmo limite da sugestão de cenário. */
     @Test
     void pedidoAlemDoLimiteERecusadoSemChamarAIa() {

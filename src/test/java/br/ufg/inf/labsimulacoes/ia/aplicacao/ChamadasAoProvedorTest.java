@@ -528,6 +528,19 @@ class ChamadasAoProvedorTest {
         assertThat(bloqueios("email")).isEqualTo(1.0);
     }
 
+    /** RN-13: um ISBN de 10 dígitos nas fontes parece um telefone com DDD, mas as fontes não passam pelo bloqueio. */
+    @Test
+    void fontesComIsbnChegamAoProvedor() {
+        when(provedor.sugerirQuiz(any())).thenReturn(new Geracao<>(quiz(), "m", Map.of(), null));
+        var pedido = new PedidoDeQuiz("Voo", null, null, null, null, null, List.of("EF08HI03"),
+                List.of("Os irmãos Wright e Santos Dumont, ISBN 8535902775"));
+
+        chamadas.sugerirQuiz(pedido);
+
+        verify(provedor).sugerirQuiz(any());
+        assertThat(metricas.find(BloqueioPorPadroes.METRICA).counter()).isNull();
+    }
+
     /** RNF-13: o quiz roda com o modelo da sugestão e paga a tarifa dela. */
     @Test
     void quizUsaATarifaDaSugestao() {
