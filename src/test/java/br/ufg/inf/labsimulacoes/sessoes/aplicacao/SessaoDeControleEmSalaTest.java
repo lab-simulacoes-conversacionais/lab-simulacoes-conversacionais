@@ -5,6 +5,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import br.ufg.inf.labsimulacoes.InfraestruturaDeTeste;
 import br.ufg.inf.labsimulacoes.cenarios.QuestaoAprovada;
+import br.ufg.inf.labsimulacoes.sessoes.ComparacaoDisponivel;
+import br.ufg.inf.labsimulacoes.sessoes.ComparacoesComControle;
 import br.ufg.inf.labsimulacoes.sessoes.DadosDeSessao;
 import br.ufg.inf.labsimulacoes.sessoes.DadosDeSessao.VersaoNoBanco;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.CenarioSemVersaoAprovada;
@@ -29,12 +31,14 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.AuthenticationCredentialsNotFoundException;
 import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 
 /**
  * Sessão de controle pelos casos de uso, com PostgreSQL e Redis reais (RF-30): a aula expositiva começa, aplica
- * o mesmo quiz da simulação e é encerrada com a participação da turma, sem conversa com o personagem.
+ * o mesmo quiz da simulação e é encerrada com a participação da turma, sem conversa com o personagem. Depois, a
+ * comparação com a simulação aparece pela API do módulo (RN-30).
  *
  * <p>Usa o mesmo contexto da aplicação do quiz, porque também confirma versões aprovadas com quiz, que não podem
  * ser apagadas (RN-08). Cada teste usa turmas, usuários e cenários novos.
@@ -54,6 +58,9 @@ class SessaoDeControleEmSalaTest {
 
     @Autowired
     private ConversaDaSessao conversa;
+
+    @Autowired
+    private ComparacoesComControle comparacoes;
 
     @Autowired
     private JdbcTemplate jdbc;
@@ -162,12 +169,70 @@ class SessaoDeControleEmSalaTest {
         assertThat(controles.sessao(sessao).status()).isEqualTo(StatusDaSessao.ENCERRADA);
     }
 
+    /**
+     * RN-30: com uma simulação e uma aula expositiva encerradas com a nota e o quiz registrados, na mesma série e
+     * com o mesmo quiz, a comparação aparece. O banco é compartilhado com outros testes, então só o cenário deste
+     * teste é olhado.
+     */
+    @Test
+    void comparacaoApareceComUmaSessaoDeCadaTipoEOMesmoQuiz() {
+        long simulacao = sessaoEncerradaComQuiz(inicio.iniciar(dados.turma(), cenario.cenarioId()).id());
+        long controle = sessaoEncerradaComQuiz(inicio.iniciarControle(turma, cenario.cenarioId()).id());
+
+        assertThat(comparacoesDoCenario()).containsExactly(
+                new ComparacaoDisponivel(cenario.versaoId(), "8º ano", List.of(simulacao), List.of(controle)));
+    }
+
+    /** RN-30: sem a aula expositiva, ou com ela sem o quiz registrado, a comparação não aparece. */
+    @Test
+    void comparacaoNaoApareceSemAulaExpositivaComOQuizRegistrado() {
+        sessaoEncerradaComQuiz(inicio.iniciar(dados.turma(), cenario.cenarioId()).id());
+        assertThat(comparacoesDoCenario()).isEmpty();
+
+        long controleSemQuiz = inicio.iniciarControle(turma, cenario.cenarioId()).id();
+        controles.encerrar(controleSemQuiz, ParticipacaoDaTurma.registrada(new NotaDeEngajamento(3)));
+        assertThat(comparacoesDoCenario()).isEmpty();
+    }
+
+    /** RN-30: o mesmo cenário em outra versão tem outro quiz, e as sessões dele não se comparam. */
+    @Test
+    void comparacaoNaoApareceComQuizDeOutraVersao() {
+        VersaoNoBanco outroQuiz = dados.cenarioAprovadoComQuiz(autora, curadora);
+        sessaoEncerradaComQuiz(inicio.iniciar(dados.turma(), cenario.cenarioId()).id());
+        sessaoEncerradaComQuiz(inicio.iniciarControle(turma, outroQuiz.cenarioId()).id());
+
+        assertThat(comparacoes.disponiveis())
+                .noneMatch(comparacao -> comparacao.versaoId() == cenario.versaoId()
+                        || comparacao.versaoId() == outroQuiz.versaoId());
+    }
+
+    @Test
+    void comparacaoExigeUsuarioAutenticado() {
+        SecurityContextHolder.clearContext();
+
+        assertThatThrownBy(() -> comparacoes.disponiveis())
+                .isInstanceOf(AuthenticationCredentialsNotFoundException.class);
+    }
+
     @Test
     void curadorSemPerfilDeProfessorNaoIniciaSessaoDeControle() {
         logar(dados.usuario("CURADOR"), "ROLE_CURADOR");
 
         assertThatThrownBy(() -> inicio.iniciarControle(turma, cenario.cenarioId()))
                 .isInstanceOf(AccessDeniedException.class);
+    }
+
+    /** Registra o quiz e encerra com a participação da turma, como a professora faz no fim da aula. */
+    private long sessaoEncerradaComQuiz(long sessao) {
+        aplicacao.registrar(sessao, new ResultadoDoQuiz(20, List.of(respostas(1, 10, 5, 3, 2))));
+        controles.encerrar(sessao, ParticipacaoDaTurma.registrada(new NotaDeEngajamento(4)));
+        return sessao;
+    }
+
+    private List<ComparacaoDisponivel> comparacoesDoCenario() {
+        return comparacoes.disponiveis().stream()
+                .filter(comparacao -> comparacao.versaoId() == cenario.versaoId())
+                .toList();
     }
 
     private static RespostasDaQuestao respostas(int questao, Integer... porAlternativa) {
