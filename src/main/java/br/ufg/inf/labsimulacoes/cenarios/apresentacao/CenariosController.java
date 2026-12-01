@@ -200,15 +200,18 @@ class CenariosController {
 
     /**
      * Pede à IA um cenário novo. A geração leva alguns segundos; o rascunho sugerido abre no editor com
-     * a marca "Sugerido por IA" (RN-04), para o autor revisar antes de enviar à curadoria.
+     * a marca "Sugerido por IA" (RN-04), para o autor revisar antes de enviar à curadoria. Se o quiz ficou de
+     * fora (RF-27), a mensagem diz, para o autor pedi-lo pelo editor.
      */
     @PostMapping("/sugestao")
     String sugerir(@ModelAttribute("sugestao") FormularioDaSugestao pedido, Model modelo, RedirectAttributes mensagens) {
         String recusa;
         try {
             Cenario sugerido = sugestao.sugerir(pedido.paraPedido());
-            mensagens.addFlashAttribute("sucesso", "Rascunho sugerido pela IA. Revise tudo, principalmente os fatos,"
-                    + " antes de enviar à curadoria.");
+            mensagens.addFlashAttribute("sucesso", sugerido.versao().conteudo().quiz().temQuestoes()
+                    ? "Rascunho sugerido pela IA. Revise tudo, principalmente os fatos, antes de enviar à curadoria."
+                    : "Rascunho sugerido pela IA, mas sem o quiz, que a IA não conseguiu montar agora: peça o quiz"
+                            + " na etapa 4. Revise tudo, principalmente os fatos, antes de enviar à curadoria.");
             return "redirect:/cenarios/" + sugerido.id() + "/editar";
         } catch (IllegalArgumentException | HabilidadesForaDoCatalogo | LimiteDeSugestoesAtingido erro) {
             recusa = erro.getMessage();

@@ -139,8 +139,23 @@ class SugestaoETesteDoCenarioPelaTelaTest {
                 .contains(SELO_DA_IA).contains("Sugerido por IA")
                 .contains("Santos Dumont e o voo do 14-bis")
                 .contains("Rascunho sugerido pela IA. Revise tudo, principalmente os fatos")
+                .doesNotContain("mas sem o quiz")
                 .doesNotContain("data-abrir-sugestao");
         assertThat(professora.get("/cenarios").body()).contains(SELO_DA_IA);
+    }
+
+    /** RF-27: se o quiz falhar, o rascunho abre sem ele, e a mensagem diz, para o autor pedi-lo pelo editor. */
+    @Test
+    void sugestaoSemQuizAvisaQueOQuizFicouDeFora() throws Exception {
+        when(adaptador.sugerirQuiz(any())).thenThrow(new FalhaNoProvedorDeIa("fora do ar", null));
+        var professora = logado(novoUsuario(Perfil.PROFESSOR));
+
+        var id = ID_NO_EDITOR.matcher(local(professora.postForm("/cenarios/sugestao", pedido("O 14-bis"))));
+
+        assertThat(id.find()).as("abre o rascunho no editor").isTrue();
+        assertThat(professora.get("/cenarios/" + id.group(1) + "/editar").body())
+                .contains("Rascunho sugerido pela IA, mas sem o quiz")
+                .contains("Sugerir quiz com IA");
     }
 
     @Test
