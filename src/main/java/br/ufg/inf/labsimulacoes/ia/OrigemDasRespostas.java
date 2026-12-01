@@ -4,8 +4,8 @@ import java.util.Optional;
 
 /**
  * A origem de uma resposta já gravada, pelo id dos metadados que quem a guardou recebeu em {@link
- * RespostaDoPersonagem#metadadosId()}. Serve para copiar a origem antes que a retenção apague os
- * metadados (RN-33), como faz a sinalização de erro (RF-23).
+ * RespostaDoPersonagem#metadadosId()}. Serve para copiar a origem, para a cópia não depender da linha
+ * dos metadados, como faz a sinalização de erro (RF-23).
  */
 public interface OrigemDasRespostas {
 

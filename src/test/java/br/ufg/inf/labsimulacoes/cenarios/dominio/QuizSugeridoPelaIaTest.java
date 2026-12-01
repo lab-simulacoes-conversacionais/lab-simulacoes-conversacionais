@@ -129,7 +129,7 @@ class QuizSugeridoPelaIaTest {
                 .hasMessageContaining("sem questões");
     }
 
-    /** A retenção pode apagar os metadados da geração, mas o quiz continua marcado. */
+    /** Sem os metadados da geração, o quiz continua marcado. */
     @Test
     void marcaNaoDependeDosMetadadosDaGeracao() {
         assertThat(new QuizDoCenario(QUIZ.questoes(), true, null).sugeridoPorIa()).isTrue();

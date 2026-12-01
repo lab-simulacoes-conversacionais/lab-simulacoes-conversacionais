@@ -222,7 +222,7 @@ class QuizNoBancoTest {
                 .hasMessageContaining("imutável");
     }
 
-    /** RNF-10: a retenção apaga os metadados da geração, mesmo de versão aprovada, e a marca continua. */
+    /** RNF-10: se os metadados da geração forem apagados, mesmo de versão aprovada, a marca continua. */
     @Test
     void apagarOsMetadadosDaGeracaoMantemAMarcaDoQuizAprovado() {
         long geracao = inserirGeracao();

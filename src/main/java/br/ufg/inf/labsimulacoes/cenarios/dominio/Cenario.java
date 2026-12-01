@@ -24,7 +24,7 @@ import java.util.Objects;
  *     (RN-07); {@code null} se ela nunca foi devolvida
  * @param sugeridoPorIa RN-04: o curador confere os fatos de um cenário sugerido pela IA com as fontes
  * @param sugestaoDaIa metadados da geração que sugeriu o cenário (RNF-10); {@code null} se ele foi
- *     criado do zero ou se os metadados já foram apagados pela retenção, o que não tira a marca
+ *     criado do zero ou se os metadados foram apagados, o que não tira a marca
  */
 public record Cenario(
         Long id, long autorId, StatusDoCenario status, VersaoDoCenario versao, Devolucao ultimaDevolucao,

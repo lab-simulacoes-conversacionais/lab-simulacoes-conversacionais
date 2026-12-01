@@ -38,7 +38,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * A tabela de sinalizações no PostgreSQL real (RF-23, RN-21): restrições, valores padrão e as referências
- * que ficam nulas quando a retenção apaga a mensagem, os metadados e a sessão (RN-33). Os textos são
+ * que ficam nulas quando a mensagem, os metadados e a sessão são apagados (RN-33). Os textos são
  * inventados. Cada teste desfaz o que gravou.
  */
 @SpringBootTest
@@ -193,7 +193,8 @@ class SinalizacoesJdbcTest {
     }
 
     /**
-     * A retenção apaga as mensagens, os metadados e a sessão: as referências ficam nulas, nada é apagado
+     * Com as mensagens, os metadados e a sessão apagados, como numa retenção mais ampla que a do RN-33,
+     * as referências ficam nulas, nada é apagado
      * em cascata, as cópias continuam e as sinalizações que ficaram sem mensagem não colidem entre si.
      */
     @Test

@@ -143,7 +143,7 @@ class SinalizacaoAposARetencaoTest {
                 .containsEntry("resposta_no_momento_certo", true);
     }
 
-    /** O pior caso da retenção: a conversa, os eventos, a sessão e os metadados. */
+    /** O pior caso, de uma retenção mais ampla: a conversa, os eventos, a sessão e os metadados. */
     private void apagarComoARetencao() {
         jdbc.update("DELETE FROM mensagem WHERE sessao_id = ?", sessao);
         jdbc.update("DELETE FROM evento_sessao WHERE sessao_id = ?", sessao);
