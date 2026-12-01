@@ -251,12 +251,29 @@ Ao encerrar, a professora registra a participação da turma, e o sistema grava 
 - **Sem nota, fora das métricas (RN-28):** a sessão encerrada sem nota grava os contadores do mesmo jeito, e o evento sai com `engajamento` nulo. Quem decide deixá-la de fora é quem consumir as métricas; a regra está no domínio (`Sessao.entraNasMetricas`), e o painel de métricas ainda não existe (RF-31).
 - **Resposta que chega depois do encerramento:** se a professora encerra enquanto a resposta do personagem ainda chega, ela é gravada depois e soma 1 em `respostas_ia`, na mesma transação e com a sessão travada, para o contador continuar igual às respostas gravadas. Só soma na sessão que tem contadores. O evento não sai de novo.
 - **Resumo** (`/sessoes/{id}/encerrada`): mostra o que foi gravado, sem recalcular: a participação ("3 de 5 · Cerca de metade"; o 2 e o 4 só com o número), as perguntas, as respostas, o tempo de conversa e o tempo em pausa. Sem nota, mostra "Participação não registrada".
-- **Sessões encerradas antes do RF-29:** não têm nota nem contadores. O resumo refaz as perguntas e os tempos do histórico, como antes, mostra "Participação não registrada" e deixa as respostas com "—", porque elas não eram contadas. Elas não entram nas métricas, e nenhuma migration as preenche (RNF-12).
+- **Sessões encerradas antes do RF-29:** não têm nota nem contadores. O resumo refaz as perguntas e os tempos do histórico, como antes, mostra "Participação não registrada" e deixa as respostas com "—", porque elas não eram contadas. Elas não entram nas métricas, e nenhuma migration as preenche (RNF-12). Quem preenche os contadores delas é a retenção das conversas, antes de apagar as mensagens; a nota continua vazia (veja [Retenção das conversas](#retenção-das-conversas-rn-33-rnf-15)).
 - **No banco:** a CHECK `ck_sessao_engajamento_so_encerrada` só aceita engajamento na sessão encerrada. Os contadores não têm CHECK de preenchimento: a garantia fica na aplicação, por causa das sessões anteriores ao RF-29 (`docs/stack.md`, seção 6).
 - **Log de auditoria:** o encerramento não vai ao log, porque o RN-35 não o lista entre as ações críticas.
 - **Limitações conhecidas:**
   - **Tipo da sessão:** o evento não leva o tipo (simulação ou controle), que a sessão ainda não tem no domínio. Entra com a sessão de controle (RF-30), e o `SessaoEncerradaTest` vai pedir a decisão.
   - **Verificação visual:** o tamanho dos rádios, o foco ao abrir o modal, as setas e o Enter não têm teste automatizado. Os testes conferem o HTML gerado, a ordem dos botões e a regra de CSS; o resto precisa ser conferido à mão no navegador.
+
+### Retenção das conversas (RN-33, RNF-15)
+
+As conversas das sessões ficam guardadas até 90 dias depois do fim da POC e então são apagadas por um job agendado.
+
+- **Prazo:** `sessoes.retencao.fim-da-poc` (variável `RETENCAO_FIM_DA_POC`, no formato `AAAA-MM-DD`) é o último dia da POC. O último dia em que as conversas ficam guardadas é ele mais 90 dias, no fuso da escola (`sessoes.retencao.fuso`); a partir do dia seguinte, o prazo está vencido (`PrazoDeRetencao`). Sem a data, nada é apagado. Uma data em outro formato impede a aplicação de subir.
+- **Quando roda:** a `AgendaDaRetencao` chama a `RetencaoDasConversas` uma vez por dia, às 3h da escola (`sessoes.retencao.agenda`). Os testes desligam a execução agendada (`sessoes.retencao.executar-automaticamente`, variável `RETENCAO_EXECUTAR`).
+- **O que faz,** depois do prazo e numa transação só:
+  1. trava a retenção com `pg_try_advisory_xact_lock`, para duas instâncias não rodarem juntas; a que não consegue a trava não faz nada;
+  2. calcula os contadores das sessões encerradas que estão sem eles, como as anteriores ao RF-29, a partir das mensagens e dos eventos, com a mesma conta do encerramento (`RegistroDoEncerramento.refazer`). A nota não é inventada: a sessão continua fora das métricas (RN-28);
+  3. apaga as mensagens das sessões encerradas que têm os quatro contadores;
+  4. grava a execução em `execucao_retencao`: quando rodou, o fim da POC usado, quantas sessões receberam contadores e quantas mensagens foram apagadas.
+- **O que fica:** a sessão, com a nota e os contadores, os eventos de pausa e retomada, os metadados das respostas (`resposta_ia_meta`, com tokens e custo), os casos bloqueados, as sinalizações, que perdem só a referência à mensagem (`ON DELETE SET NULL`) e guardam a cópia dos textos, e as versões dos cenários.
+- **Sessões abertas:** as mensagens de uma sessão em andamento ou pausada ficam até ela ser encerrada; a execução seguinte as apaga. O job não encerra sessão nenhuma.
+- **Registro (RNF-15):** antes do prazo, ou sem a data, o job não grava nada. Depois do prazo, toda execução é registrada, mesmo sem nada a apagar. Se a execução falhar, nada é apagado nem registrado, o erro vai para o log, e a do dia seguinte tenta de novo.
+- **Agendamento:** o `@EnableScheduling` fica na `LabSimulacoesApplication`, e cada tarefa agendada é um bean ligado pela própria propriedade (`AgendaDaRetencao`, `AgendaDaVerificacao`).
+- **Backups:** os backups da VM ainda têm as conversas por até `BACKUP_RETENCAO_DIAS` depois da exclusão (veja `docs/operacao/hospedagem.md`).
 
 ### Bloqueio de dados pessoais
 

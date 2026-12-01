@@ -26,10 +26,10 @@ import org.springframework.transaction.annotation.Transactional;
  * Critério de aceite da RF-23: a sinalização continua completa depois da exclusão das conversas (RN-33,
  * Stack, seção 6).
  *
- * <p>O job de retenção ainda não existe (RNF-15), então o teste faz o que ele faria, no pior caso: apaga
- * as mensagens, os eventos da sessão, a própria sessão e os metadados da resposta. A sessão do teste não
- * tem caso bloqueado, cuja referência à sessão impediria apagá-la. Textos inventados; o teste desfaz o que
- * gravou.
+ * <p>O job de retenção (RNF-15) apaga só as mensagens, e o {@code RetencaoAposOPrazoTest}, em Sessões, confere a
+ * sinalização depois dele. Aqui fica o pior caso, para uma retenção mais ampla no futuro: o teste apaga as
+ * mensagens, os eventos da sessão, a própria sessão e os metadados da resposta. A sessão do teste não tem caso
+ * bloqueado, cuja referência à sessão impediria apagá-la. Textos inventados; o teste desfaz o que gravou.
  */
 @SpringBootTest
 @Import(InfraestruturaDeTeste.class)
