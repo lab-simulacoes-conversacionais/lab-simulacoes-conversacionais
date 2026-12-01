@@ -244,6 +244,28 @@ class QuizSugeridoPelaIaTest {
         semQuiz.exigirSugestaoDeQuiz(PROFESSORA);
     }
 
+    /** Uma aba aberta antes da sugestão salva o texto sem apagar o quiz gravado depois, nem a marca dele. */
+    @Test
+    void salvarSemOQuizMantemOQuizGravadoEAMarca() {
+        Cenario sugerido = rascunhoSemQuiz().comQuizSugerido(PROFESSORA, quizSugerido());
+        var textoNovo = new ConteudoDoCenario("Título da outra aba", conteudoSemQuiz().roteiro(),
+                conteudoSemQuiz().curriculo(), conteudoSemQuiz().faixaEtaria(), conteudoSemQuiz().duracaoPrevistaMin());
+
+        Cenario salvo = sugerido.alterarRascunhoMantendoQuiz(textoNovo);
+
+        assertThat(salvo.versao().conteudo().titulo()).isEqualTo("Título da outra aba");
+        assertThat(salvo.versao().conteudo().quiz()).isEqualTo(sugerido.versao().conteudo().quiz());
+        assertThat(salvo.versao().conteudo().quiz().sugeridoPorIa()).isTrue();
+    }
+
+    @Test
+    void salvarSemOQuizForaDoRascunhoERecusado() {
+        Cenario emCuradoria = rascunhoSemQuiz().comQuizSugerido(PROFESSORA, quizSugerido()).enviarACuradoria(PROFESSORA);
+
+        assertThatThrownBy(() -> emCuradoria.alterarRascunhoMantendoQuiz(conteudoSemQuiz()))
+                .isInstanceOf(CenarioForaDeRascunho.class);
+    }
+
     @Test
     void quizDoAutorContinuaSemMarca() {
         Cenario rascunho = rascunhoSemQuiz();

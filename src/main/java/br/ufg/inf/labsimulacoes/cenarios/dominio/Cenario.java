@@ -80,6 +80,15 @@ public record Cenario(
     }
 
     /**
+     * Como {@link #alterarRascunho}, mantendo o quiz gravado, para o formulário que não traz o quiz. Até a
+     * tela do quiz (#53), o editor só devolve as questões que carregou: uma aba aberta antes de o quiz
+     * existir apagaria, ao salvar, o quiz gravado depois, como o sugerido pela IA (RF-27, RN-04).
+     */
+    public Cenario alterarRascunhoMantendoQuiz(ConteudoDoCenario conteudo) {
+        return alterarRascunho(conteudo.comQuiz(versao.conteudo().quiz()));
+    }
+
+    /**
      * RF-27, RN-04: confere se o rascunho pode receber o quiz sugerido pela IA. Quem chama confere antes de
      * chamar a IA, para um pedido recusado não gastar tokens.
      *
