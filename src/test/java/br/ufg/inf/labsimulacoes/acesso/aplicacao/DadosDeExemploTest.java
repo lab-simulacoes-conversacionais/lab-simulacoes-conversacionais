@@ -129,6 +129,20 @@ class DadosDeExemploTest {
                 .run(aplicacao -> assertThat(aplicacao).doesNotHaveBean(DadosDeExemplo.class));
     }
 
+    /**
+     * Fora do Docker, vem desligado: uma VM que suba sem o perfil prod cai no local e não pode ganhar um
+     * administrador com a senha do repositório.
+     */
+    @Test
+    void foraDoDockerVemDesligado() throws Exception {
+        var propriedades = new Properties();
+        try (var arquivo = getClass().getResourceAsStream("/application-local.properties")) {
+            propriedades.load(arquivo);
+        }
+
+        assertThat(propriedades.getProperty("lab.dados-de-exemplo.ativo")).isEqualTo("${DADOS_EXEMPLO:false}");
+    }
+
     /** Os testes de integração contam com o banco sem os dados de exemplo. */
     @Test
     void testesDesligamOsDadosDeExemplo() throws Exception {

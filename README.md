@@ -18,7 +18,7 @@ Para parar, use `docker compose down`. Para apagar também os dados do banco, us
 
 ### Dados de exemplo
 
-No perfil `local`, a aplicação cria ao subir usuários e turmas de exemplo, para testar sem cadastrar nada antes. Todos usam a senha `lab-local-2026`:
+Com `docker compose up`, a aplicação cria ao subir usuários e turmas de exemplo, para testar sem cadastrar nada antes. Fora do Docker, ligue com `DADOS_EXEMPLO=true` (por exemplo, `DADOS_EXEMPLO=true ./mvnw spring-boot:run`). Todos usam a senha `lab-local-2026`:
 
 | E-mail | Perfis |
 | --- | --- |
@@ -31,8 +31,8 @@ No perfil `local`, a aplicação cria ao subir usuários e turmas de exemplo, pa
 As turmas são da "Escola de Exemplo": 6º ano A (matutino), 8º ano A (matutino), 8º ano B (vespertino) e 9º ano A (vespertino).
 
 - **Só o que falta:** cada subida cria só os usuários e as turmas que ainda não existem, pelo e-mail e pela identificação da turma. O que você alterar não é desfeito. Para voltar ao começo, apague o banco com `docker compose down -v`.
-- **Só na máquina de cada pessoa:** o `DadosDeExemplo` existe só no perfil `local` e nunca roda no `prod`. A senha é conhecida de todos e não protege nada; por isso é a única que fica no repositório.
-- **Como mudar:** `DADOS_EXEMPLO=false` desliga a criação e `DADOS_EXEMPLO_SENHA` troca a senha dos usuários criados daí em diante. Os testes desligam os dados de exemplo e criam os próprios.
+- **Só na máquina de cada pessoa:** o `DadosDeExemplo` existe só no perfil `local`, nunca roda no `prod` e vem desligado por padrão. Só o `docker-compose.yml` o liga. Assim, uma VM que suba sem `SPRING_PROFILES_ACTIVE=prod` cai no perfil `local`, mas não ganha um administrador com senha conhecida. A senha é conhecida de todos e não protege nada; por isso é a única que fica no repositório.
+- **Como mudar:** `DADOS_EXEMPLO` liga (`true`) ou desliga (`false`) a criação, e `DADOS_EXEMPLO_SENHA` troca a senha dos usuários criados daí em diante. No Docker, o padrão é `true`; fora dele, `false`. Os testes desligam os dados de exemplo e criam os próprios.
 - **Log:** cada usuário criado gera uma linha `ALTERAR_PERFIS` no log de auditoria, como no cadastro pelo administrador (RN-35).
 
 ### Desenvolvendo fora do Docker
