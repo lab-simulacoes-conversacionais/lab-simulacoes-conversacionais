@@ -67,6 +67,17 @@ public class AutoriaDeCenarios {
         return cenarios.salvar(cenario.alterarRascunho(conteudo));
     }
 
+    /**
+     * Como {@link #alterarRascunho}, mantendo o quiz gravado: para o editor que não traz o quiz, como a aba
+     * aberta antes de a IA sugerir o quiz (RF-27, RN-04).
+     */
+    @Transactional
+    public Cenario alterarRascunhoMantendoQuiz(long id, ConteudoDoCenario conteudo) {
+        Cenario cenario = doAutorParaAlterar(id);
+        exigirHabilidadesDoCatalogo(conteudo);
+        return cenarios.salvar(cenario.alterarRascunhoMantendoQuiz(conteudo));
+    }
+
     private Cenario doAutorParaAlterar(long id) {
         Cenario cenario = cenarios.buscarParaAlterar(id).orElseThrow(() -> new CenarioNaoEncontrado(id));
         if (!cenario.temAutor(usuarioLogado.id())) {

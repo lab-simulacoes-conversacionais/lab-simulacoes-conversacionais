@@ -125,6 +125,22 @@ class QuizSugeridoPelaTelaTest {
         assertThat(autora.get("/cenarios/" + id + "/editar").body()).contains(AVISO_DO_QUIZ);
     }
 
+    /** Uma aba aberta antes da sugestão não tem o quiz: salvar por ela grava o texto e mantém o quiz e a marca. */
+    @Test
+    void salvarPorUmaAbaSemOQuizNaoApagaOQuizSugerido() throws Exception {
+        var autora = logado(novoUsuario(Perfil.PROFESSOR));
+        String titulo = titulo("Navegações");
+        long id = rascunho(autora, semQuiz(titulo));
+        autora.postForm("/cenarios/" + id + "/quiz/sugestao", "");
+
+        autora.postForm("/cenarios/" + id, semQuiz(titulo).replace(cod("Lisboa, século XV"), cod("Sagres, século XV")));
+
+        assertThat(autora.get("/cenarios/" + id + "/editar").body())
+                .contains("Sagres, século XV")
+                .contains("O quiz tem 4 questões.")
+                .contains(AVISO_DO_QUIZ);
+    }
+
     /** RN-04: o editor que volta com um erro de validação continua lembrando de conferir o quiz da IA. */
     @Test
     void erroAoSalvarMantemOAvisoDoQuiz() throws Exception {

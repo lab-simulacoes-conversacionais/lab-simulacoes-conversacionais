@@ -92,6 +92,14 @@ record FormularioDoCenario(
     }
 
     /**
+     * Se o formulário traz alguma questão do quiz. Até a tela do quiz (#53), o editor só devolve as questões
+     * que carregou, então o formulário sem nenhuma não apaga o quiz gravado.
+     */
+    boolean trazQuiz() {
+        return quiz.stream().anyMatch(questao -> !questao.emBranco());
+    }
+
+    /**
      * O que ainda falta para ir à curadoria, na ordem das etapas do editor (RN-02, RN-03 e, com a exigência
      * ligada, RN-26). O título entra aqui também, porque o domínio já o exige no rascunho. Uma questão do
      * quiz incompleta entra sempre, porque o rascunho com ela não seria gravado.

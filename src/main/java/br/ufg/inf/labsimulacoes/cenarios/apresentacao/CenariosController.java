@@ -50,7 +50,9 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
  * <p>As rotas /cenarios/** exigem o perfil Professor ou Curador na configuração de segurança, e os
  * casos de uso conferem de novo. Só o autor edita o próprio rascunho.
  *
- * <p>Salvar grava o rascunho, que pode estar incompleto. Enviar grava e, em seguida, envia à curadoria:
+ * <p>Salvar grava o rascunho, que pode estar incompleto. O formulário sem nenhuma questão mantém o quiz
+ * gravado: até a tela do quiz (#53), ele só devolve as questões que carregou, e uma aba aberta antes da
+ * sugestão do quiz pela IA o apagaria. Enviar grava e, em seguida, envia à curadoria:
  * se faltar algo, o rascunho fica salvo e a tela mostra o que falta. A lista "Pronto para curadoria?"
  * é atualizada pelo HTMX enquanto o autor digita, sem gravar nada.
  *
@@ -181,7 +183,10 @@ class CenariosController {
             RedirectAttributes mensagens) {
         Cenario alterado;
         try {
-            alterado = autoria.alterarRascunho(id, formulario.paraConteudo());
+            ConteudoDoCenario conteudo = formulario.paraConteudo();
+            alterado = formulario.trazQuiz()
+                    ? autoria.alterarRascunho(id, conteudo)
+                    : autoria.alterarRascunhoMantendoQuiz(id, conteudo);
         } catch (IllegalArgumentException | HabilidadesForaDoCatalogo erro) {
             // As marcas da IA vêm do que está gravado: o formulário não as traz (RN-04).
             Cenario gravado = autoria.buscar(id);

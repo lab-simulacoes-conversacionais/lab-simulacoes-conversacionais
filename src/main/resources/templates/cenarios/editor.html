@@ -176,7 +176,8 @@
         </div>
         <!--
           Quiz (RF-27, RN-26). Enquanto a tela de cadastro do quiz não chega, as questões já gravadas voltam
-          como estão a cada envio, para salvar o rascunho não apagar o quiz.
+          como estão a cada envio, para salvar o rascunho não apagar o quiz. O envio sem nenhuma questão
+          mantém o quiz gravado, como o que a IA sugeriu depois que esta página abriu.
         -->
         <div id="quiz" th:if="${!formulario.quiz.isEmpty()}">
           <th:block th:each="questao, q : ${formulario.quiz}">
