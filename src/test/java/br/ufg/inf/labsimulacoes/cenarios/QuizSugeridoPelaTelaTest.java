@@ -17,6 +17,8 @@ import br.ufg.inf.labsimulacoes.ia.AdaptadorDeIa;
 import br.ufg.inf.labsimulacoes.ia.FalhaNoProvedorDeIa;
 import br.ufg.inf.labsimulacoes.ia.QuestaoSugerida;
 import br.ufg.inf.labsimulacoes.ia.QuizSugerido;
+import br.ufg.inf.labsimulacoes.ia.RoteiroSugerido;
+import br.ufg.inf.labsimulacoes.ia.SugestaoDeCenario;
 import br.ufg.inf.labsimulacoes.ia.SugestaoDeQuiz;
 import java.io.IOException;
 import java.util.List;
@@ -215,6 +217,31 @@ class QuizSugeridoPelaTelaTest {
                 .contains(AVISO_DO_QUIZ)
                 .contains("Confira as questões e as alternativas corretas com as fontes")
                 .doesNotContain("Rascunho sugerido por IA");
+    }
+
+    /** RN-04: num cenário sugerido com o quiz (RF-07), o curador vê os dois avisos, o do roteiro e o do quiz. */
+    @Test
+    void curadorVeOAvisoDoQuizNoCenarioSugeridoPelaIa() throws Exception {
+        when(adaptador.sugerirCenario(any())).thenAnswer(chamada -> new SugestaoDeCenario(new RoteiroSugerido(
+                "Navegações", "Navegador português", "Conta a viagem", "Lisboa, século XV",
+                List.of("Compreender as grandes navegações"), List.of("Não inventar fatos"),
+                List.of("Livro didático da rede"), List.of(), "13 a 14 anos", 15), metadados()));
+        var autora = logado(novoUsuario(Perfil.PROFESSOR));
+        var sugerido = ID_NO_EDITOR.matcher(local(autora.postForm("/cenarios/sugestao",
+                "tema=" + cod("As grandes navegações") + "&componente=" + cod("História") + "&ano=8&habilidades="
+                        + HABILIDADE)));
+        assertThat(sugerido.find()).as("rascunho sugerido").isTrue();
+        long id = Long.parseLong(sugerido.group(1));
+        autora.get("/cenarios/" + id + "/editar");
+        assertThat(local(autora.postForm("/cenarios/" + id, semQuiz() + quizNoFormulario() + "&acao=enviar")))
+                .endsWith("/cenarios/enviado");
+
+        var revisao = logado(novoUsuario(Perfil.CURADOR)).get("/curadoria?cenario=" + id).body();
+
+        assertThat(revisao)
+                .contains("Rascunho sugerido por IA")
+                .contains(AVISO_DO_QUIZ)
+                .contains("Confira as questões e as alternativas corretas com as fontes");
     }
 
     // ---------------------------------------------------------------------------------------------

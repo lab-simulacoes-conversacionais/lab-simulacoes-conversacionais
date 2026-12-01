@@ -81,8 +81,11 @@
         </div>
       </div>
 
-      <!-- RN-04: o quiz sugerido pela IA tem marca própria, também num cenário criado do zero. -->
-      <div class="ai-callout" th:if="${quizSugeridoPorIa and !sugeridoPorIa}" role="note">
+      <!--
+        RN-04: o quiz sugerido pela IA tem marca própria, num cenário criado do zero ou sugerido: o aviso do
+        cenário fala dos fatos do roteiro, e este, das alternativas corretas.
+      -->
+      <div class="ai-callout" th:if="${quizSugeridoPorIa}" role="note">
         <span aria-hidden="true">✦</span>
         <div>
           <strong>Quiz sugerido por IA</strong>
