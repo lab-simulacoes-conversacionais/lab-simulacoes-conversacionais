@@ -1,6 +1,7 @@
 package br.ufg.inf.labsimulacoes.ia.dominio;
 
 import br.ufg.inf.labsimulacoes.ia.PedidoDeFala;
+import br.ufg.inf.labsimulacoes.ia.PedidoDeQuiz;
 import br.ufg.inf.labsimulacoes.ia.PedidoDeSugestao;
 
 /**
@@ -12,4 +13,7 @@ public interface MontadorDePrompt {
     PromptMontado daFala(PedidoDeFala pedido);
 
     PromptMontado daSugestao(PedidoDeSugestao pedido);
+
+    /** O rascunho do cenário vai na mensagem de usuário, porque ainda não passou pela curadoria (RNF-09). */
+    PromptMontado doQuiz(PedidoDeQuiz pedido);
 }

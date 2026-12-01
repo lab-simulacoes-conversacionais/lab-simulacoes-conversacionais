@@ -114,6 +114,29 @@ class TiposDaPortaTest {
     }
 
     @Test
+    void pedidoDeQuizLimpaOsCamposDoRascunho() {
+        var pedido = new PedidoDeQuiz(" Voo ", " ", null, "História", 8, List.of(" Explicar ", " "),
+                List.of(" EF08HI03 "), null);
+
+        assertThat(pedido.titulo()).isEqualTo("Voo");
+        assertThat(pedido.personagem()).isNull();
+        assertThat(pedido.objetivos()).containsExactly("Explicar");
+        assertThat(pedido.habilidades()).containsExactly("EF08HI03");
+        assertThat(pedido.fontes()).isEmpty();
+    }
+
+    /** RN-26: cada questão avalia uma habilidade do cenário, então sem nenhuma não há quiz a sugerir. */
+    @Test
+    void pedidoDeQuizExigeTituloEHabilidade() {
+        assertThatThrownBy(() -> new PedidoDeQuiz(" ", null, null, null, null, null, List.of("EF08HI03"), null))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("título");
+        assertThatThrownBy(() -> new PedidoDeQuiz("Voo", null, null, null, null, null, List.of(" "), null))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("habilidade");
+    }
+
+    @Test
     void roteiroSugeridoAceitaCamposVazios() {
         var roteiro = new RoteiroSugerido(" ", null, null, null, null, null, null, List.of(" Por quê? "), null, 20);
 
