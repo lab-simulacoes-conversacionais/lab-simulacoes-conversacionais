@@ -7,6 +7,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import br.ufg.inf.labsimulacoes.InfraestruturaDeTeste;
 import br.ufg.inf.labsimulacoes.cenarios.TesteDoPersonagemFeito;
 import br.ufg.inf.labsimulacoes.cenarios.CenariosAprovados;
+import br.ufg.inf.labsimulacoes.cenarios.QuestaoAprovada;
 import br.ufg.inf.labsimulacoes.cenarios.VersaoAprovada;
 import br.ufg.inf.labsimulacoes.cenarios.dominio.Cenario;
 import br.ufg.inf.labsimulacoes.cenarios.dominio.CenarioForaDeCuradoria;
@@ -265,6 +266,10 @@ class CuradoriaDeCenariosTest {
         assertThat(vigente.habilidades()).containsExactly("EF08HI03");
         assertThat(vigente.duracaoPrevistaMin()).isEqualTo(20);
         assertThat(vigente.aprovadaEm()).isEqualTo(aprovado.versao().aprovacao().em());
+        // RF-28: o quiz vai para a sala com a versão, numerado a partir de 1, como a projeção mostra.
+        assertThat(vigente.quiz()).extracting(QuestaoAprovada::numero).containsExactly(1, 2, 3);
+        assertThat(vigente.quiz().get(0)).isEqualTo(new QuestaoAprovada(1, "Em que ano foi o voo do 14-bis?",
+                "EF08HI03", List.of("1906", "1890", "1920", "1945"), 0));
     }
 
     /** RN-08: a sessão busca a versão com que começou pelo id. */
