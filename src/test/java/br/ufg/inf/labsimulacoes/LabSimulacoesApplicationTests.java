@@ -35,5 +35,6 @@ class LabSimulacoesApplicationTests {
     void agendamentoLigadoSemAsTarefasAgendadas() {
         assertThat(contexto.getBeanNamesForType(ScheduledAnnotationBeanPostProcessor.class)).isNotEmpty();
         assertThat(contexto.containsBean("agendaDaVerificacao")).isFalse();
+        assertThat(contexto.containsBean("agendaDaRetencao")).isFalse();
     }
 }
