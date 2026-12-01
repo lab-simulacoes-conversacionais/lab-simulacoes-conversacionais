@@ -213,6 +213,18 @@ A sessão fica ligada ao professor, à turma e à versão aprovada vigente no in
   Na falha do provedor, o "Tentar de novo" troca só a resposta (`GET /sessoes/{id}/resposta-pendente`), sem recarregar a página. Se a conexão cair no envio de uma pergunta ou de um controle, a tela avisa, e a pergunta digitada continua no campo.
 - **Mensagens:** quem gravar mensagens (RF-16) precisa usar o horário da aplicação em `mensagem.criado_em`, porque o ponto de reinício também usa esse relógio.
 
+### Aplicação do quiz (RF-28)
+
+Depois da simulação, o professor projeta o quiz da versão do cenário com que a sessão começou (RN-08), a turma responde sem se identificar (mãos levantadas, cartões ou papel) e ele registra só a contagem por alternativa e o número de presentes (RN-27). Nenhum dado de estudante é gravado (RNF-01).
+
+- **Caso de uso:** a `AplicacaoDoQuiz` só aceita o perfil Professor e só a sessão de quem a conduz (RN-10). `quiz(sessaoId)` devolve as questões para projetar, numeradas a partir de 1, e o resultado já registrado, se houver. `registrar(sessaoId, resultado)` grava os presentes e as contagens.
+- **Regras:** `ResultadoDoQuiz` exige ao menos um presente e ao menos uma questão, sem repetir, com a contagem das 4 alternativas (zero vale). A soma das respostas de uma questão não passa dos presentes, e a recusa (`RespostasAlemDosPresentes`) aponta a questão. Uma questão que não chegou a ser aplicada fica de fora, para não se confundir com uma que ninguém respondeu.
+- **Quando:** em qualquer estado da sessão, inclusive encerrada, porque a contagem de papéis pode terminar depois da aula. Registrar de novo substitui o registro anterior inteiro, para corrigir uma contagem.
+- **Sem quiz:** se a versão da sessão foi aprovada sem quiz, o caso de uso recusa com `QuizIndisponivel`. A versão aprovada não muda; o quiz vem nas sessões iniciadas com a versão nova.
+- **Banco:** os presentes ficam em `sessao.presentes`, e as contagens em `resultado_quiz`, uma linha por alternativa, ligada à sessão e à `alternativa`, de onde as métricas sabem qual é a correta (RF-31). Um trigger só aceita alternativa do quiz da versão da sessão. A regra da soma fica no domínio e nos testes, como prevê a Stack: quem mudar `sessao.presentes` por outro caminho, como o registro de engajamento, precisa manter o RN-27, ou o resultado gravado deixa de ser lido. As contagens sobrevivem à exclusão das conversas (RN-33).
+- **API de Cenários:** a `VersaoAprovada` traz o quiz (`QuestaoAprovada`), com o enunciado, a habilidade, as alternativas e a correta.
+- **Tela:** a projeção do quiz e o formulário das contagens vêm com a #53.
+
 ### Bloqueio de dados pessoais
 
 Um texto digitado com padrão de dado pessoal não vai ao provedor (RF-21, RN-13, RNF-01).
