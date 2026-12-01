@@ -1,6 +1,7 @@
 package br.ufg.inf.labsimulacoes.sessoes.infraestrutura;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import br.ufg.inf.labsimulacoes.InfraestruturaDeTeste;
 import br.ufg.inf.labsimulacoes.sessoes.DadosDeSessao;
@@ -60,18 +61,21 @@ class ExclusaoDasConversasJdbcTest {
     }
 
     @Test
-    void listaSoAsEncerradasSemContadores() {
+    void listaAsEncerradasComConversaOuSemContadores() {
         long semContadores = encerradaSemContadores();
-        long comContadores = encerradaComContadores();
         long faltandoUm = encerradaSemContadores();
         jdbc.update("UPDATE sessao SET perguntas_turma = 1, respostas_ia = 1, duracao_efetiva_seg = 60 WHERE id = ?",
                 faltandoUm);
+        long comContadoresEConversa = encerradaComContadores();
+        conversa(comContadoresEConversa);
+        long jaSemConversa = encerradaComContadores();
         long emAndamento = aberta("EM_ANDAMENTO", null);
+        conversa(emAndamento);
         long pausada = aberta("PAUSADA", "MANUAL");
 
-        assertThat(exclusao.encerradasSemContadores())
-                .contains(semContadores, faltandoUm)
-                .doesNotContain(comContadores, emAndamento, pausada)
+        assertThat(exclusao.encerradasAConferir())
+                .contains(semContadores, faltandoUm, comContadoresEConversa)
+                .doesNotContain(jaSemConversa, emAndamento, pausada)
                 .isSorted();
     }
 
@@ -89,7 +93,7 @@ class ExclusaoDasConversasJdbcTest {
                 .containsEntry("respostas_ia", 3)
                 .containsEntry("duracao_efetiva_seg", 1500)
                 .containsEntry("tempo_pausa_seg", 300);
-        assertThat(exclusao.encerradasSemContadores()).doesNotContain(sessao);
+        assertThat(exclusao.encerradasAConferir()).doesNotContain(sessao);
     }
 
     /** Os quatro são regravados juntos, mesmo quando só um faltava. */
@@ -122,21 +126,31 @@ class ExclusaoDasConversasJdbcTest {
     }
 
     @Test
-    void apagaSoAsMensagensDasEncerradasComContadores() {
-        long comContadores = encerradaComContadores();
+    void apagaSoAsMensagensDaSessaoDada() {
+        long sessao = encerradaComContadores();
+        long outra = encerradaComContadores();
+        conversa(sessao);
+        conversa(outra);
+
+        assertThat(exclusao.apagarMensagens(sessao)).isEqualTo(2);
+
+        assertThat(mensagens(sessao)).isZero();
+        assertThat(mensagens(outra)).isEqualTo(2);
+    }
+
+    /** O banco confere de novo o que o domínio decidiu: as métricas não se perdem junto com as mensagens. */
+    @Test
+    void naoApagaDaSessaoAbertaNemDaSemContadores() {
         long semContadores = encerradaSemContadores();
         long emAndamento = aberta("EM_ANDAMENTO", null);
         long pausada = aberta("PAUSADA", "MANUAL");
-        for (long sessao : new long[] {comContadores, semContadores, emAndamento, pausada}) {
+        for (long sessao : new long[] {semContadores, emAndamento, pausada}) {
             conversa(sessao);
+
+            assertThat(exclusao.apagarMensagens(sessao)).isZero();
+
+            assertThat(mensagens(sessao)).isEqualTo(2);
         }
-
-        assertThat(exclusao.apagarMensagensDasEncerradas()).isGreaterThanOrEqualTo(2);
-
-        assertThat(mensagens(comContadores)).isZero();
-        assertThat(mensagens(semContadores)).isEqualTo(2);
-        assertThat(mensagens(emAndamento)).isEqualTo(2);
-        assertThat(mensagens(pausada)).isEqualTo(2);
     }
 
     /** A sessão, os eventos e os metadados da resposta continuam (RN-33). */
@@ -147,7 +161,7 @@ class ExclusaoDasConversasJdbcTest {
                 sessao, utc(INICIO.plusSeconds(60)));
         long meta = conversa(sessao);
 
-        exclusao.apagarMensagensDasEncerradas();
+        exclusao.apagarMensagens(sessao);
 
         assertThat(mensagens(sessao)).isZero();
         assertThat(contar("SELECT count(*) FROM sessao WHERE id = ?", sessao)).isOne();
@@ -159,18 +173,52 @@ class ExclusaoDasConversasJdbcTest {
     void registraAExecucao() {
         Instant agora = Instant.now().truncatedTo(ChronoUnit.MICROS);
 
-        exclusao.registrar(new ExecucaoDaRetencao(agora, LocalDate.of(2027, 6, 30), 3, 120));
+        exclusao.registrar(new ExecucaoDaRetencao(agora, LocalDate.of(2027, 6, 30), 3, 120, 1));
 
         Map<String, Object> linha = jdbc.queryForMap(
                 """
-                SELECT fim_da_poc, contadores_calculados, mensagens_apagadas, executada_em = ? AS no_momento_certo
+                SELECT fim_da_poc, contadores_calculados, mensagens_apagadas, sessoes_com_falha,
+                       executada_em = ? AS no_momento_certo
                 FROM execucao_retencao ORDER BY id DESC LIMIT 1""",
                 utc(agora));
         assertThat(linha)
                 .containsEntry("fim_da_poc", java.sql.Date.valueOf(LocalDate.of(2027, 6, 30)))
                 .containsEntry("contadores_calculados", 3)
                 .containsEntry("mensagens_apagadas", 120)
+                .containsEntry("sessoes_com_falha", 1)
                 .containsEntry("no_momento_certo", true);
+    }
+
+    /**
+     * O que o trabalho gravou antes de falhar é desfeito; o que veio antes do savepoint fica. A falha chega traduzida
+     * pelo {@code @Repository}, com a mesma mensagem.
+     */
+    @Test
+    void savepointDesfazSoOQueOTrabalhoGravou() {
+        long antes = encerradaSemContadores();
+        long durante = encerradaSemContadores();
+
+        assertThatThrownBy(() -> exclusao.isolado(() -> {
+                    exclusao.completarContadores(durante, CONTADORES);
+                    throw new IllegalStateException("falhou no meio");
+                }))
+                .hasMessageContaining("falhou no meio");
+
+        assertThat(contadores(durante)).containsEntry("perguntas_turma", null);
+        assertThat(contar("SELECT count(*) FROM sessao WHERE id = ?", antes)).isOne();
+    }
+
+    /** Um erro do banco no trabalho não estraga a transação: as sessões seguintes ainda são gravadas. */
+    @Test
+    void erroDoBancoNoSavepointNaoEstragaATransacao() {
+        long sessao = encerradaSemContadores();
+
+        assertThatThrownBy(() -> exclusao.isolado(() -> jdbc.update("UPDATE sessao SET status = 'INVALIDO' WHERE id = ?",
+                        sessao)))
+                .isInstanceOf(RuntimeException.class);
+
+        assertThat(exclusao.isolado(() -> exclusao.completarContadores(sessao, CONTADORES))).isTrue();
+        assertThat(contadores(sessao)).containsEntry("perguntas_turma", 4);
     }
 
     /** A trava fica com a transação do teste; outra conexão não a consegue até o fim dela. */

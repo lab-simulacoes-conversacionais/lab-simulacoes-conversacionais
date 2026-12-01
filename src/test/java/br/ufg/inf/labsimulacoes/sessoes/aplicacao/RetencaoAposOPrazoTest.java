@@ -192,19 +192,65 @@ class RetencaoAposOPrazoTest {
         ExecucaoDaRetencao segunda = retencao.executar(AGORA.plusSeconds(60), VENCIDO).orElseThrow();
 
         assertThat(primeira.mensagensApagadas()).isGreaterThanOrEqualTo(5);
-        assertThat(segunda).isEqualTo(new ExecucaoDaRetencao(AGORA.plusSeconds(60), VENCIDO.fimDaPoc(), 0, 0));
+        assertThat(segunda).isEqualTo(new ExecucaoDaRetencao(AGORA.plusSeconds(60), VENCIDO.fimDaPoc(), 0, 0, 0));
         assertThat(jdbc.queryForList(
                         """
-                        SELECT fim_da_poc, contadores_calculados, mensagens_apagadas FROM execucao_retencao
+                        SELECT fim_da_poc, contadores_calculados, mensagens_apagadas, sessoes_com_falha
+                        FROM execucao_retencao
                         WHERE executada_em IN (?, ?) ORDER BY executada_em""",
                         utc(AGORA), utc(AGORA.plusSeconds(60))))
                 .containsExactly(
                         Map.of("fim_da_poc", java.sql.Date.valueOf(VENCIDO.fimDaPoc()),
                                 "contadores_calculados", primeira.contadoresCalculados(),
-                                "mensagens_apagadas", primeira.mensagensApagadas()),
+                                "mensagens_apagadas", primeira.mensagensApagadas(),
+                                "sessoes_com_falha", 0),
                         Map.of("fim_da_poc", java.sql.Date.valueOf(VENCIDO.fimDaPoc()),
                                 "contadores_calculados", 0,
-                                "mensagens_apagadas", 0));
+                                "mensagens_apagadas", 0,
+                                "sessoes_com_falha", 0));
+    }
+
+    /**
+     * Uma sessão com dados que a conta dos contadores não aceita, como mais de 68 anos de duração, fica como estava,
+     * com as mensagens, e a falha entra no registro; as conversas das outras são apagadas do mesmo jeito.
+     */
+    @Test
+    void falhaNumaSessaoNaoImpedeAsOutras() {
+        long comDadoRuim = encerrada(Instant.parse("1950-01-01T12:00:00Z"), INICIO);
+        dados.mensagem(comDadoRuim, "TURMA", "Quem inventou o avião?", INICIO.minusSeconds(60));
+
+        ExecucaoDaRetencao execucao = retencao.executar(AGORA, VENCIDO).orElseThrow();
+
+        assertThat(execucao.sessoesComFalha()).isGreaterThanOrEqualTo(1);
+        assertThat(mensagens(comDadoRuim)).isOne();
+        assertThat(registro(comDadoRuim)).containsEntry("perguntas_turma", null);
+        assertThat(mensagens(comRegistro)).isZero();
+        assertThat(mensagens(semContadores)).isZero();
+        assertThat(jdbc.queryForObject(
+                        "SELECT sessoes_com_falha FROM execucao_retencao WHERE executada_em = ?", Integer.class,
+                        utc(AGORA)))
+                .isEqualTo(execucao.sessoesComFalha());
+    }
+
+    /**
+     * Uma resposta da IA ainda pode chegar à sessão encerrada há pouco; a conversa dela fica até a sessão estar sem
+     * registro há mais de {@code sessoes.retencao.sem-atividade}, e os contadores continuam valendo.
+     */
+    @Test
+    void encerradaHaPoucoFicaComAConversa() {
+        long recente = encerrada(AGORA.minus(Duration.ofMinutes(30)), AGORA.minus(Duration.ofMinutes(5)));
+        jdbc.update(
+                """
+                UPDATE sessao SET perguntas_turma = 1, respostas_ia = 0, duracao_efetiva_seg = 1500, tempo_pausa_seg = 0
+                WHERE id = ?""",
+                recente);
+        dados.mensagem(recente, "TURMA", "Você voou de novo?", AGORA.minus(Duration.ofMinutes(6)));
+
+        retencao.executar(AGORA, VENCIDO).orElseThrow();
+        assertThat(mensagens(recente)).isOne();
+
+        retencao.executar(AGORA.plus(Duration.ofHours(7)), VENCIDO).orElseThrow();
+        assertThat(mensagens(recente)).isZero();
     }
 
     /** Antes do prazo, nada é apagado nem registrado. */

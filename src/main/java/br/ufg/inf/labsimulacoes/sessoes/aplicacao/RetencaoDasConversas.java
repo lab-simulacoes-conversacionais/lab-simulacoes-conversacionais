@@ -2,10 +2,7 @@ package br.ufg.inf.labsimulacoes.sessoes.aplicacao;
 
 import br.ufg.inf.labsimulacoes.sessoes.dominio.ExclusaoDasConversas;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.ExecucaoDaRetencao;
-import br.ufg.inf.labsimulacoes.sessoes.dominio.HistoricoDaSessao;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.PrazoDeRetencao;
-import br.ufg.inf.labsimulacoes.sessoes.dominio.RegistroDoEncerramento;
-import br.ufg.inf.labsimulacoes.sessoes.dominio.Sessoes;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -27,15 +24,16 @@ import org.springframework.transaction.annotation.Transactional;
  *
  * <ol>
  *   <li>trava a retenção, para duas instâncias não rodarem juntas;
- *   <li>calcula os contadores das sessões encerradas que estão sem eles, como as encerradas antes do RF-29, a partir
- *       das mensagens e dos eventos, que ainda existem (Stack, seção 6);
- *   <li>apaga as mensagens das sessões encerradas. As das sessões abertas ficam até elas serem encerradas e uma
- *       execução seguinte as apagar;
+ *   <li>confere cada sessão encerrada com mensagens ou sem os contadores ({@link RetencaoDaSessao}): calcula os
+ *       contadores que faltam, como os das encerradas antes do RF-29, a partir das mensagens e dos eventos, que ainda
+ *       existem (Stack, seção 6), e apaga as mensagens quando o domínio libera. As das sessões abertas ficam até elas
+ *       serem encerradas e uma execução seguinte as apagar;
  *   <li>registra a execução em execucao_retencao, mesmo sem nada a apagar.
  * </ol>
  *
  * <p>A sessão, com a nota e os contadores, os eventos, os metadados das respostas, as sinalizações e as versões dos
- * cenários continuam. Se algo falhar, nada é apagado nem registrado, e a próxima execução tenta de novo.
+ * cenários continuam. Se uma sessão falhar, ela fica como estava, o erro vai para o log, a falha entra na contagem da
+ * execução, e as outras seguem; a próxima execução tenta de novo. Se o resto falhar, nada é apagado nem registrado.
  */
 @Component
 class RetencaoDasConversas {
@@ -43,7 +41,7 @@ class RetencaoDasConversas {
     private static final Logger LOG = LoggerFactory.getLogger(RetencaoDasConversas.class);
 
     private final ExclusaoDasConversas exclusao;
-    private final Sessoes sessoes;
+    private final RetencaoDaSessao porSessao;
     private final Optional<PrazoDeRetencao> prazo;
 
     /**
@@ -53,11 +51,11 @@ class RetencaoDasConversas {
      */
     RetencaoDasConversas(
             ExclusaoDasConversas exclusao,
-            Sessoes sessoes,
+            RetencaoDaSessao porSessao,
             @Value("${sessoes.retencao.fim-da-poc}") String fimDaPoc,
             @Value("${sessoes.retencao.fuso}") ZoneId fuso) {
         this.exclusao = exclusao;
-        this.sessoes = sessoes;
+        this.porSessao = porSessao;
         this.prazo = prazo(fimDaPoc, fuso);
     }
 
@@ -89,24 +87,25 @@ class RetencaoDasConversas {
             return Optional.empty();
         }
         int calculados = 0;
-        for (long sessaoId : exclusao.encerradasSemContadores()) {
-            if (exclusao.completarContadores(sessaoId, contadoresRefeitos(sessaoId))) {
-                calculados++;
+        int apagadas = 0;
+        int falhas = 0;
+        for (long sessaoId : exclusao.encerradasAConferir()) {
+            try {
+                RetencaoDaSessao.Desfecho desfecho = exclusao.isolado(() -> porSessao.conferir(sessaoId, agora));
+                calculados += desfecho.contadoresCalculados() ? 1 : 0;
+                apagadas += desfecho.mensagensApagadas();
+            } catch (RuntimeException e) {
+                falhas++;
+                LOG.error("Retenção das conversas (RN-33): a sessão {} ficou como estava e volta na próxima execução",
+                        sessaoId, e);
             }
         }
-        int apagadas = exclusao.apagarMensagensDasEncerradas();
-        ExecucaoDaRetencao execucao = new ExecucaoDaRetencao(agora, vigente.fimDaPoc(), calculados, apagadas);
+        ExecucaoDaRetencao execucao =
+                new ExecucaoDaRetencao(agora, vigente.fimDaPoc(), calculados, apagadas, falhas);
         exclusao.registrar(execucao);
-        LOG.info("Retenção das conversas (RN-33): {} mensagens apagadas, contadores calculados em {} sessões",
-                apagadas, calculados);
+        LOG.info("Retenção das conversas (RN-33): {} mensagens apagadas, contadores calculados em {} sessões, {} "
+                        + "sessões com falha", apagadas, calculados, falhas);
         return Optional.of(execucao);
-    }
-
-    private RegistroDoEncerramento contadoresRefeitos(long sessaoId) {
-        // Só as perguntas e os eventos entram na conta; nenhuma mensagem precisa ser lida.
-        HistoricoDaSessao historico = sessoes.historico(sessaoId, 0)
-                .orElseThrow(() -> new IllegalStateException("A sessão " + sessaoId + " sumiu durante a retenção"));
-        return RegistroDoEncerramento.refazer(historico, sessoes.contarRespostasDaIa(sessaoId));
     }
 
     private static Optional<PrazoDeRetencao> prazo(String fimDaPoc, ZoneId fuso) {

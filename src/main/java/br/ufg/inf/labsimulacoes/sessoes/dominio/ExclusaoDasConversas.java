@@ -1,6 +1,7 @@
 package br.ufg.inf.labsimulacoes.sessoes.dominio;
 
 import java.util.List;
+import java.util.function.Supplier;
 
 /**
  * Porta da retenção das conversas no PostgreSQL (RN-33, RNF-15). Só as mensagens são apagadas: a sessão, com os
@@ -20,8 +21,21 @@ public interface ExclusaoDasConversas {
      */
     boolean travarExecucao();
 
-    /** Ids das sessões encerradas sem algum dos contadores do RF-29, como as encerradas antes dele; em ordem de id. */
-    List<Long> encerradasSemContadores();
+    /**
+     * Roda o trabalho de uma sessão num savepoint da transação da retenção. Se ele lançar uma exceção, só o que ele
+     * gravou é desfeito, a transação continua usável para as outras sessões, e a exceção segue para quem chamou,
+     * possivelmente traduzida para uma exceção de acesso a dados, como as outras desta porta.
+     *
+     * @return o que o trabalho devolveu
+     * @throws RuntimeException fora de uma transação
+     */
+    <T> T isolado(Supplier<T> trabalho);
+
+    /**
+     * Ids das sessões encerradas que a retenção ainda precisa conferir: as que têm mensagens e as que estão sem algum
+     * dos contadores do RF-29, como as encerradas antes dele; em ordem de id.
+     */
+    List<Long> encerradasAConferir();
 
     /**
      * Grava os quatro contadores juntos na sessão encerrada que está sem algum deles. A nota da participação não muda.
@@ -31,12 +45,12 @@ public interface ExclusaoDasConversas {
     boolean completarContadores(long sessaoId, RegistroDoEncerramento registro);
 
     /**
-     * Apaga as mensagens das sessões encerradas que têm os quatro contadores. As das sessões abertas ficam até elas
-     * serem encerradas, e as de uma encerrada ainda sem contadores, até eles serem calculados.
+     * Apaga as mensagens da sessão que {@link Sessao#conversaPodeSerApagada} liberou. O banco confere de novo que ela
+     * está encerrada e com os quatro contadores, para as métricas nunca se perderem junto com as mensagens.
      *
-     * @return quantas mensagens foram apagadas
+     * @return quantas mensagens foram apagadas; zero se a sessão estiver aberta ou sem algum contador
      */
-    int apagarMensagensDasEncerradas();
+    int apagarMensagens(long sessaoId);
 
     /** RNF-15: grava a execução em execucao_retencao. */
     void registrar(ExecucaoDaRetencao execucao);
