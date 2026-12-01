@@ -63,6 +63,11 @@ public record ConteudoDoCenario(
 
     /** O que ainda falta para ir à curadoria (RN-02, RN-03, RN-26). Vazio quando o conteúdo está completo. */
     public List<PendenciaDoCenario> pendencias() {
-        return PendenciaDoCenario.de(this);
+        return pendencias(ExigenciaDoQuiz.OBRIGATORIO);
+    }
+
+    /** Como {@link #pendencias()}, com as do quiz só se ele for exigido. */
+    public List<PendenciaDoCenario> pendencias(ExigenciaDoQuiz exigencia) {
+        return exigencia.aplicar(PendenciaDoCenario.de(this));
     }
 }

@@ -113,6 +113,28 @@ class CuradoriaDoCenarioTest {
                 .hasMessageStartingWith("O cenário não pode ir à curadoria");
     }
 
+    /** Com a exigência desligada, até a tela do quiz existir, o cenário sem quiz segue o fluxo de antes. */
+    @Test
+    void semAExigenciaOCenarioSemQuizVaiACuradoriaEEAprovado() {
+        var cenario = Cenario.novo(AUTOR, ConteudosDeTeste.completo().comQuiz(QuizDoCenario.vazio()));
+
+        Cenario aprovado = cenario.enviarACuradoria(AUTOR, ExigenciaDoQuiz.DESLIGADA)
+                .aprovar(CURADORA, ConteudosDeTeste.CONFERIDA, AGORA, ExigenciaDoQuiz.DESLIGADA);
+
+        assertThat(aprovado.status()).isEqualTo(StatusDoCenario.APROVADO);
+    }
+
+    /** Desligar o quiz não afrouxa o RN-02 nem o RN-03. */
+    @Test
+    void semAExigenciaDoQuizORestoDoConteudoContinuaExigido() {
+        var cenario = Cenario.novo(AUTOR, ConteudosDeTeste.soComTitulo());
+
+        assertThatThrownBy(() -> cenario.enviarACuradoria(AUTOR, ExigenciaDoQuiz.DESLIGADA))
+                .isInstanceOfSatisfying(CenarioIncompleto.class, incompleto -> assertThat(incompleto.pendencias())
+                        .isNotEmpty()
+                        .noneMatch(PendenciaDoCenario::doQuiz));
+    }
+
     @Test
     void aprovadoNaoEAprovadoDeNovo() {
         Cenario aprovado = emCuradoria().aprovar(CURADORA, ConteudosDeTeste.CONFERIDA, AGORA);

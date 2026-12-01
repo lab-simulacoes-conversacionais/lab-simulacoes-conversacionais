@@ -207,6 +207,36 @@ class QuizDoCenarioTest {
     }
 
     @Test
+    void exigenciaDesligadaTiraSoAsPendenciasDoQuiz() {
+        var fora = new QuestaoDoQuiz("Quando chegou a família real?", "EF08HI01", ALTERNATIVAS, 0);
+        var semQuiz = ConteudosDeTeste.completo().comQuiz(QuizDoCenario.vazio());
+        var foraDasHabilidades = ConteudosDeTeste.completo().comQuiz(new QuizDoCenario(List.of(
+                QUIZ.questoes().get(0), QUIZ.questoes().get(1), fora)));
+
+        assertThat(semQuiz.pendencias(ExigenciaDoQuiz.DESLIGADA)).isEmpty();
+        assertThat(foraDasHabilidades.pendencias(ExigenciaDoQuiz.DESLIGADA)).isEmpty();
+        assertThat(ConteudosDeTeste.soComTitulo().pendencias(ExigenciaDoQuiz.DESLIGADA))
+                .containsExactlyInAnyOrderElementsOf(ConteudosDeTeste.soComTitulo().pendencias().stream()
+                        .filter(pendencia -> pendencia != PendenciaDoCenario.QUIZ)
+                        .toList());
+    }
+
+    @Test
+    void exigenciaObrigatoriaEAPadraoDoConteudo() {
+        var semQuiz = ConteudosDeTeste.completo().comQuiz(QuizDoCenario.vazio());
+
+        assertThat(semQuiz.pendencias()).isEqualTo(semQuiz.pendencias(ExigenciaDoQuiz.OBRIGATORIO));
+        assertThat(ExigenciaDoQuiz.de(true)).isEqualTo(ExigenciaDoQuiz.OBRIGATORIO);
+        assertThat(ExigenciaDoQuiz.de(false)).isEqualTo(ExigenciaDoQuiz.DESLIGADA);
+    }
+
+    @Test
+    void soAsPendenciasDoRn26SaoDoQuiz() {
+        assertThat(PendenciaDoCenario.values()).filteredOn(PendenciaDoCenario::doQuiz)
+                .containsExactlyInAnyOrder(PendenciaDoCenario.QUIZ, PendenciaDoCenario.QUIZ_FORA_DAS_HABILIDADES);
+    }
+
+    @Test
     void conteudoSemQuizInformadoComecaComQuizVazio() {
         assertThat(ConteudosDeTeste.soComTitulo().quiz()).isEqualTo(QuizDoCenario.vazio());
     }

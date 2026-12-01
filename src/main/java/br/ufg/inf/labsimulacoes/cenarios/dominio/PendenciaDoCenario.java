@@ -40,6 +40,11 @@ public enum PendenciaDoCenario {
         return descricao;
     }
 
+    /** As pendências do RN-26, que a {@link ExigenciaDoQuiz} pode desligar. */
+    public boolean doQuiz() {
+        return this == QUIZ || this == QUIZ_FORA_DAS_HABILIDADES;
+    }
+
     static List<PendenciaDoCenario> de(ConteudoDoCenario conteudo) {
         return Arrays.stream(values()).filter(pendencia -> pendencia.falta.test(conteudo)).toList();
     }

@@ -1,6 +1,7 @@
 package br.ufg.inf.labsimulacoes.cenarios.apresentacao;
 
 import br.ufg.inf.labsimulacoes.cenarios.dominio.ConteudoDoCenario;
+import br.ufg.inf.labsimulacoes.cenarios.dominio.ExigenciaDoQuiz;
 import br.ufg.inf.labsimulacoes.cenarios.dominio.PendenciaDoCenario;
 import br.ufg.inf.labsimulacoes.cenarios.dominio.QuestaoDoQuiz;
 import br.ufg.inf.labsimulacoes.cenarios.dominio.QuizDoCenario;
@@ -91,10 +92,11 @@ record FormularioDoCenario(
     }
 
     /**
-     * O que ainda falta para ir à curadoria, na ordem das etapas do editor (RN-02, RN-03). O título
-     * entra aqui também, porque o domínio já o exige no rascunho.
+     * O que ainda falta para ir à curadoria, na ordem das etapas do editor (RN-02, RN-03 e, com a exigência
+     * ligada, RN-26). O título entra aqui também, porque o domínio já o exige no rascunho. Uma questão do
+     * quiz incompleta entra sempre, porque o rascunho com ela não seria gravado.
      */
-    List<ItemPendente> pendencias() {
+    List<ItemPendente> pendencias(ExigenciaDoQuiz exigenciaDoQuiz) {
         var itens = new ArrayList<ItemPendente>();
         boolean semTitulo = titulo == null || titulo.isBlank();
         if (semTitulo) {
@@ -111,8 +113,8 @@ record FormularioDoCenario(
             ConteudoDoCenario conteudo = semQuiz(semTitulo ? "provisório" : titulo);
             Stream<PendenciaDoCenario> pendencias = quizConferido == null
                     // O erro do quiz já está na lista, e o resto do conteúdo continua conferido.
-                    ? conteudo.pendencias().stream().filter(pendencia -> !ItemPendente.doQuiz(pendencia))
-                    : conteudo.comQuiz(quizConferido).pendencias().stream();
+                    ? conteudo.pendencias(exigenciaDoQuiz).stream().filter(pendencia -> !pendencia.doQuiz())
+                    : conteudo.comQuiz(quizConferido).pendencias(exigenciaDoQuiz).stream();
             pendencias.map(ItemPendente::de).forEach(itens::add);
         } catch (IllegalArgumentException valorInvalido) {
             itens.add(new ItemPendente(valorInvalido.getMessage(), 1, "titulo"));
@@ -175,10 +177,6 @@ record FormularioDoCenario(
                 case DURACAO_PREVISTA -> new ItemPendente(descricao, 3, "duracaoPrevistaMin");
                 case QUIZ, QUIZ_FORA_DAS_HABILIDADES -> new ItemPendente(descricao, ETAPA_DO_QUIZ, CAMPO_DO_QUIZ);
             };
-        }
-
-        static boolean doQuiz(PendenciaDoCenario pendencia) {
-            return pendencia == PendenciaDoCenario.QUIZ || pendencia == PendenciaDoCenario.QUIZ_FORA_DAS_HABILIDADES;
         }
 
         private static String maiuscula(String texto) {

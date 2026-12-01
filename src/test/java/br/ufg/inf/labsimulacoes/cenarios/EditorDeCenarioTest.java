@@ -232,17 +232,15 @@ class EditorDeCenarioTest {
     // Quiz (RF-27, RN-26)
     // ---------------------------------------------------------------------------------------------
 
+    /** Até a tela do quiz existir, a exigência fica desligada e o cenário sem quiz vai à curadoria. */
     @Test
-    void envioSemQuizSalvaORascunhoEDizQueFaltaOQuiz() throws Exception {
+    void semAExigenciaOEnvioSemQuizVaiACuradoria() throws Exception {
         var navegador = logado(novoUsuario(Perfil.PROFESSOR));
         String semQuiz = completo("Sem quiz").replace(QuizNoFormulario.minimo(HABILIDADE), "");
 
         var resposta = navegador.postForm("/cenarios", semQuiz + "&acao=enviar");
 
-        assertThat(local(resposta)).matches(".*/cenarios/\\d+/editar");
-        assertThat(navegador.get(caminho(local(resposta))).body())
-                .contains("ainda não pode ir à curadoria")
-                .contains("quiz com 3 a 10 questões");
+        assertThat(local(resposta)).endsWith("/cenarios/enviado");
     }
 
     /** Enquanto a tela de cadastro do quiz não chega, o editor devolve as questões gravadas a cada envio. */
@@ -301,21 +299,20 @@ class EditorDeCenarioTest {
                 "SELECT count(*) FROM cenario_versao WHERE titulo = 'Habilidade inventada'", Integer.class)).isZero();
     }
 
+    /** A questão pela metade aparece mesmo sem a exigência do quiz, porque o rascunho com ela não é gravado. */
     @Test
-    void pendenciasMostramQuizIncompletoNaEtapaDoQuiz() throws Exception {
+    void questaoIncompletaApareceNasPendenciasNaEtapaDoQuiz() throws Exception {
         var navegador = logado(novoUsuario(Perfil.PROFESSOR));
-        String duasQuestoes = completo("Quiz curto").replace(
-                QuizNoFormulario.questao(2, "Questão 3?", HABILIDADE,
-                        List.of("Certa", "Errada 1", "Errada 2", "Errada 3"), 0), "");
         String semCorreta = completo("Sem correta") + QuizNoFormulario.questao(
                 3, "Quarta?", HABILIDADE, List.of("A", "B", "C", "D"), 7);
+        String semQuiz = completo("Sem quiz").replace(QuizNoFormulario.minimo(HABILIDADE), "");
 
-        assertThat(navegador.postForm("/cenarios/pendencias", duasQuestoes).body())
-                .contains("Quiz com 3 a 10 questões")
-                .contains("data-ir-para=\"4\"");
         assertThat(navegador.postForm("/cenarios/pendencias", semCorreta).body())
                 .contains("precisa ter uma alternativa correta")
-                .doesNotContain("Quiz com 3 a 10 questões");
+                .contains("data-ir-para=\"4\"");
+        assertThat(navegador.postForm("/cenarios/pendencias", semQuiz).body())
+                .doesNotContain("Quiz com 3 a 10 questões")
+                .contains("Todos os itens obrigatórios foram preenchidos.");
     }
 
     // ---------------------------------------------------------------------------------------------

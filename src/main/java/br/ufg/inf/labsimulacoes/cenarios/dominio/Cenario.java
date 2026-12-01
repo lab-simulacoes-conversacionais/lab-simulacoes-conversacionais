@@ -83,11 +83,16 @@ public record Cenario(
      * @throws CenarioIncompleto com tudo o que falta, para o autor corrigir de uma vez (RN-02, RN-03, RN-26)
      */
     public Cenario enviarACuradoria(long quemEnvia) {
+        return enviarACuradoria(quemEnvia, ExigenciaDoQuiz.OBRIGATORIO);
+    }
+
+    /** Como {@link #enviarACuradoria(long)}, com o quiz exigido ou não (RN-26). */
+    public Cenario enviarACuradoria(long quemEnvia, ExigenciaDoQuiz exigencia) {
         if (!temAutor(quemEnvia)) {
             throw new EnvioNaoPermitido(id);
         }
         exigirRascunho();
-        List<PendenciaDoCenario> pendencias = versao.conteudo().pendencias();
+        List<PendenciaDoCenario> pendencias = versao.conteudo().pendencias(exigencia);
         if (!pendencias.isEmpty()) {
             throw new CenarioIncompleto(pendencias);
         }
@@ -102,24 +107,30 @@ public record Cenario(
      * <p>A partir da E2, o curador só aprova depois de conferir o checklist inteiro e de testar o
      * personagem com pelo menos 5 perguntas (RF-10, RN-06).
      *
+     * <p>O conteúdo é conferido de novo, porque uma versão pode ter ido à curadoria antes de uma regra
+     * nova: as enviadas antes da E4 não têm o quiz, que é aprovado junto com o cenário (RN-26).
+     *
      * @param conferencia o checklist marcado e as perguntas de teste que o próprio curador fez
      * @throws CenarioForaDeCuradoria se a versão não estiver em curadoria
      * @throws DecisaoDeCuradoriaNaoPermitida se quem aprova não for curador (RN-05) ou for o autor do
      *     cenário ou da versão, mesmo tendo também o perfil Curador (RN-36)
-     * <p>O conteúdo é conferido de novo, porque uma versão pode ter ido à curadoria antes de uma regra
-     * nova: as enviadas antes da E4 não têm o quiz, que é aprovado junto com o cenário (RN-26).
-     *
      * @throws AprovacaoIncompleta com tudo o que falta do checklist e do teste (RN-06)
      * @throws CenarioIncompleto se o conteúdo da versão não estiver completo; o curador a devolve ao autor
      */
     public Cenario aprovar(Revisor curador, ConferenciaDaCuradoria conferencia, Instant momento) {
+        return aprovar(curador, conferencia, momento, ExigenciaDoQuiz.OBRIGATORIO);
+    }
+
+    /** Como {@link #aprovar(Revisor, ConferenciaDaCuradoria, Instant)}, com o quiz exigido ou não (RN-26). */
+    public Cenario aprovar(
+            Revisor curador, ConferenciaDaCuradoria conferencia, Instant momento, ExigenciaDoQuiz exigencia) {
         exigirCuradoria();
         exigirPerfilCurador(curador, "aprova");
         if (temAutor(curador.id()) || versao.criadaPorId() == curador.id()) {
             throw new DecisaoDeCuradoriaNaoPermitida(
                     "Ninguém aprova um cenário que criou, mesmo com o perfil Curador (RN-36)");
         }
-        List<PendenciaDoCenario> pendencias = versao.conteudo().pendencias();
+        List<PendenciaDoCenario> pendencias = versao.conteudo().pendencias(exigencia);
         if (!pendencias.isEmpty()) {
             throw CenarioIncompleto.paraAprovar(pendencias);
         }
