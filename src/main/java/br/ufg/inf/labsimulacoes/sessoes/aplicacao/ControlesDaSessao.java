@@ -155,25 +155,9 @@ public class ControlesDaSessao {
         RegistroDoEncerramento registro = RegistroDoEncerramento.calcular(
                 encerrada, depois, participacao.nota().orElse(null), sessoes.contarRespostasDaIa(id));
         sessoes.registrarEncerramento(encerrada, registro);
-        eventos.publishEvent(encerramento(encerrada, registro));
+        eventos.publishEvent(EventosDaSessao.encerramento(encerrada, registro));
         estados.gravar(depois);
         return depois;
-    }
-
-    /** O evento com os mesmos valores gravados na sessão: só ids, números e datas (RNF-01). */
-    private static SessaoEncerrada encerramento(Sessao encerrada, RegistroDoEncerramento registro) {
-        return new SessaoEncerrada(
-                encerrada.id(),
-                encerrada.versaoId(),
-                encerrada.turmaId(),
-                encerrada.professorId(),
-                registro.comNota() ? registro.nota().valor() : null,
-                registro.perguntasDaTurma(),
-                registro.respostasDaIa(),
-                registro.duracaoEfetivaSeg(),
-                registro.tempoEmPausaSeg(),
-                encerrada.iniciadaEm(),
-                encerrada.encerradaEm());
     }
 
     /**
