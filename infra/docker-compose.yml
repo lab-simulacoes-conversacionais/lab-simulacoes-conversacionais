@@ -31,6 +31,9 @@ services:
       IA_PRECO_SAIDA: ${IA_PRECO_SAIDA:-10.00}
       IA_PRECO_SUGESTAO_ENTRADA: ${IA_PRECO_SUGESTAO_ENTRADA:-1.00}
       IA_PRECO_SUGESTAO_SAIDA: ${IA_PRECO_SUGESTAO_SAIDA:-5.00}
+      # Último dia da POC (AAAA-MM-DD): as conversas das sessões são apagadas 90 dias depois (RN-33, RNF-15).
+      # Vazio, nada é apagado. Uma data em outro formato impede a aplicação de subir.
+      RETENCAO_FIM_DA_POC: ${RETENCAO_FIM_DA_POC:-}
     depends_on:
       postgres:
         condition: service_healthy
