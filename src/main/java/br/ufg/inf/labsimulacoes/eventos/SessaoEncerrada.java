@@ -13,17 +13,18 @@ import java.util.Objects;
  * lê a sessão (Stack, seção 6).
  *
  * <p>Quem escuta: ainda ninguém. O módulo Métricas vai escutar com o painel de métricas (RF-31), para o
- * engajamento e a taxa de erros (RN-29), e com a comparação com a sessão de controle (RF-30, RN-30). A sessão
- * sem nota é publicada do mesmo jeito, com {@code engajamento} nulo: quem escuta é que a deixa fora das métricas
- * (RN-28).
+ * engajamento e a taxa de erros (RN-29), e com a comparação com a sessão de controle (RF-30, RN-30), pelo
+ * {@code tipo}. A sessão sem nota é publicada do mesmo jeito, com {@code engajamento} nulo: quem escuta é que a
+ * deixa fora das métricas (RN-28).
  *
- * <p>Só ids, números e datas: nenhuma pergunta, resposta ou outro texto sai de Sessões por este evento (RNF-01,
- * RN-11).
+ * <p>Só ids, números, datas e o tipo da sessão, um valor fixo: nenhuma pergunta, resposta ou outro texto sai de
+ * Sessões por este evento (RNF-01, RN-11).
  *
  * @param sessaoId a sessão encerrada
  * @param versaoId a versão do cenário usada na sessão
  * @param turmaId a turma da sessão
  * @param professorId o professor que conduziu e encerrou a sessão
+ * @param tipo simulação ou controle (RF-30); a sessão de controle encerra com zero perguntas e respostas
  * @param engajamento a participação da turma, de 1 a 5, ou {@code null} se o professor encerrou sem registrá-la
  * @param perguntasDaTurma as perguntas aceitas na sessão, inclusive as de antes de um reinício
  * @param respostasDaIa as respostas do personagem gravadas até o encerramento
@@ -38,6 +39,7 @@ public record SessaoEncerrada(
         long versaoId,
         long turmaId,
         long professorId,
+        Tipo tipo,
         Integer engajamento,
         int perguntasDaTurma,
         int respostasDaIa,
@@ -46,7 +48,16 @@ public record SessaoEncerrada(
         Instant iniciadaEm,
         Instant encerradaEm) {
 
+    /** O tipo da sessão encerrada, com os mesmos valores da coluna sessao.tipo (RF-30). */
+    public enum Tipo {
+        /** A aula com o personagem simulado pela IA. */
+        SIMULACAO,
+        /** A aula expositiva, sem simulação, com o mesmo quiz (RF-30). */
+        CONTROLE
+    }
+
     public SessaoEncerrada {
+        Objects.requireNonNull(tipo, "tipo");
         Objects.requireNonNull(iniciadaEm, "iniciadaEm");
         Objects.requireNonNull(encerradaEm, "encerradaEm");
         if (engajamento != null && (engajamento < 1 || engajamento > 5)) {

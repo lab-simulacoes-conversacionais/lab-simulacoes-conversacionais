@@ -9,13 +9,17 @@ final class EventosDaSessao {
 
     private EventosDaSessao() {}
 
-    /** RF-29: o evento com os mesmos valores gravados na sessão: só ids, números e datas (RNF-01). */
+    /**
+     * RF-29: o evento com os mesmos valores gravados na sessão: só ids, números, datas e o tipo (RNF-01). O tipo
+     * do evento tem os mesmos nomes do tipo da sessão (RF-30).
+     */
     static SessaoEncerrada encerramento(Sessao encerrada, RegistroDoEncerramento registro) {
         return new SessaoEncerrada(
                 encerrada.id(),
                 encerrada.versaoId(),
                 encerrada.turmaId(),
                 encerrada.professorId(),
+                SessaoEncerrada.Tipo.valueOf(encerrada.tipo().name()),
                 registro.comNota() ? registro.nota().valor() : null,
                 registro.perguntasDaTurma(),
                 registro.respostasDaIa(),
