@@ -122,6 +122,31 @@ class ValoresDasMetricasTest {
         assertThatThrownBy(() -> new SinalizacaoMedida(1, 2L, 3, null, null)).isInstanceOf(NullPointerException.class);
     }
 
+    /** A triagem confirma ou descarta, e só a confirmada tem gravidade final (RF-24, RN-22). */
+    @Test
+    void triagemNuncaEPendenteESoAConfirmadaTemGravidade() {
+        assertThatCode(() -> new TriagemDaSinalizacao(1, 2, Situacao.CONFIRMADA, Gravidade.LEVE, FIM))
+                .doesNotThrowAnyException();
+        assertThatCode(() -> new TriagemDaSinalizacao(1, 2, Situacao.DESCARTADA, null, FIM))
+                .doesNotThrowAnyException();
+        assertThatThrownBy(() -> new TriagemDaSinalizacao(1, 2, Situacao.PENDENTE, null, FIM))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("nunca deixa a sinalização pendente");
+        assertThatThrownBy(() -> new TriagemDaSinalizacao(1, 2, Situacao.CONFIRMADA, null, FIM))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new TriagemDaSinalizacao(1, 2, Situacao.DESCARTADA, Gravidade.GRAVE, FIM))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new TriagemDaSinalizacao(1, 2, null, null, FIM))
+                .isInstanceOf(NullPointerException.class);
+        assertThatThrownBy(() -> new TriagemDaSinalizacao(1, 2, Situacao.DESCARTADA, null, null))
+                .isInstanceOf(NullPointerException.class);
+    }
+
+    @Test
+    void registroDaSinalizacaoExigeAData() {
+        assertThatThrownBy(() -> new RegistroDaSinalizacao(1, 2, 3, null)).isInstanceOf(NullPointerException.class);
+    }
+
     // ---------------------------------------------------------------------------------------------
     // Indicadores
     // ---------------------------------------------------------------------------------------------

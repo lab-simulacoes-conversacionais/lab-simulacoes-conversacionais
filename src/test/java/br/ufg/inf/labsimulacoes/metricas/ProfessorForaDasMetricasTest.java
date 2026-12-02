@@ -5,6 +5,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import br.ufg.inf.labsimulacoes.eventos.SessaoEncerrada;
+import br.ufg.inf.labsimulacoes.eventos.SinalizacaoRegistrada;
+import br.ufg.inf.labsimulacoes.eventos.SinalizacaoTriada;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
@@ -14,11 +16,14 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 /**
- * RN-31: os indicadores não ranqueiam professores, e o professor que vem nos eventos não entra em Métricas. As
- * tabelas são conferidas no EsquemaDasMetricasTest; aqui, o código: nenhuma classe de Métricas lê o professor do
- * evento, então ele não chega a uma tabela nem a um log, e nenhum tipo de Métricas tem um campo de pessoa.
+ * RN-31: os indicadores não ranqueiam professores nem avaliam pessoas, e as pessoas que vêm nos eventos não entram
+ * em Métricas. As tabelas são conferidas no EsquemaDasMetricasTest; aqui, o código: nenhuma classe de Métricas lê o
+ * professor da sessão, quem sinalizou, quem triou nem o perfil de quem sinalizou, então nada disso chega a uma
+ * tabela nem a um log, e nenhum tipo de Métricas tem um campo de pessoa.
  */
 class ProfessorForaDasMetricasTest {
 
@@ -28,28 +33,50 @@ class ProfessorForaDasMetricasTest {
     private static final Pattern NOME_DE_PESSOA =
             Pattern.compile("(professor|docente|usuario|autor)", Pattern.CASE_INSENSITIVE);
 
-    private static final ArchRule NAO_LE_O_PROFESSOR_DO_EVENTO = noClasses()
+    private static final ArchRule NAO_LE_PESSOAS_DOS_EVENTOS = noClasses()
             .that().resideInAPackage(METRICAS)
             .should().callMethod(SessaoEncerrada.class, "professorId")
-            .because("os indicadores não ranqueiam professores (RN-31)");
+            .orShould().callMethod(SinalizacaoRegistrada.class, "sinalizadoPorId")
+            .orShould().callMethod(SinalizacaoRegistrada.class, "perfil")
+            .orShould().callMethod(SinalizacaoTriada.class, "triadaPorId")
+            .orShould().callMethod(SinalizacaoTriada.class, "perfil")
+            .because("os indicadores não ranqueiam professores nem avaliam pessoas (RN-31)");
 
     private static final JavaClasses PRODUCAO = new ClassFileImporter()
             .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
             .importPackages("br.ufg.inf.labsimulacoes.metricas");
 
     @Test
-    void nenhumaClasseDeMetricasLeOProfessorDoEvento() {
-        NAO_LE_O_PROFESSOR_DO_EVENTO.check(PRODUCAO);
+    void nenhumaClasseDeMetricasLeAsPessoasDosEventos() {
+        NAO_LE_PESSOAS_DOS_EVENTOS.check(PRODUCAO);
     }
 
     /** Prova de que a regra detecta: uma classe deste pacote que lê o professor a faz falhar. */
     @Test
     void regraDetectaQuemLeOProfessor() {
-        JavaClasses comLeitura = new ClassFileImporter().importClasses(OuvinteQueLeOProfessor.class);
-
-        assertThatThrownBy(() -> NAO_LE_O_PROFESSOR_DO_EVENTO.check(comLeitura))
+        assertThatThrownBy(() -> NAO_LE_PESSOAS_DOS_EVENTOS.check(classes(OuvinteQueLeOProfessor.class)))
                 .isInstanceOf(AssertionError.class)
-                .hasMessageContaining("professorId");
+                .hasMessageContaining("SessaoEncerrada.professorId()");
+    }
+
+    /** Prova de que a regra detecta cada pessoa das sinalizações: quem sinalizou, o perfil dele e quem triou. */
+    @ParameterizedTest
+    @CsvSource({
+        "SinalizacaoRegistrada.sinalizadoPorId(), LeQuemSinalizou",
+        "SinalizacaoRegistrada.perfil(), LeOPerfilNoRegistro",
+        "SinalizacaoTriada.triadaPorId(), LeQuemTriou",
+        "SinalizacaoTriada.perfil(), LeOPerfilNaTriagem"
+    })
+    void regraDetectaQuemLeAsPessoasDasSinalizacoes(String metodo, String classe) throws ClassNotFoundException {
+        Class<?> leitura = Class.forName(ProfessorForaDasMetricasTest.class.getName() + "$" + classe);
+
+        assertThatThrownBy(() -> NAO_LE_PESSOAS_DOS_EVENTOS.check(classes(leitura)))
+                .isInstanceOf(AssertionError.class)
+                .hasMessageContaining(metodo);
+    }
+
+    private static JavaClasses classes(Class<?> classe) {
+        return new ClassFileImporter().importClasses(classe);
     }
 
     @Test
@@ -84,6 +111,35 @@ class ProfessorForaDasMetricasTest {
 
         long professor(SessaoEncerrada evento) {
             return evento.professorId();
+        }
+    }
+
+    /** Só para a prova da regra: cada uma lê uma pessoa de uma sinalização, como Métricas não pode ler. */
+    static final class LeQuemSinalizou {
+
+        long pessoa(SinalizacaoRegistrada evento) {
+            return evento.sinalizadoPorId();
+        }
+    }
+
+    static final class LeOPerfilNoRegistro {
+
+        String pessoa(SinalizacaoRegistrada evento) {
+            return evento.perfil();
+        }
+    }
+
+    static final class LeQuemTriou {
+
+        long pessoa(SinalizacaoTriada evento) {
+            return evento.triadaPorId();
+        }
+    }
+
+    static final class LeOPerfilNaTriagem {
+
+        String pessoa(SinalizacaoTriada evento) {
+            return evento.perfil();
         }
     }
 
