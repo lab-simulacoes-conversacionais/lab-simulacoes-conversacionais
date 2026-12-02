@@ -99,6 +99,18 @@ class ProjecaoPelaTelaTest {
                 .contains("value=\"" + turma + "\"");
     }
 
+    /** RF-30: a preparação oferece a aula expositiva, com a simulação marcada como antes. */
+    @Test
+    void preparacaoOfereceOTipoDaAulaComASimulacaoMarcada() throws Exception {
+        var corpo = professora.get("/sessoes/nova").body();
+
+        assertThat(corpo)
+                .contains("Escolha o tipo da aula")
+                .containsPattern("name=\"tipo\" value=\"SIMULACAO\"\\s+checked")
+                .contains("name=\"tipo\" value=\"CONTROLE\"")
+                .contains("Aula expositiva");
+    }
+
     @Test
     void iniciarSemEscolherVoltaComAviso() throws Exception {
         var resposta = professora.postHtmx("/sessoes", "cenario=" + cenario);
