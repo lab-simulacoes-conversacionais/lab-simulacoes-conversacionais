@@ -2,9 +2,11 @@ package br.ufg.inf.labsimulacoes.sessoes.aplicacao;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
 
 import br.ufg.inf.labsimulacoes.InfraestruturaDeTeste;
 import br.ufg.inf.labsimulacoes.cenarios.QuestaoAprovada;
+import br.ufg.inf.labsimulacoes.eventos.QuizRegistrado;
 import br.ufg.inf.labsimulacoes.sessoes.ComparacaoDisponivel;
 import br.ufg.inf.labsimulacoes.sessoes.ComparacoesComControle;
 import br.ufg.inf.labsimulacoes.sessoes.DadosDeSessao;
@@ -22,6 +24,7 @@ import br.ufg.inf.labsimulacoes.sessoes.dominio.TipoDaSessao;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.TurmaComSessaoEmAndamento;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.TurmaNaoEncontrada;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.VersaoSemQuiz;
+import java.time.Duration;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -153,6 +156,35 @@ class SessaoDeControleEmSalaTest {
         assertThat(quiz.questoes()).extracting(QuestaoAprovada::numero).containsExactly(1, 2, 3);
         assertThat(quiz.questoes()).isEqualTo(aplicacao.quiz(simulacao).questoes());
         assertThat(aplicacao.quiz(controle).resultado()).contains(resultado);
+    }
+
+    /**
+     * (f) RF-31: o quiz da aula expositiva vai às métricas como o da simulação, com o tipo da sessão no evento. Nas
+     * métricas, o tipo fica com a sessão encerrada, em metrica_sessao, e o resultado em metrica_quiz.
+     */
+    @Test
+    void quizDaSessaoDeControleVaiAsMetricasComOTipo() {
+        long controle = inicio.iniciarControle(turma, cenario.cenarioId()).id();
+
+        aplicacao.registrar(controle, new ResultadoDoQuiz(28, List.of(respostas(1, 12, 8, 5, 3), respostas(2, 20, 4, 2, 2))));
+        controles.encerrar(controle, ParticipacaoDaTurma.registrada(new NotaDeEngajamento(4)));
+
+        assertThat(jdbc.queryForObject("""
+                SELECT serialized_event FROM event_publication WHERE event_type = ? AND serialized_event LIKE ?""",
+                String.class, QuizRegistrado.class.getName(), "%\"sessaoId\":" + controle + ",%"))
+                .contains("\"tipo\":\"CONTROLE\"");
+        await().atMost(Duration.ofSeconds(20)).until(() -> jdbc.queryForObject("""
+                SELECT count(*) FROM metrica_quiz q JOIN metrica_sessao s ON s.sessao_id = q.sessao_id
+                WHERE q.sessao_id = ?""", Integer.class, controle) == 1);
+        assertThat(jdbc.queryForMap("""
+                SELECT s.tipo, q.presentes, q.questoes, q.respostas, q.acertos
+                FROM metrica_quiz q JOIN metrica_sessao s ON s.sessao_id = q.sessao_id WHERE q.sessao_id = ?""",
+                controle))
+                .containsEntry("tipo", "CONTROLE")
+                .containsEntry("presentes", 28)
+                .containsEntry("questoes", 2)
+                .containsEntry("respostas", 56)
+                .containsEntry("acertos", 32);
     }
 
     /** RF-29: encerra com a participação da turma, como a simulação, e sem perguntas nem respostas. */

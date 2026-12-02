@@ -3,9 +3,11 @@ package br.ufg.inf.labsimulacoes.sessoes.aplicacao;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
+import static org.awaitility.Awaitility.await;
 
 import br.ufg.inf.labsimulacoes.InfraestruturaDeTeste;
 import br.ufg.inf.labsimulacoes.cenarios.QuestaoAprovada;
+import br.ufg.inf.labsimulacoes.eventos.QuizRegistrado;
 import br.ufg.inf.labsimulacoes.sessoes.DadosDeSessao;
 import br.ufg.inf.labsimulacoes.sessoes.DadosDeSessao.VersaoNoBanco;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.ParticipacaoDaTurma;
@@ -13,6 +15,9 @@ import br.ufg.inf.labsimulacoes.sessoes.dominio.QuizIndisponivel;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.RespostasDaQuestao;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.ResultadoDoQuiz;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.SessaoNaoEncontrada;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
@@ -26,6 +31,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Aplicação do quiz pelo caso de uso, com PostgreSQL e Redis reais (RF-28, RN-27).
@@ -48,6 +54,9 @@ class AplicacaoDoQuizTest {
 
     @Autowired
     private JdbcTemplate jdbc;
+
+    @Autowired
+    private TransactionTemplate transacao;
 
     private DadosDeSessao dados;
     private String professora;
@@ -165,6 +174,69 @@ class AplicacaoDoQuizTest {
         assertThat(aplicacao.quiz(sessao).resultado()).contains(resultado);
     }
 
+    // ---------------------------------------------------------------------------------------------
+    // RF-31: o resultado vai às métricas pelo QuizRegistrado
+    // ---------------------------------------------------------------------------------------------
+
+    /**
+     * (a) e (e) O registro publica o resultado gravado, com o acerto de cada questão contado pela alternativa
+     * correta, e as métricas o guardam somado, mesmo com a sessão ainda aberta, antes do encerramento.
+     */
+    @Test
+    void registroPublicaOResultadoEAsMetricasOGuardamAntesDoEncerramento() {
+        aplicacao.registrar(sessao, new ResultadoDoQuiz(25, List.of(respostas(1, 18, 4, 2, 1), respostas(3, 10, 10, 0, 0))));
+
+        assertThat(publicados()).singleElement().asString()
+                .contains("\"presentes\":25,")
+                .contains("{\"questao\":1,\"respostas\":25,\"acertos\":18}")
+                .contains("{\"questao\":3,\"respostas\":20,\"acertos\":10}")
+                .contains("\"tipo\":\"SIMULACAO\"")
+                .doesNotContain("professor");
+        assertThat(aguardarQuizNasMetricas(25))
+                .containsEntry("presentes", 25)
+                .containsEntry("questoes", 2)
+                .containsEntry("respostas", 45)
+                .containsEntry("acertos", 28);
+        assertThat(jdbc.queryForObject("SELECT status FROM sessao WHERE id = ?", String.class, sessao))
+                .isEqualTo("EM_ANDAMENTO");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM metrica_sessao WHERE sessao_id = ?", Integer.class, sessao))
+                .as("sem encerramento, a sessão ainda não está nas métricas").isZero();
+    }
+
+    /**
+     * (b) A correção que diminui os números substitui a linha inteira nas métricas, e não fica com o máximo; o
+     * momento dela vem depois do registro anterior, mesmo feita logo em seguida.
+     */
+    @Test
+    void correcaoQueDiminuiSubstituiOResultadoInteiro() {
+        aplicacao.registrar(sessao, new ResultadoDoQuiz(25, List.of(respostas(1, 18, 4, 2, 1), respostas(2, 1, 1, 1, 1))));
+        Instant primeiro = registradoEm();
+        aplicacao.registrar(sessao, new ResultadoDoQuiz(24, List.of(respostas(1, 17, 4, 2, 1))));
+
+        assertThat(registradoEm()).as("a correção vem depois").isAfter(primeiro);
+        assertThat(publicados()).hasSize(2);
+        assertThat(aguardarQuizNasMetricas(24))
+                .containsEntry("presentes", 24)
+                .containsEntry("questoes", 1)
+                .containsEntry("respostas", 24)
+                .containsEntry("acertos", 17);
+    }
+
+    /** (g) Desfeita a transação do registro, não fica nem o resultado nem a publicação. */
+    @Test
+    void registroDesfeitoNaoPublica() {
+        transacao.executeWithoutResult(status -> {
+            aplicacao.registrar(sessao, new ResultadoDoQuiz(20, List.of(respostas(2, 5, 5, 5, 5))));
+            assertThat(publicados()).as("dentro da transação").hasSize(1);
+            status.setRollbackOnly();
+        });
+
+        assertThat(publicados()).isEmpty();
+        assertThat(aplicacao.quiz(sessao).resultado()).isEmpty();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM metrica_quiz WHERE sessao_id = ?", Integer.class, sessao))
+                .isZero();
+    }
+
     @Test
     void questaoQueNaoExisteNoQuizNaoGravaNada() {
         var resultado = new ResultadoDoQuiz(20, List.of(respostas(1, 5, 5, 5, 5), respostas(4, 1, 0, 0, 0)));
@@ -245,6 +317,27 @@ class AplicacaoDoQuizTest {
                 JOIN questao q ON q.id = a.questao_id
                 WHERE r.sessao_id = ?
                 ORDER BY q.ordem, a.ordem""", sessao);
+    }
+
+    /** Os resultados do quiz publicados sobre esta sessão, como o registro de publicação os guarda. */
+    private List<String> publicados() {
+        return jdbc.queryForList("""
+                SELECT serialized_event FROM event_publication WHERE event_type = ? AND serialized_event LIKE ?""",
+                String.class, QuizRegistrado.class.getName(), "%\"sessaoId\":" + sessao + ",%");
+    }
+
+    private Instant registradoEm() {
+        return jdbc.queryForObject(
+                "SELECT max(registrado_em) FROM resultado_quiz WHERE sessao_id = ?", OffsetDateTime.class, sessao)
+                .toInstant();
+    }
+
+    /** Espera as métricas terem o resultado com estes presentes e o devolve. */
+    private Map<String, Object> aguardarQuizNasMetricas(int presentes) {
+        String consulta = "SELECT presentes, questoes, respostas, acertos FROM metrica_quiz WHERE sessao_id = ?";
+        await().atMost(Duration.ofSeconds(20)).until(() -> jdbc.queryForList(consulta, sessao).stream()
+                .anyMatch(linha -> Integer.valueOf(presentes).equals(linha.get("presentes"))));
+        return jdbc.queryForMap(consulta, sessao);
     }
 
     private static RespostasDaQuestao respostas(int questao, Integer... porAlternativa) {

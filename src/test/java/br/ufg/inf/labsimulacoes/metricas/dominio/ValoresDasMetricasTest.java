@@ -148,6 +148,13 @@ class ValoresDasMetricasTest {
     }
 
     @Test
+    void registroDoQuizExigeOResultadoEAData() {
+        assertThatThrownBy(() -> new RegistroDoQuiz(1, null, FIM)).isInstanceOf(NullPointerException.class);
+        assertThatThrownBy(() -> new RegistroDoQuiz(1, new QuizDaSessao(10, 1, 10, 5), null))
+                .isInstanceOf(NullPointerException.class);
+    }
+
+    @Test
     void versaoDoCenarioExigeADataDaAprovacao() {
         assertThatThrownBy(() -> new VersaoDoCenarioMedida(1, 2, null)).isInstanceOf(NullPointerException.class);
     }

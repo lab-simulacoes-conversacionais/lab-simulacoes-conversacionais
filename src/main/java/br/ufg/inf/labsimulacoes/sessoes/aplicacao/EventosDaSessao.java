@@ -1,13 +1,20 @@
 package br.ufg.inf.labsimulacoes.sessoes.aplicacao;
 
+import br.ufg.inf.labsimulacoes.cenarios.QuestaoAprovada;
+import br.ufg.inf.labsimulacoes.eventos.QuizRegistrado;
 import br.ufg.inf.labsimulacoes.eventos.RegistroDaSessaoAtualizado;
 import br.ufg.inf.labsimulacoes.eventos.SessaoEncerrada;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.RegistroDoEncerramento;
+import br.ufg.inf.labsimulacoes.sessoes.dominio.ResultadoDoQuiz;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.Sessao;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.Sessoes;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.StatusDaSessao;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /** Os eventos de domínio que as sessões publicam para os outros módulos. */
 final class EventosDaSessao {
@@ -32,6 +39,41 @@ final class EventosDaSessao {
                 registro.tempoEmPausaSeg(),
                 encerrada.iniciadaEm(),
                 encerrada.encerradaEm());
+    }
+
+    /**
+     * RF-28, RF-31: o resultado do quiz como ficou gravado, com o acerto de cada questão aplicada: a contagem da
+     * alternativa correta, que só Sessões conhece, pela versão aprovada. O evento leva o número, e não a alternativa.
+     *
+     * @param questoes o quiz da versão da sessão, numerado a partir de 1
+     * @param gravado o resultado lido depois de gravado
+     * @param registradoEm o momento gravado com o resultado
+     */
+    static QuizRegistrado quizRegistrado(
+            Sessao sessao, List<QuestaoAprovada> questoes, ResultadoDoQuiz gravado, Instant registradoEm) {
+        Map<Integer, QuestaoAprovada> porNumero =
+                questoes.stream().collect(Collectors.toMap(QuestaoAprovada::numero, Function.identity()));
+        List<QuizRegistrado.Questao> aplicadas = gravado.questoes().stream()
+                .map(respostas -> {
+                    QuestaoAprovada questao = porNumero.get(respostas.questao());
+                    if (questao == null) {
+                        throw new IllegalStateException("A questão " + respostas.questao()
+                                + " não existe no quiz da versão " + sessao.versaoId());
+                    }
+                    return new QuizRegistrado.Questao(
+                            respostas.questao(),
+                            Math.toIntExact(respostas.total()),
+                            respostas.porAlternativa().get(questao.correta()));
+                })
+                .toList();
+        return new QuizRegistrado(
+                sessao.id(),
+                sessao.versaoId(),
+                sessao.turmaId(),
+                SessaoEncerrada.Tipo.valueOf(sessao.tipo().name()),
+                gravado.presentes(),
+                aplicadas,
+                registradoEm);
     }
 
     /**

@@ -7,10 +7,13 @@ import br.ufg.inf.labsimulacoes.sessoes.dominio.ResultadoDoQuiz;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.ResultadosDoQuiz;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.Sessao;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.Sessoes;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -35,18 +38,21 @@ public class AplicacaoDoQuiz {
     private final CenariosAprovados cenarios;
     private final LeituraDaSessao leitura;
     private final Relogio relogio;
+    private final ApplicationEventPublisher eventos;
 
     AplicacaoDoQuiz(
             Sessoes sessoes,
             ResultadosDoQuiz resultados,
             CenariosAprovados cenarios,
             LeituraDaSessao leitura,
-            Relogio relogio) {
+            Relogio relogio,
+            ApplicationEventPublisher eventos) {
         this.sessoes = sessoes;
         this.resultados = resultados;
         this.cenarios = cenarios;
         this.leitura = leitura;
         this.relogio = relogio;
+        this.eventos = eventos;
     }
 
     /**
@@ -63,7 +69,8 @@ public class AplicacaoDoQuiz {
     }
 
     /**
-     * Grava os presentes e a contagem por alternativa, no lugar do registro anterior, se houver.
+     * Grava os presentes e a contagem por alternativa, no lugar do registro anterior, se houver. Publica o
+     * {@link br.ufg.inf.labsimulacoes.eventos.QuizRegistrado} na mesma transação, com o resultado gravado (RF-31).
      *
      * @throws br.ufg.inf.labsimulacoes.sessoes.dominio.SessaoNaoEncontrada se a sessão não existir
      * @throws org.springframework.security.access.AccessDeniedException se ela for de outro professor
@@ -76,11 +83,28 @@ public class AplicacaoDoQuiz {
         Sessao sessao = leitura.doProfessorLogado(sessoes.buscarParaAlterar(sessaoId), sessaoId);
         List<QuestaoAprovada> questoes = questoes(sessao);
         resultado.conferirCom(questoes.size());
-        resultados.registrar(sessaoId, sessao.versaoId(), resultado, relogio.agora());
+        Instant em = depoisDoRegistroAnterior(sessaoId);
+        resultados.registrar(sessaoId, sessao.versaoId(), resultado, em);
+        // RF-31: o resultado vai às métricas na mesma transação, como ficou gravado, e substitui o anterior inteiro.
+        ResultadoDoQuiz gravado = resultados.buscar(sessaoId)
+                .orElseThrow(() -> new IllegalStateException("O quiz da sessão " + sessaoId + " não foi gravado"));
+        eventos.publishEvent(EventosDaSessao.quizRegistrado(sessao, questoes, gravado, em));
         // Só ids e quantidades, sem nenhum texto (RNF-01).
         LOG.info("Quiz registrado na sessão {}: {} presentes, {} de {} questões",
                 sessaoId, resultado.presentes(), resultado.questoes().size(), questoes.size());
         return new QuizDaSessao(sessaoId, questoes, Optional.of(resultado));
+    }
+
+    /**
+     * O momento do registro, em microssegundos como o banco guarda, e sempre depois do registro anterior da mesma
+     * sessão, lido com a sessão travada: a correção vale mais que o registro que ela corrige, nas métricas.
+     */
+    private Instant depoisDoRegistroAnterior(long sessaoId) {
+        Instant agora = relogio.agora().truncatedTo(ChronoUnit.MICROS);
+        return resultados.registradoEm(sessaoId)
+                .map(anterior -> anterior.plus(1, ChronoUnit.MICROS))
+                .filter(minimo -> minimo.isAfter(agora))
+                .orElse(agora);
     }
 
     private List<QuestaoAprovada> questoes(Sessao sessao) {
