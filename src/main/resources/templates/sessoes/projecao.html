@@ -12,6 +12,9 @@
   #43: a área projetada mostra só o que a turma pode ver. Os avisos ao professor (dado pessoal, falha do
   provedor, conteúdo bloqueado, tempo e pausa automática) ficam no painel, que o professor oculta ao
   projetar; com o painel oculto, o botão "Mostrar painel" indica que chegou um aviso novo.
+
+  RF-30: na sessão de controle, a aula expositiva, não há personagem nem conversa. A tela esconde o aviso de
+  IA e o campo da pergunta; o formulário continua no HTML, oculto e bloqueado, porque o projecao.js o usa.
 -->
 <main class="projection" data-projecao>
   <section class="projected-area">
@@ -26,20 +29,20 @@
       <button class="panel-toggle" type="button" data-alternar-painel aria-controls="painel" aria-expanded="true">Ocultar painel</button>
     </header>
 
-    <div class="ai-banner" role="note">
+    <div class="ai-banner" role="note" th:unless="${tela.controle}">
       <strong>SIMULAÇÃO POR IA</strong>
       <span>Personagem simulado por Inteligência Artificial · pode conter erros</span>
     </div>
 
     <div id="conversa" class="chat" aria-live="polite" th:attr="data-personagem=${tela.personagem}"
-         data-vazio="Faça a primeira pergunta da turma para começar a conversa."><th:block
+         th:data-vazio="${tela.controle} ? 'Aula expositiva: esta sessão não tem conversa com o personagem.' : 'Faça a primeira pergunta da turma para começar a conversa.'"><th:block
         th:each="m : ${tela.mensagens}"><div class="mensagem" th:classappend="${tela.daTurma(m)} ? 'mensagem-turma' : 'mensagem-ia'">
         <span class="mensagem-autoria" th:text="${tela.daTurma(m)} ? 'Turma' : 'Personagem'">Turma</span>
         <p th:class="${tela.daTurma(m)} ? null : 'mensagem-texto'" th:text="${m.texto}">Texto</p>
       </div><th:block th:if="${m.respostaBloqueada}"><div th:replace="~{sessoes/conversa :: naoExibida}"></div></th:block></th:block><th:block
         th:if="${tela.pendente}"><div th:replace="~{sessoes/conversa :: resposta(${tela.id})}"></div></th:block></div>
 
-    <form class="composer" data-pergunta
+    <form class="composer" data-pergunta th:hidden="${tela.controle}"
           th:hx-post="@{/sessoes/{id}/perguntas(id=${tela.id})}" hx-target="#conversa" hx-swap="beforeend">
       <label for="texto">Pergunta da turma</label>
       <div class="composer-row">

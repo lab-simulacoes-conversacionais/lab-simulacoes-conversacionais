@@ -186,6 +186,29 @@ class ProjecaoPelaTelaTest {
         verify(adaptador, never()).moderar(anyString());
     }
 
+    /** RF-30: a aula expositiva não mostra o aviso de IA, o campo da pergunta, a contagem nem as disparadoras. */
+    @Test
+    void projecaoDaSessaoDeControleEscondeAConversa() throws Exception {
+        long comQuiz = dados.cenarioAprovadoComQuiz(dados.idDe(dados.usuario("PROFESSOR")),
+                dados.idDe(dados.usuario("CURADOR"))).cenarioId();
+        var inicio = professora.postHtmx("/sessoes", "turma=" + turma + "&cenario=" + comQuiz + "&tipo=CONTROLE");
+        var id = SESSAO.matcher(local(inicio));
+        assertThat(id.find()).isTrue();
+
+        var corpo = professora.get("/sessoes/" + id.group(1)).body();
+
+        assertThat(corpo)
+                .contains("Aula expositiva (sessão de controle)")
+                .contains("data-pode-perguntar=\"false\"")
+                .containsPattern("<form class=\"composer\" data-pergunta [^>]*hidden")
+                .contains("data-atalho=\"p\"").contains("data-atalho=\"e\"")
+                .doesNotContain(AVISO_DE_IA)
+                .doesNotContain("/40 perguntas")
+                .doesNotContain("data-atalho=\"r\"")
+                .doesNotContain("data-atalho=\"s\"")
+                .doesNotContain("Perguntas disparadoras");
+    }
+
     @Test
     void soOProfessorAbreAPreparacao() throws Exception {
         assertThat(logado(Perfil.CURADOR).get("/sessoes/nova").statusCode()).isEqualTo(403);
