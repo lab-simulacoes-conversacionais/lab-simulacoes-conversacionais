@@ -133,6 +133,31 @@ class ProjecaoPelaTelaTest {
                 .isEqualTo("CONTROLE");
     }
 
+    /** RF-30: o tipo vem do formulário sem depender de maiúsculas. */
+    @Test
+    void tipoEmMinusculasTambemIniciaSessaoDeControle() throws Exception {
+        long comQuiz = dados.cenarioAprovadoComQuiz(dados.idDe(dados.usuario("PROFESSOR")),
+                dados.idDe(dados.usuario("CURADOR"))).cenarioId();
+
+        var resposta = professora.postHtmx("/sessoes", "turma=" + turma + "&cenario=" + comQuiz + "&tipo=controle");
+
+        var id = SESSAO.matcher(local(resposta));
+        assertThat(id.find()).as("redireciona para a projeção: " + local(resposta)).isTrue();
+        assertThat(jdbc.queryForObject("SELECT tipo FROM sessao WHERE id = ?", String.class, Long.parseLong(id.group(1))))
+                .isEqualTo("CONTROLE");
+    }
+
+    /** RN-30: um tipo desconhecido não vira simulação em silêncio; volta à preparação com o motivo. */
+    @Test
+    void tipoDesconhecidoNaoComecaSessao() throws Exception {
+        var resposta = professora.postHtmx("/sessoes", "turma=" + turma + "&cenario=" + cenario + "&tipo=EXPOSITIVA");
+
+        assertThat(local(resposta)).endsWith("/sessoes/nova?cenario=" + cenario);
+        assertThat(professora.get("/sessoes/nova?cenario=" + cenario).body())
+                .contains("Escolha se a aula é uma simulação ou uma aula expositiva.");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM sessao WHERE turma_id = ?", Integer.class, turma)).isZero();
+    }
+
     /** RN-30: sem quiz, a aula expositiva não teria o que comparar; volta à preparação com o motivo. */
     @Test
     void cenarioSemQuizNaoComecaSessaoDeControle() throws Exception {

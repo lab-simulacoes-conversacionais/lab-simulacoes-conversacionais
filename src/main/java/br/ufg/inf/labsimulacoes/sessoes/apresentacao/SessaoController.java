@@ -27,6 +27,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.Arrays;
 import java.util.Locale;
 import java.util.Optional;
 import org.springframework.http.HttpStatus;
@@ -105,8 +106,13 @@ class SessaoController {
             mensagens.addFlashAttribute("erro", "Escolha a turma e o cenário para começar.");
             return "redirect:/sessoes/nova" + (cenario == null ? "" : "?cenario=" + cenario);
         }
+        Optional<TipoDaSessao> escolhido = tipoDaSessao(tipo);
+        if (escolhido.isEmpty()) {
+            mensagens.addFlashAttribute("erro", "Escolha se a aula é uma simulação ou uma aula expositiva.");
+            return "redirect:/sessoes/nova?cenario=" + cenario;
+        }
         try {
-            Sessao sessao = TipoDaSessao.CONTROLE.name().equals(tipo)
+            Sessao sessao = escolhido.get() == TipoDaSessao.CONTROLE
                     ? inicio.iniciarControle(turma, cenario)
                     : inicio.iniciar(turma, cenario);
             return "redirect:/sessoes/" + sessao.id();
@@ -280,6 +286,19 @@ class SessaoController {
     private String comPainel(long id, EstadoDaSessao estado, Model modelo) {
         modelo.addAttribute("tela", tela(controles.sessao(id), estado));
         return PAINEL;
+    }
+
+    /**
+     * Sem o parâmetro, a sessão é de simulação, como antes do RF-30. Um valor desconhecido não vira
+     * simulação em silêncio: a sessão cairia no lado errado da comparação (RN-30).
+     */
+    private static Optional<TipoDaSessao> tipoDaSessao(String tipo) {
+        if (tipo == null || tipo.isBlank()) {
+            return Optional.of(TipoDaSessao.SIMULACAO);
+        }
+        return Arrays.stream(TipoDaSessao.values())
+                .filter(valor -> valor.name().equalsIgnoreCase(tipo.strip()))
+                .findFirst();
     }
 
     private TelaDaSessao tela(Sessao sessao, EstadoDaSessao estado) {
