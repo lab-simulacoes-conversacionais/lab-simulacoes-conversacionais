@@ -15,6 +15,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import br.ufg.inf.labsimulacoes.InfraestruturaDeTeste;
+import br.ufg.inf.labsimulacoes.eventos.RegistroDaSessaoAtualizado;
+import br.ufg.inf.labsimulacoes.eventos.SessaoEncerrada;
 import br.ufg.inf.labsimulacoes.ia.AdaptadorDeIa;
 import br.ufg.inf.labsimulacoes.ia.FalhaNoProvedorDeIa;
 import br.ufg.inf.labsimulacoes.ia.FinalidadeDoConsumo;
@@ -66,6 +68,7 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Pergunta da turma e resposta do personagem pelo caso de uso, com PostgreSQL e Redis reais e o
@@ -100,6 +103,9 @@ class ConversaEmSalaTest {
 
     @Autowired
     private MeterRegistry metricas;
+
+    @Autowired
+    private TransactionTemplate transacao;
 
     /** Marca do bloqueio na tela simulada, que nunca recebe o texto bloqueado. */
     private static final String BLOQUEIO = "<bloqueio>";
@@ -390,6 +396,41 @@ class ConversaEmSalaTest {
                 .containsEntry("perguntas_turma", 2)
                 .containsEntry("engajamento", 3);
         assertThat(contar("SELECT count(*) FROM mensagem WHERE sessao_id = ? AND autoria = 'IA'")).isEqualTo(2);
+        // RF-31: o encerramento saiu com 1 resposta; a resposta tardia publica uma vez o retrato com 2, e as métricas
+        // ficam com 2.
+        assertThat(publicados(SessaoEncerrada.class)).singleElement().asString().contains("\"respostasDaIa\":1,");
+        assertThat(publicados(RegistroDaSessaoAtualizado.class)).singleElement().asString()
+                .contains("\"respostasDaIa\":2,").contains("\"engajamento\":3,");
+        await().atMost(Duration.ofSeconds(20)).until(() -> respostasNasMetricas().equals(List.of(2)));
+    }
+
+    /**
+     * RF-31: a resposta tardia é gravada e publicada na mesma transação. Desfeita a transação, não fica nem a
+     * resposta, nem o encerramento, nem a publicação de nenhum dos dois.
+     */
+    @Test
+    void respostaTardiaDesfeitaNaoPublica() {
+        respondeEmTrechos("Sou Santos Dumont.");
+        conversa.enviarPergunta(sessao, "Quem é você?");
+        conversa.responderPendente(sessao, new Tela());
+        conversa.enviarPergunta(sessao, "E o 14-bis?");
+        doAnswer(chamada -> {
+            controles.encerrar(sessao, ParticipacaoDaTurma.registrada(new NotaDeEngajamento(3)));
+            Consumer<String> aoReceber = chamada.getArgument(1);
+            aoReceber.accept("Voou em 1906.");
+            return new RespostaDoPersonagem("Voou em 1906.", metadados());
+        }).when(adaptador).responder(any(), any());
+
+        transacao.executeWithoutResult(status -> {
+            assertThat(conversa.responderPendente(sessao, new Tela())).isPresent();
+            assertThat(publicados(RegistroDaSessaoAtualizado.class)).as("dentro da transação").hasSize(1);
+            status.setRollbackOnly();
+        });
+
+        assertThat(publicados(RegistroDaSessaoAtualizado.class)).isEmpty();
+        assertThat(publicados(SessaoEncerrada.class)).isEmpty();
+        assertThat(contadores()).containsEntry("respostas_ia", null);
+        assertThat(contar("SELECT count(*) FROM mensagem WHERE sessao_id = ? AND autoria = 'IA'")).isEqualTo(1);
     }
 
     /**
@@ -415,6 +456,9 @@ class ConversaEmSalaTest {
                 .containsEntry("perguntas_turma", null)
                 .containsEntry("engajamento", null);
         assertThat(contar("SELECT count(*) FROM mensagem WHERE sessao_id = ? AND autoria = 'IA'")).isEqualTo(1);
+        // RF-31: nada mudou nos contadores, então nada sai para as métricas, e elas não ganham a sessão.
+        assertThat(publicados(RegistroDaSessaoAtualizado.class)).isEmpty();
+        assertThat(respostasNasMetricas()).isEmpty();
     }
 
     /**
@@ -916,6 +960,18 @@ class ConversaEmSalaTest {
 
     private int contar(String sql) {
         return jdbc.queryForObject(sql, Integer.class, sessao);
+    }
+
+    /** Os eventos do tipo dado publicados sobre esta sessão, como o registro de publicação os guarda. */
+    private List<String> publicados(Class<?> evento) {
+        return jdbc.queryForList("""
+                SELECT serialized_event FROM event_publication WHERE event_type = ? AND serialized_event LIKE ?""",
+                String.class, evento.getName(), "%\"sessaoId\":" + sessao + ",%");
+    }
+
+    /** As respostas da IA que as métricas guardaram desta sessão; vazio se ela não estiver lá. */
+    private List<Integer> respostasNasMetricas() {
+        return jdbc.queryForList("SELECT respostas_ia FROM metrica_sessao WHERE sessao_id = ?", Integer.class, sessao);
     }
 
     /** Tela simulada: guarda as frases exibidas e marca o bloqueio, que não traz texto. */

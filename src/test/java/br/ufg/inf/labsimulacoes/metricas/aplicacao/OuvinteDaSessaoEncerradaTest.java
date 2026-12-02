@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
 import br.ufg.inf.labsimulacoes.InfraestruturaDeTeste;
+import br.ufg.inf.labsimulacoes.eventos.RegistroDaSessaoAtualizado;
 import br.ufg.inf.labsimulacoes.eventos.SessaoEncerrada;
 import br.ufg.inf.labsimulacoes.eventos.SessaoEncerrada.Tipo;
 import java.sql.Timestamp;
@@ -164,6 +165,82 @@ class OuvinteDaSessaoEncerradaTest {
     }
 
     // ---------------------------------------------------------------------------------------------
+    // RegistroDaSessaoAtualizado: a mesma porta e o mesmo upsert
+    // ---------------------------------------------------------------------------------------------
+
+    /** A resposta tardia: o retrato atualizado depois do encerramento leva a linha de 1 para 2 respostas. */
+    @Test
+    void registroAtualizadoDepoisDoEncerramentoSomaNaLinha() {
+        long id = SESSAO.incrementAndGet();
+        publicar(evento(id, Tipo.SIMULACAO, 4, 5, 1, 900, 60, FIM));
+        assertThat(aguardarLinha(id)).containsEntry("respostas_ia", 1);
+
+        publicar(atualizacao(id, 4, 5, 2, FIM.plusSeconds(20)));
+        aguardarEntregas(id, 2);
+
+        assertThat(linha(id)).containsEntry("respostas_ia", 2).containsEntry("engajamento", 4);
+        assertThat(instante(linha(id), "atualizado_em")).isEqualTo(FIM.plusSeconds(20));
+    }
+
+    /**
+     * (c) A sessão antiga, recalculada pela retenção, nunca publicou o encerramento: entra na tabela por este
+     * retrato, com o início e o encerramento preenchidos.
+     */
+    @Test
+    void sessaoQueNuncaPassouPeloEncerramentoEntraPorInsert() {
+        long id = SESSAO.incrementAndGet();
+
+        publicar(atualizacao(id, null, 2, 1, FIM.plusSeconds(5)));
+
+        Map<String, Object> linha = aguardarLinha(id);
+        assertThat(linha)
+                .containsEntry("engajamento", null)
+                .containsEntry("perguntas_turma", 2)
+                .containsEntry("respostas_ia", 1)
+                .containsEntry("tipo", "SIMULACAO");
+        assertThat(instante(linha, "iniciada_em")).isEqualTo(INICIO);
+        assertThat(instante(linha, "encerrada_em")).isEqualTo(FIM);
+        assertThat(instante(linha, "atualizado_em")).isEqualTo(FIM.plusSeconds(5));
+    }
+
+    /**
+     * (d) Ordem invertida: o retrato atualizado chega antes do encerramento. A linha fica com o mais novo, e o
+     * encerramento, que chega depois com menos respostas, não a regride.
+     */
+    @Test
+    void registroAtualizadoAntesDoEncerramentoNaoRegride() {
+        long id = SESSAO.incrementAndGet();
+        publicar(atualizacao(id, 4, 5, 2, FIM.plusSeconds(20)));
+        Map<String, Object> maisNovo = aguardarLinha(id);
+
+        publicar(evento(id, Tipo.SIMULACAO, 4, 5, 1, 900, 60, FIM));
+        aguardarEntregas(id, 2);
+
+        assertThat(linha(id)).isEqualTo(maisNovo).containsEntry("respostas_ia", 2);
+    }
+
+    /** (e) O mesmo retrato atualizado entregue de novo não muda a linha. */
+    @Test
+    void reentregaDoRegistroAtualizadoNaoMudaALinha() {
+        long id = SESSAO.incrementAndGet();
+        RegistroDaSessaoAtualizado atualizacao = atualizacao(id, 3, 5, 3, FIM.plusSeconds(20));
+        publicar(atualizacao);
+        Map<String, Object> primeira = aguardarLinha(id);
+
+        publicar(atualizacao);
+        aguardarEntregas(id, 2);
+
+        assertThat(linhas(id)).isEqualTo(1);
+        assertThat(linha(id)).isEqualTo(primeira);
+    }
+
+    // ---------------------------------------------------------------------------------------------
+
+    static RegistroDaSessaoAtualizado atualizacao(
+            long id, Integer engajamento, int perguntas, int respostas, Instant atualizadoEm) {
+        return new RegistroDaSessaoAtualizado(
+                id, 20, 7, Tipo.SIMULACAO, engajamento, perguntas, respostas, 900, 60, INICIO, FIM, atualizadoEm);
+    }
 
     static SessaoEncerrada evento(
             long id, Tipo tipo, Integer engajamento, int perguntas, int respostas, int duracao, int pausa,
@@ -172,7 +249,7 @@ class OuvinteDaSessaoEncerradaTest {
                 id, 20, 7, PROFESSOR, tipo, engajamento, perguntas, respostas, duracao, pausa, INICIO, encerradaEm);
     }
 
-    private void publicar(SessaoEncerrada evento) {
+    private void publicar(Object evento) {
         transacao.executeWithoutResult(status -> eventos.publishEvent(evento));
     }
 
@@ -182,12 +259,16 @@ class OuvinteDaSessaoEncerradaTest {
         return linha(id);
     }
 
-    /** O ouvinte de Métricas terminou tantas entregas do encerramento desta sessão. */
+    /**
+     * Os ouvintes de Métricas terminaram tantas entregas sobre esta sessão, somando o encerramento e as
+     * atualizações do registro.
+     */
     private void aguardarEntregas(long id, int entregas) {
         await().atMost(ESPERA).until(() -> jdbc.queryForObject("""
                 SELECT count(*) FROM event_publication
-                WHERE listener_id LIKE '%OuvinteDaSessaoEncerrada%' AND completion_date IS NOT NULL
-                  AND serialized_event LIKE ?""", Integer.class, "%\"sessaoId\":" + id + ",%")
+                WHERE (listener_id LIKE '%OuvinteDaSessaoEncerrada%' OR listener_id LIKE '%OuvinteDoRegistroDaSessao%')
+                  AND completion_date IS NOT NULL AND serialized_event LIKE ?""",
+                Integer.class, "%\"sessaoId\":" + id + ",%")
                 >= entregas);
     }
 
