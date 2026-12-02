@@ -4,6 +4,7 @@ import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import br.ufg.inf.labsimulacoes.eventos.CenarioAprovado;
 import br.ufg.inf.labsimulacoes.eventos.SessaoEncerrada;
 import br.ufg.inf.labsimulacoes.eventos.SinalizacaoRegistrada;
 import br.ufg.inf.labsimulacoes.eventos.SinalizacaoTriada;
@@ -22,7 +23,8 @@ import org.junit.jupiter.params.provider.CsvSource;
 /**
  * RN-31: os indicadores não ranqueiam professores nem avaliam pessoas, e as pessoas que vêm nos eventos não entram
  * em Métricas. As tabelas são conferidas no EsquemaDasMetricasTest; aqui, o código: nenhuma classe de Métricas lê o
- * professor da sessão, quem sinalizou, quem triou nem o perfil de quem sinalizou, então nada disso chega a uma
+ * professor da sessão, quem sinalizou, quem triou, o perfil de quem sinalizou nem quem aprovou a versão do cenário,
+ * então nada disso chega a uma
  * tabela nem a um log, e nenhum tipo de Métricas tem um campo de pessoa.
  */
 class ProfessorForaDasMetricasTest {
@@ -40,6 +42,7 @@ class ProfessorForaDasMetricasTest {
             .orShould().callMethod(SinalizacaoRegistrada.class, "perfil")
             .orShould().callMethod(SinalizacaoTriada.class, "triadaPorId")
             .orShould().callMethod(SinalizacaoTriada.class, "perfil")
+            .orShould().callMethod(CenarioAprovado.class, "curadorId")
             .because("os indicadores não ranqueiam professores nem avaliam pessoas (RN-31)");
 
     private static final JavaClasses PRODUCAO = new ClassFileImporter()
@@ -59,15 +62,19 @@ class ProfessorForaDasMetricasTest {
                 .hasMessageContaining("SessaoEncerrada.professorId()");
     }
 
-    /** Prova de que a regra detecta cada pessoa das sinalizações: quem sinalizou, o perfil dele e quem triou. */
+    /**
+     * Prova de que a regra detecta cada pessoa dos eventos de sinalização e de aprovação: quem sinalizou, o perfil
+     * dele, quem triou e quem aprovou.
+     */
     @ParameterizedTest
     @CsvSource({
         "SinalizacaoRegistrada.sinalizadoPorId(), LeQuemSinalizou",
         "SinalizacaoRegistrada.perfil(), LeOPerfilNoRegistro",
         "SinalizacaoTriada.triadaPorId(), LeQuemTriou",
-        "SinalizacaoTriada.perfil(), LeOPerfilNaTriagem"
+        "SinalizacaoTriada.perfil(), LeOPerfilNaTriagem",
+        "CenarioAprovado.curadorId(), LeQuemAprovou"
     })
-    void regraDetectaQuemLeAsPessoasDasSinalizacoes(String metodo, String classe) throws ClassNotFoundException {
+    void regraDetectaQuemLeAsPessoasDosOutrosEventos(String metodo, String classe) throws ClassNotFoundException {
         Class<?> leitura = Class.forName(ProfessorForaDasMetricasTest.class.getName() + "$" + classe);
 
         assertThatThrownBy(() -> NAO_LE_PESSOAS_DOS_EVENTOS.check(classes(leitura)))
@@ -140,6 +147,13 @@ class ProfessorForaDasMetricasTest {
 
         String pessoa(SinalizacaoTriada evento) {
             return evento.perfil();
+        }
+    }
+
+    static final class LeQuemAprovou {
+
+        long pessoa(CenarioAprovado evento) {
+            return evento.curadorId();
         }
     }
 

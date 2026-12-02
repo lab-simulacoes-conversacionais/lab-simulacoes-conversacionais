@@ -147,6 +147,11 @@ class ValoresDasMetricasTest {
         assertThatThrownBy(() -> new RegistroDaSinalizacao(1, 2, 3, null)).isInstanceOf(NullPointerException.class);
     }
 
+    @Test
+    void versaoDoCenarioExigeADataDaAprovacao() {
+        assertThatThrownBy(() -> new VersaoDoCenarioMedida(1, 2, null)).isInstanceOf(NullPointerException.class);
+    }
+
     // ---------------------------------------------------------------------------------------------
     // Indicadores
     // ---------------------------------------------------------------------------------------------
