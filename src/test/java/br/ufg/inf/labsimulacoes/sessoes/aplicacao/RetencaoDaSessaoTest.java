@@ -127,7 +127,7 @@ class RetencaoDaSessaoTest {
         ordem.verify(sessoes).registrarEncerramento(encerrada, registro);
         ordem.verify(exclusao).apagarMensagens(ID);
         ordem.verify(estados).gravar(any());
-        ordem.verify(eventos).publishEvent(new SessaoEncerrada(ID, 3, 2, 1, null, 1, 1, 70, 0, INICIO, RESPOSTA));
+        ordem.verify(eventos).publishEvent(new SessaoEncerrada(ID, 3, 2, 1, SessaoEncerrada.Tipo.SIMULACAO, null, 1, 1, 70, 0, INICIO, RESPOSTA));
         verify(sessoes, never()).registrar(anyLong(), any());
     }
 

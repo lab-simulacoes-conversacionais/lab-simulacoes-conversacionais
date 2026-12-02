@@ -18,6 +18,7 @@ import br.ufg.inf.labsimulacoes.sessoes.dominio.RespostaEmAndamento;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.SessaoForaDoEstado;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.SessaoJaEncerrada;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.SessaoNaoEncontrada;
+import br.ufg.inf.labsimulacoes.sessoes.dominio.SessaoSemConversa;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -310,6 +311,14 @@ class ConversaController {
     ModelAndView sessaoPausada(HttpServletResponse resposta) {
         resposta.setHeader("HX-Trigger", "sessao-mudou");
         return aviso(resposta, HttpStatus.CONFLICT, "A sessão está pausada. Retome a sessão para continuar a conversa.");
+    }
+
+    /** RF-30: a sessão de controle é uma aula expositiva; nada foi enviado ao provedor. */
+    @ExceptionHandler(SessaoSemConversa.class)
+    ModelAndView sessaoSemConversa(HttpServletResponse resposta) {
+        return aviso(resposta, HttpStatus.CONFLICT,
+                "Esta é uma sessão de controle, uma aula expositiva sem o personagem. Aplique o quiz e encerre a "
+                        + "sessão ao fim da aula.");
     }
 
     @ExceptionHandler(SessaoJaEncerrada.class)

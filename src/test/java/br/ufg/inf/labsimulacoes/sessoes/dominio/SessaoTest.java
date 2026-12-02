@@ -24,6 +24,7 @@ class SessaoTest {
         assertThat(sessao.professorId()).isEqualTo(1);
         assertThat(sessao.turmaId()).isEqualTo(2);
         assertThat(sessao.versaoId()).isEqualTo(3);
+        assertThat(sessao.tipo()).isEqualTo(TipoDaSessao.SIMULACAO);
         assertThat(sessao.status()).isEqualTo(StatusDaSessao.EM_ANDAMENTO);
         assertThat(sessao.iniciadaEm()).isEqualTo(INICIO);
         assertThat(sessao.motivoDaPausa()).isNull();

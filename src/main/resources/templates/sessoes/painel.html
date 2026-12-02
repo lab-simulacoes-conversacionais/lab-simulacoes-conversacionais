@@ -20,6 +20,12 @@
     <p class="panel-turma" th:text="|Turma ${tela.turma}|">Turma 8º A</p>
   </div>
 
+  <!-- RF-30: a sessão de controle não tem conversa; o painel só conduz o tempo e o encerramento. -->
+  <p class="hint-note" th:if="${tela.controle}">
+    Aula expositiva (sessão de controle): não há conversa com o personagem. Ao encerrar, aplique o mesmo quiz
+    para comparar com a simulação.
+  </p>
+
   <p class="aviso" role="alert" th:if="${tela.avisoDaPausa()}" th:text="${tela.avisoDaPausa()}">Aviso da pausa</p>
 
   <!--
@@ -44,7 +50,7 @@
     </div>
     <div class="timer-meta">
       <span th:text="${tela.previstoMinutos} ? |Previsto: ${tela.previstoMinutos} min| : ''">Previsto: 20 min</span>
-      <strong th:text="|${tela.perguntas}/${tela.limiteDePerguntas} perguntas|">12/40 perguntas</strong>
+      <strong th:unless="${tela.controle}" th:text="|${tela.perguntas}/${tela.limiteDePerguntas} perguntas|">12/40 perguntas</strong>
     </div>
   </section>
 
@@ -70,13 +76,13 @@
             th:hx-post="@{/sessoes/{id}/pausar(id=${tela.id})}" hx-target="#painel" hx-swap="outerHTML">
       <svg th:replace="~{fragmentos/base :: iconePausa}"></svg> Pausar <kbd>P</kbd>
     </button>
-    <button class="btn btn-ghost" type="button" data-atalho="r"
+    <button th:unless="${tela.controle}" class="btn btn-ghost" type="button" data-atalho="r"
             th:hx-post="@{/sessoes/{id}/reiniciar(id=${tela.id})}" hx-target="#painel" hx-swap="outerHTML"
             hx-confirm="Limpar a conversa da tela? As perguntas e respostas continuam registradas.">
       <svg th:replace="~{fragmentos/base :: iconeReiniciar}"></svg> Reiniciar <kbd>R</kbd>
     </button>
     <!-- RF-23, #43: sinaliza a última resposta do personagem; vale com a sessão pausada também. -->
-    <button class="btn btn-yellow" type="button" data-atalho="s" data-abrir-sinalizacao aria-haspopup="dialog"
+    <button th:unless="${tela.controle}" class="btn btn-yellow" type="button" data-atalho="s" data-abrir-sinalizacao aria-haspopup="dialog"
             th:hx-get="@{/sessoes/{id}/sinalizacao(id=${tela.id})}" hx-target="#sinalizacao-conteudo" hx-swap="innerHTML">
       <svg th:replace="~{fragmentos/base :: iconeBandeira}"></svg> Sinalizar erro <kbd>S</kbd>
     </button>
@@ -86,7 +92,7 @@
   </div>
   <p class="atalhos-nota">Atalhos funcionam fora do campo da pergunta.</p>
 
-  <section class="disparadoras" aria-labelledby="disparadoras-titulo">
+  <section class="disparadoras" aria-labelledby="disparadoras-titulo" th:unless="${tela.controle}">
     <h3 id="disparadoras-titulo">Perguntas disparadoras</h3>
     <p class="disparadoras-nota" th:if="${tela.perguntasDisparadoras.isEmpty()}">Este cenário não tem perguntas sugeridas.</p>
     <th:block th:unless="${tela.perguntasDisparadoras.isEmpty()}">

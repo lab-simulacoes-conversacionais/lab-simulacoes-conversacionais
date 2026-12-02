@@ -21,6 +21,8 @@ import java.util.Locale;
  * @param decorridoSegundos tempo de conversa, sem as pausas, no momento da leitura
  * @param perguntasDisparadoras sugestões do cenário para o professor puxar a conversa (RF-18); só o painel
  *     as mostra, nunca a área projetada. Podem faltar, porque o RN-03 não as exige
+ * @param controle a sessão de controle, a aula expositiva sem conversa (RF-30): a tela esconde o campo da
+ *     pergunta, as disparadoras, a contagem e o aviso de IA, que não fazem sentido sem o personagem
  */
 record TelaDaSessao(
         long id,
@@ -36,7 +38,8 @@ record TelaDaSessao(
         Integer previstoMinutos,
         List<MensagemExibida> mensagens,
         boolean pendente,
-        List<String> perguntasDisparadoras) {
+        List<String> perguntasDisparadoras,
+        boolean controle) {
 
     static TelaDaSessao de(Sessao sessao, EstadoDaSessao estado, VersaoAprovada versao, String turma, Instant agora) {
         return new TelaDaSessao(
@@ -53,7 +56,8 @@ record TelaDaSessao(
                 versao.duracaoPrevistaMin(),
                 estado.ultimasMensagens(),
                 estado.status() != StatusDaSessao.ENCERRADA && estado.perguntaPendente().isPresent(),
-                versao.perguntasDisparadoras());
+                versao.perguntasDisparadoras(),
+                sessao.controle());
     }
 
     public boolean pausada() {
@@ -64,9 +68,12 @@ record TelaDaSessao(
         return perguntas >= limiteDePerguntas;
     }
 
-    /** O campo da pergunta fica bloqueado, e com ele as perguntas disparadoras que o preencheriam. */
+    /**
+     * O campo da pergunta fica bloqueado, e com ele as perguntas disparadoras que o preencheriam. Na sessão
+     * de controle não há pergunta nenhuma (RF-30).
+     */
     public boolean podePerguntar() {
-        return !pausada() && !noLimite();
+        return !controle && !pausada() && !noLimite();
     }
 
     /** A pausa automática tem o seu aviso; a manual não precisa explicar nada. */

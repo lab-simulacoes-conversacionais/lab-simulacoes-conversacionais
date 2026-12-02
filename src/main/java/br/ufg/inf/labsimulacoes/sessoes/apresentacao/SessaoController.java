@@ -18,13 +18,16 @@ import br.ufg.inf.labsimulacoes.sessoes.dominio.SessaoForaDoEstado;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.SessaoJaEncerrada;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.SessaoNaoEncontrada;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.StatusDaSessao;
+import br.ufg.inf.labsimulacoes.sessoes.dominio.TipoDaSessao;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.TurmaComSessaoEmAndamento;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.TurmaNaoEncontrada;
+import br.ufg.inf.labsimulacoes.sessoes.dominio.VersaoSemQuiz;
 import jakarta.servlet.http.HttpServletResponse;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.Arrays;
 import java.util.Locale;
 import java.util.Optional;
 import org.springframework.http.HttpStatus;
@@ -40,7 +43,7 @@ import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 /**
- * Preparação da sessão (RF-14), modo projeção com o painel do professor (RF-15, RF-17) e o resumo
+ * Preparação da sessão (RF-14), de simulação ou de controle (RF-30), modo projeção com o painel do professor (RF-15, RF-17) e o resumo
  * depois do encerramento. A pergunta e a resposta do personagem ficam no {@link ConversaController}.
  *
  * <p>Os controles respondem às requisições HTMX com o painel atualizado; reiniciar também limpa a
@@ -88,18 +91,35 @@ class SessaoController {
         return "sessoes/nova";
     }
 
+    /**
+     * @param tipo {@code CONTROLE} para a sessão de controle, a aula expositiva com o mesmo quiz (RF-30); sem ele,
+     *     a sessão é de simulação, como antes
+     */
     @PostMapping
     String iniciar(
             @RequestParam(required = false) Long turma,
             @RequestParam(required = false) Long cenario,
+            @RequestParam(required = false) String tipo,
             Model modelo,
             RedirectAttributes mensagens) {
         if (turma == null || cenario == null) {
             mensagens.addFlashAttribute("erro", "Escolha a turma e o cenário para começar.");
             return "redirect:/sessoes/nova" + (cenario == null ? "" : "?cenario=" + cenario);
         }
+        Optional<TipoDaSessao> escolhido = tipoDaSessao(tipo);
+        if (escolhido.isEmpty()) {
+            mensagens.addFlashAttribute("erro", "Escolha se a aula é uma simulação ou uma aula expositiva.");
+            return "redirect:/sessoes/nova?cenario=" + cenario;
+        }
         try {
-            return "redirect:/sessoes/" + inicio.iniciar(turma, cenario).id();
+            Sessao sessao = escolhido.get() == TipoDaSessao.CONTROLE
+                    ? inicio.iniciarControle(turma, cenario)
+                    : inicio.iniciar(turma, cenario);
+            return "redirect:/sessoes/" + sessao.id();
+        } catch (VersaoSemQuiz erro) {
+            mensagens.addFlashAttribute("erro",
+                    "Este cenário ainda não tem quiz. A aula expositiva aplica o mesmo quiz da simulação, "
+                            + "para comparar; escolha um cenário com quiz.");
         } catch (TurmaComSessaoEmAndamento erro) {
             mensagens.addFlashAttribute("erro",
                     "Esta turma já tem uma sessão em andamento. Encerre a anterior antes de começar outra.");
@@ -266,6 +286,19 @@ class SessaoController {
     private String comPainel(long id, EstadoDaSessao estado, Model modelo) {
         modelo.addAttribute("tela", tela(controles.sessao(id), estado));
         return PAINEL;
+    }
+
+    /**
+     * Sem o parâmetro, a sessão é de simulação, como antes do RF-30. Um valor desconhecido não vira
+     * simulação em silêncio: a sessão cairia no lado errado da comparação (RN-30).
+     */
+    private static Optional<TipoDaSessao> tipoDaSessao(String tipo) {
+        if (tipo == null || tipo.isBlank()) {
+            return Optional.of(TipoDaSessao.SIMULACAO);
+        }
+        return Arrays.stream(TipoDaSessao.values())
+                .filter(valor -> valor.name().equalsIgnoreCase(tipo.strip()))
+                .findFirst();
     }
 
     private TelaDaSessao tela(Sessao sessao, EstadoDaSessao estado) {

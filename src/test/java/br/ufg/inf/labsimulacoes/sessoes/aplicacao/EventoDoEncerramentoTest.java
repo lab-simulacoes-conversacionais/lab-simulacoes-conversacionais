@@ -85,6 +85,7 @@ class EventoDoEncerramentoTest {
 
         List<SessaoEncerrada> publicados = publicados(id);
         assertThat(publicados).containsExactly(doBanco(id));
+        assertThat(publicados.getFirst().tipo()).isEqualTo(SessaoEncerrada.Tipo.SIMULACAO);
         assertThat(publicados.getFirst().engajamento()).isEqualTo(4);
         assertThat(publicados.getFirst().perguntasDaTurma()).isEqualTo(2);
         assertThat(publicados.getFirst().respostasDaIa()).isEqualTo(1);
@@ -102,6 +103,22 @@ class EventoDoEncerramentoTest {
         assertThat(publicados).containsExactly(doBanco(id));
         assertThat(publicados.getFirst().engajamento()).isNull();
         assertThat(publicados.getFirst().perguntasDaTurma()).isEqualTo(1);
+    }
+
+    /** RF-30: a sessão de controle publica o mesmo evento, com o tipo, para a comparação (RN-30). */
+    @Test
+    void encerramentoDaSessaoDeControlePublicaOTipo() {
+        VersaoNoBanco comQuiz = dados.cenarioAprovadoComQuiz(
+                dados.idDe(dados.usuario("PROFESSOR")), dados.idDe(dados.usuario("CURADOR")));
+        long id = inicio.iniciarControle(turma, comQuiz.cenarioId()).id();
+
+        controles.encerrar(id, ParticipacaoDaTurma.registrada(new NotaDeEngajamento(3)));
+
+        List<SessaoEncerrada> publicados = publicados(id);
+        assertThat(publicados).containsExactly(doBanco(id));
+        assertThat(publicados.getFirst().tipo()).isEqualTo(SessaoEncerrada.Tipo.CONTROLE);
+        assertThat(publicados.getFirst().perguntasDaTurma()).isZero();
+        assertThat(publicados.getFirst().respostasDaIa()).isZero();
     }
 
     /** (b) Desfeita a transação, não fica nem a sessão encerrada nem a publicação. */
@@ -172,7 +189,7 @@ class EventoDoEncerramentoTest {
     /** O evento esperado, montado só com o que está gravado na sessão. */
     private SessaoEncerrada doBanco(long sessaoId) {
         return jdbc.queryForObject("""
-                SELECT id, cenario_versao_id, turma_id, professor_id, engajamento::int AS engajamento,
+                SELECT id, cenario_versao_id, turma_id, professor_id, tipo, engajamento::int AS engajamento,
                        perguntas_turma, respostas_ia, duracao_efetiva_seg, tempo_pausa_seg, iniciada_em, encerrada_em
                 FROM sessao WHERE id = ?""",
                 (linha, numero) -> new SessaoEncerrada(
@@ -180,6 +197,7 @@ class EventoDoEncerramentoTest {
                         linha.getLong("cenario_versao_id"),
                         linha.getLong("turma_id"),
                         linha.getLong("professor_id"),
+                        SessaoEncerrada.Tipo.valueOf(linha.getString("tipo")),
                         linha.getObject("engajamento", Integer.class),
                         linha.getInt("perguntas_turma"),
                         linha.getInt("respostas_ia"),

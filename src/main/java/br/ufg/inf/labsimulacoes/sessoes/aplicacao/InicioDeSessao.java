@@ -12,13 +12,15 @@ import br.ufg.inf.labsimulacoes.sessoes.dominio.Sessao;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.Sessoes;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.TurmaComSessaoEmAndamento;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.TurmaNaoEncontrada;
+import br.ufg.inf.labsimulacoes.sessoes.dominio.VersaoSemQuiz;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * O professor escolhe a turma e um cenário aprovado e inicia a sessão, ligada à versão vigente (RF-14).
- * Só o perfil Professor inicia sessões (RN-10).
+ * O professor escolhe a turma e um cenário aprovado e inicia a sessão, ligada à versão vigente (RF-14): a
+ * simulação, com o personagem, ou a sessão de controle, uma aula expositiva com o mesmo quiz (RF-30). Só o
+ * perfil Professor inicia sessões (RN-10).
  */
 @Service
 @PreAuthorize("hasRole('PROFESSOR')")
@@ -59,6 +61,30 @@ public class InicioDeSessao {
      */
     @Transactional
     public Sessao iniciar(long turmaId, long cenarioId) {
+        VersaoAprovada versao = conferir(turmaId, cenarioId);
+        return gravar(Sessao.iniciar(
+                usuarioLogado.id(), turmaId, versao.versaoId(), parametros.limiteDePerguntasPorSessao(), relogio.agora()));
+    }
+
+    /**
+     * RF-30: a sessão de controle, uma aula expositiva sem simulação, para aplicar o mesmo quiz e comparar
+     * (RN-30). Fica ligada à versão vigente do cenário como a simulação, e a turma continua com no máximo uma
+     * sessão em andamento, de qualquer tipo (RN-10).
+     *
+     * @throws TurmaNaoEncontrada se a turma não existir
+     * @throws CenarioSemVersaoAprovada se o cenário não existir ou não estiver aprovado (RN-01)
+     * @throws VersaoSemQuiz se a versão vigente do cenário não tiver quiz
+     * @throws TurmaComSessaoEmAndamento se a turma já tiver uma sessão em andamento (RN-10)
+     */
+    @Transactional
+    public Sessao iniciarControle(long turmaId, long cenarioId) {
+        VersaoAprovada versao = conferir(turmaId, cenarioId);
+        return gravar(Sessao.iniciarControle(usuarioLogado.id(), turmaId, versao.versaoId(), versao.quiz().size(),
+                parametros.limiteDePerguntasPorSessao(), relogio.agora()));
+    }
+
+    /** A turma existe, o cenário tem versão aprovada vigente e a turma está livre (RN-01, RN-10). */
+    private VersaoAprovada conferir(long turmaId, long cenarioId) {
         if (turmas.buscar(turmaId).isEmpty()) {
             throw new TurmaNaoEncontrada(turmaId);
         }
@@ -68,8 +94,11 @@ public class InicioDeSessao {
         if (sessoes.temSessaoEmAndamento(turmaId)) {
             throw new TurmaComSessaoEmAndamento(turmaId);
         }
-        Sessao sessao = sessoes.salvar(Sessao.iniciar(
-                usuarioLogado.id(), turmaId, versao.versaoId(), parametros.limiteDePerguntasPorSessao(), relogio.agora()));
+        return versao;
+    }
+
+    private Sessao gravar(Sessao nova) {
+        Sessao sessao = sessoes.salvar(nova);
         estados.gravar(EstadoDaSessao.inicial(sessao));
         return sessao;
     }
