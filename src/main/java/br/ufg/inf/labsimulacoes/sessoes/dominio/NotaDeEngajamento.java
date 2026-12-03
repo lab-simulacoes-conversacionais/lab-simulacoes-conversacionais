@@ -10,7 +10,7 @@ import java.util.stream.IntStream;
  * ficam entre eles, sem nome próprio.
  *
  * <p>A nota é opcional: a sessão encerrada sem ela não entra nas métricas. A regra é aplicada pelo módulo Métricas,
- * em {@code CriterioDasMetricas}, sobre a nota que chega pelo evento do encerramento.
+ * em {@code SessaoMedida.entraNasMetricas()}, sobre a nota que chega pelo evento do encerramento.
  *
  * @param valor de {@link #MINIMA} a {@link #MAXIMA}
  */

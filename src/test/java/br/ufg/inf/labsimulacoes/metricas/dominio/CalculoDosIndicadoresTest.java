@@ -112,13 +112,6 @@ class CalculoDosIndicadoresTest {
         assertThat(indicadores.fora()).isEqualTo(new ForaDasMetricas(2, 2, 0, 0, 0));
     }
 
-    /** O critério é um ponto só: só a nota decide quem entra. */
-    @Test
-    void criterioDasMetricasEANota() {
-        assertThat(CriterioDasMetricas.entra(simulacao(1, 1, null, null))).isTrue();
-        assertThat(CriterioDasMetricas.entra(simulacao(1, null, DEZ_RESPOSTAS, null))).isFalse();
-    }
-
     // ---------------------------------------------------------------------------------------------
     // Sem contadores: nada é estimado
     // ---------------------------------------------------------------------------------------------

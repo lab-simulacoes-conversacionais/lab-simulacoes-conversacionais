@@ -254,7 +254,6 @@ class RegistroDoEncerramentoTest {
                 RegistroDoEncerramento.refazer(new HistoricoDaSessao(encerrada, List.of(), 2, List.of()), 2);
 
         assertThat(refeito.comNota()).isFalse();
-        assertThat(encerrada.entraNasMetricas(refeito)).isFalse();
     }
 
     @Test
@@ -267,41 +266,6 @@ class RegistroDoEncerramentoTest {
                 .hasMessage("Só a sessão encerrada tem os contadores refeitos, e a sessão 10 está EM_ANDAMENTO");
         assertThatThrownBy(() -> RegistroDoEncerramento.refazer(new HistoricoDaSessao(pausada, List.of(), 0, List.of()), 0))
                 .isInstanceOf(IllegalArgumentException.class);
-    }
-
-    // ---------------------------------------------------------------------------------------------
-    // Quem entra nas métricas (RN-28)
-    // ---------------------------------------------------------------------------------------------
-
-    @Test
-    void encerradaComNotaEntraNasMetricas() {
-        Sessao encerrada = emAndamento().encerrar(minutos(5));
-
-        assertThat(encerrada.entraNasMetricas(registro(NOTA))).isTrue();
-    }
-
-    @Test
-    void encerradaSemNotaNaoEntraNasMetricas() {
-        Sessao encerrada = emAndamento().encerrar(minutos(5));
-
-        assertThat(encerrada.entraNasMetricas(registro(null))).isFalse();
-    }
-
-    /** A sessão encerrada antes do registro existir não tem registro nenhum. */
-    @Test
-    void encerradaSemRegistroNaoEntraNasMetricas() {
-        Sessao encerrada = emAndamento().encerrar(minutos(5));
-
-        assertThat(encerrada.entraNasMetricas(null)).isFalse();
-    }
-
-    @Test
-    void sessaoNaoEncerradaNaoEntraNasMetricas() {
-        Sessao emAndamento = emAndamento();
-        Sessao pausada = emAndamento.pausar(MotivoDaPausa.MANUAL, minutos(5)).sessao();
-
-        assertThat(emAndamento.entraNasMetricas(registro(NOTA))).isFalse();
-        assertThat(pausada.entraNasMetricas(registro(NOTA))).isFalse();
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -328,10 +292,6 @@ class RegistroDoEncerramentoTest {
             case CENARIO_SUSPENSO -> sessao.suspenderCenario(em).orElseThrow();
             case LIMITE_50_MINUTOS -> throw new IllegalArgumentException("A pausa do limite tem teste próprio");
         };
-    }
-
-    private static RegistroDoEncerramento registro(NotaDeEngajamento nota) {
-        return new RegistroDoEncerramento(nota, 3, 3, 600, 60);
     }
 
     private static void assertSomaExata(RegistroDoEncerramento registro, Instant fim) {

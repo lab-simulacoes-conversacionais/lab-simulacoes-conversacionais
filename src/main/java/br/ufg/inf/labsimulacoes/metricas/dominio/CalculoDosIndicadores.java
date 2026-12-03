@@ -12,7 +12,7 @@ import java.util.function.ToLongFunction;
  * RF-31: calcula os indicadores de um conjunto de sessões encerradas, já filtradas por quem chama (período, turma,
  * cenário). Cada indicador soma numeradores e denominadores sobre as sessões, e nunca tira média de médias.
  *
- * <p>Quem entra nas métricas é decidido só por {@link CriterioDasMetricas} (RN-28). Dentro delas:
+ * <p>Quem entra nas métricas é decidido só por {@link SessaoMedida#entraNasMetricas()} (RN-28). Dentro delas:
  *
  * <ul>
  *   <li>engajamento e quiz: todas as sessões com nota; o quiz, só as que o registraram;
@@ -37,7 +37,7 @@ public final class CalculoDosIndicadores {
         int sessoesSemContadores = 0;
         long respostasDaIa = 0;
         for (SessaoMedida sessao : porId.values()) {
-            if (!CriterioDasMetricas.entra(sessao)) {
+            if (!sessao.entraNasMetricas()) {
                 sessoesSemNota++;
                 continue;
             }
@@ -64,7 +64,7 @@ public final class CalculoDosIndicadores {
             if (sessao == null || sessao.tipo() != TipoDaSessao.SIMULACAO) {
                 continue;
             }
-            if (!CriterioDasMetricas.entra(sessao)) {
+            if (!sessao.entraNasMetricas()) {
                 confirmadasDasSessoesSemNota += conta ? 1 : 0;
             } else if (sessao.contadores() == null) {
                 confirmadasDasSessoesSemContadores += conta ? 1 : 0;

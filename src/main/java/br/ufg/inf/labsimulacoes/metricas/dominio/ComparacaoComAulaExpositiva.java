@@ -49,7 +49,7 @@ public record ComparacaoComAulaExpositiva(
 
     /**
      * Os grupos que já podem ser comparados, em ordem de versão e de série. Só entra a sessão que entra nas métricas
-     * ({@link CriterioDasMetricas}, RN-28) e que tem o quiz registrado, porque a comparação usa os dois. A sessão de
+     * ({@link SessaoMedida#entraNasMetricas()}, RN-28) e que tem o quiz registrado, porque a comparação usa os dois. A sessão de
      * turma sem série conhecida fica de fora.
      *
      * <p>A série é comparada sem diferenciar maiúsculas nem espaços nas pontas e repetidos, porque é digitada no
@@ -62,7 +62,7 @@ public record ComparacaoComAulaExpositiva(
         Map<Grupo, Lados> grupos = new LinkedHashMap<>();
         for (SessaoMedida sessao : sessoes) {
             String anoSerie = serieDaTurma.get(sessao.turmaId());
-            if (!CriterioDasMetricas.entra(sessao) || sessao.quiz() == null || anoSerie == null || anoSerie.isBlank()) {
+            if (!sessao.entraNasMetricas() || sessao.quiz() == null || anoSerie == null || anoSerie.isBlank()) {
                 continue;
             }
             Lados lados = grupos.computeIfAbsent(

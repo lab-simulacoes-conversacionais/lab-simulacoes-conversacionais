@@ -249,19 +249,6 @@ public record Sessao(
     }
 
     /**
-     * RN-28: só a sessão encerrada com a participação da turma registrada entra nas métricas. A que o professor
-     * encerrou sem a nota fica de fora, e também a encerrada antes do registro existir, que não tem registro.
-     *
-     * <p>As métricas não usam este método: o módulo Métricas aplica a regra em {@code CriterioDasMetricas}, sobre o
-     * que recebe pelos eventos. Ele continua aqui, sem uso em produção, como a mesma regra vista de Sessões.
-     *
-     * @param registro o registro do encerramento desta sessão, ou {@code null} se ela não tiver
-     */
-    public boolean entraNasMetricas(RegistroDoEncerramento registro) {
-        return status == StatusDaSessao.ENCERRADA && registro != null && registro.comNota();
-    }
-
-    /**
      * RN-33: o último momento registrado na sessão: o início, a última pausa, retomada ou reinício, a última
      * mensagem ou o encerramento, o que for mais recente.
      *

@@ -41,6 +41,17 @@ public record SessaoMedida(
         }
     }
 
+    /**
+     * RN-28, ao pé da letra: só a sessão com a participação da turma registrada entra nas métricas. A que ficou sem
+     * a nota fica fora de todos os indicadores (engajamento, uso, quiz, taxa de erros e comparação), mas não some em
+     * silêncio: o cálculo a conta em {@link ForaDasMetricas}, com as sinalizações confirmadas que ela tinha.
+     *
+     * <p>É o único lugar da regra: mudar quem entra nas métricas é mudar este método.
+     */
+    public boolean entraNasMetricas() {
+        return engajamento != null;
+    }
+
     public Optional<ContadoresDaSessao> contadoresRegistrados() {
         return Optional.ofNullable(contadores);
     }

@@ -7,7 +7,7 @@ import java.util.Optional;
  * RN-28: o que o professor decidiu sobre a participação da turma ao encerrar a sessão. Ou registra a nota, de 1 a
  * 5, ou encerra sem registrá-la de propósito; não há um terceiro caso, nem uma nota ausente por esquecimento. A
  * sessão encerrada sem a nota não entra nas métricas; a regra é aplicada pelo módulo Métricas, em
- * {@code CriterioDasMetricas}.
+ * {@code SessaoMedida.entraNasMetricas()}.
  */
 public final class ParticipacaoDaTurma {
 

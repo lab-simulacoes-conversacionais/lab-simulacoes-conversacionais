@@ -8,7 +8,7 @@ import java.util.Objects;
  * (RNF-01); não tem o professor, porque os indicadores não ranqueiam professores (RN-31).
  *
  * @param engajamento a participação da turma, de 1 a 5, ou {@code null} sem a nota; a sessão é guardada do mesmo
- *     jeito, e a exclusão do RN-28 fica na consulta ({@link CriterioDasMetricas})
+ *     jeito, e a exclusão do RN-28 fica na consulta ({@link SessaoMedida#entraNasMetricas()})
  * @param contadores os contadores do encerramento, ou {@code null} na sessão encerrada antes do RF-29
  * @param atualizadoEm o momento do retrato, que decide qual vale quando dois chegam para a mesma sessão
  */
