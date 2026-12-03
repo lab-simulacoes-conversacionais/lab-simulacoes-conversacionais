@@ -9,6 +9,7 @@ import br.ufg.inf.labsimulacoes.metricas.dominio.PedidoDoRelatorio;
 import br.ufg.inf.labsimulacoes.metricas.dominio.Relatorio;
 import java.time.Instant;
 import java.time.ZoneId;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.EnumMap;
 import java.util.List;
@@ -98,6 +99,27 @@ public class ExportacaoDoRelatorio {
             Objects.requireNonNull(nome, "nome");
             Objects.requireNonNull(tipoDeConteudo, "tipoDeConteudo");
             Objects.requireNonNull(conteudo, "conteudo");
+        }
+
+        /** Compara o conteúdo do arquivo byte a byte, e não pela referência do array. */
+        @Override
+        public boolean equals(Object outro) {
+            return outro instanceof ArquivoDoRelatorio arquivo
+                    && nome.equals(arquivo.nome)
+                    && tipoDeConteudo.equals(arquivo.tipoDeConteudo)
+                    && Arrays.equals(conteudo, arquivo.conteudo);
+        }
+
+        @Override
+        public int hashCode() {
+            return 31 * Objects.hash(nome, tipoDeConteudo) + Arrays.hashCode(conteudo);
+        }
+
+        /** Mostra só o tamanho do conteúdo, não os bytes. */
+        @Override
+        public String toString() {
+            return "ArquivoDoRelatorio[nome=" + nome + ", tipoDeConteudo=" + tipoDeConteudo + ", bytes="
+                    + conteudo.length + "]";
         }
     }
 }

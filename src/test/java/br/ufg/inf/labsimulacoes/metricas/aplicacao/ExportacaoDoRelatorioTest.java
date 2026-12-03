@@ -128,6 +128,27 @@ class ExportacaoDoRelatorioTest {
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
+    @Test
+    void arquivosComOMesmoConteudoSaoIguais() {
+        var arquivo = new ExportacaoDoRelatorio.ArquivoDoRelatorio("r.csv", "text/csv", new byte[] {1, 2, 3});
+        var igual = new ExportacaoDoRelatorio.ArquivoDoRelatorio("r.csv", "text/csv", new byte[] {1, 2, 3});
+
+        assertThat(arquivo).isEqualTo(igual).hasSameHashCodeAs(igual);
+        assertThat(arquivo)
+                .isNotEqualTo(new ExportacaoDoRelatorio.ArquivoDoRelatorio("r.csv", "text/csv", new byte[] {1, 2, 4}))
+                .isNotEqualTo(new ExportacaoDoRelatorio.ArquivoDoRelatorio("s.csv", "text/csv", new byte[] {1, 2, 3}))
+                .isNotEqualTo(new ExportacaoDoRelatorio.ArquivoDoRelatorio(
+                        "r.csv", "application/pdf", new byte[] {1, 2, 3}))
+                .isNotEqualTo("r.csv");
+    }
+
+    @Test
+    void textoDoArquivoMostraOTamanhoENaoOsBytes() {
+        var arquivo = new ExportacaoDoRelatorio.ArquivoDoRelatorio("r.csv", "text/csv", new byte[] {1, 2, 3});
+
+        assertThat(arquivo).hasToString("ArquivoDoRelatorio[nome=r.csv, tipoDeConteudo=text/csv, bytes=3]");
+    }
+
     private GeradorDoRelatorio gerador(FormatoDoRelatorio formato) {
         return new GeradorDoRelatorio() {
             @Override
