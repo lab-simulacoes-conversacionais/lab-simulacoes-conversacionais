@@ -1,0 +1,22 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "DeployPelosEnvironmentsDoRepositorio",
+      "Effect": "Allow",
+      "Principal": {
+        "Federated": "arn:aws:iam::ID_DA_CONTA:oidc-provider/token.actions.githubusercontent.com"
+      },
+      "Action": "sts:AssumeRoleWithWebIdentity",
+      "Condition": {
+        "StringEquals": {
+          "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
+          "token.actions.githubusercontent.com:sub": [
+            "repo:lab-simulacoes-conversacionais/lab-simulacoes-conversacionais:environment:homologacao",
+            "repo:lab-simulacoes-conversacionais/lab-simulacoes-conversacionais:environment:piloto"
+          ]
+        }
+      }
+    }
+  ]
+}
