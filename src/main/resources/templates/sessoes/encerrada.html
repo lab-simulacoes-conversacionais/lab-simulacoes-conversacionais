@@ -35,9 +35,21 @@
       <div><strong th:text="${emPausa}">3 min</strong><span>Em pausa</span></div>
     </div>
   </section>
+  <!-- RF-28: o quiz pode ser aplicado depois da aula, ou corrigido; registrar de novo substitui o anterior. -->
+  <p class="success-notice" role="status" th:if="${quizRegistrado}"><span aria-hidden="true">✓</span> Quiz registrado.</p>
+  <p class="field-error" role="alert" th:if="${erroDoQuiz}" th:text="${erroDoQuiz}">Sem quiz</p>
+  <section class="card summary-card quiz-resumo" th:if="${temQuiz}">
+    <div>
+      <h2>Quiz da turma</h2>
+      <p th:if="${presentesDoQuiz}" th:text="|Registrado com ${presentesDoQuiz} presentes.|">Registrado com 28 presentes.</p>
+      <p th:unless="${presentesDoQuiz}" th:text="${controle} ? 'Ainda não registrado. A sessão de controle só entra na comparação com o quiz registrado.' : 'Ainda não registrado.'">Ainda não registrado.</p>
+    </div>
+    <a class="btn btn-secondary" th:href="@{/sessoes/{id}/quiz(id=${sessaoId})}"
+       th:text="${presentesDoQuiz} ? 'Corrigir a contagem' : 'Aplicar o quiz'">Aplicar o quiz</a>
+  </section>
   <div class="end-actions">
     <!-- RF-23: relativo a /sessoes/{id}/encerrada, leva à revisão desta sessão, para sinalizar respostas. -->
-    <a class="btn btn-secondary" href="revisao">Revisar a conversa</a>
+    <a class="btn btn-secondary" href="revisao" th:unless="${controle}">Revisar a conversa</a>
     <a class="btn btn-secondary" th:href="@{/sessoes/nova}">Nova sessão</a>
     <a class="btn btn-primary" th:href="@{/}">Voltar ao início</a>
   </div>
