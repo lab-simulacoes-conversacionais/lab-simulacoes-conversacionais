@@ -41,12 +41,24 @@ jobs:
           path: target/site/jacoco/
           if-no-files-found: warn
 
+      # O front (templates Thymeleaf, static/js e static/css) entra na análise junto com o Java, para a
+      # duplicação dele aparecer no SonarCloud (#116). Ele fica fora da cobertura, que só o Java mede (JaCoCo).
+      # Duas regras de HTML ficam desligadas nos templates porque leem o template cru, sem o Thymeleaf: o
+      # <title> vem do fragmento cabeca, e o id e o aria-label dos campos vêm de th:id e th:attr. O
+      # AcessibilidadeDasTelasTest confere os dois no HTML que a tela entrega.
       - name: Analyze with SonarCloud
         run: >-
           ./mvnw -B org.sonarsource.scanner.maven:sonar-maven-plugin:sonar
           -Dsonar.organization="${SONAR_ORGANIZATION}"
           -Dsonar.projectKey="${SONAR_PROJECT_KEY}"
           -Dsonar.coverage.jacoco.xmlReportPaths=target/site/jacoco/jacoco.xml
+          -Dsonar.sources=pom.xml,src/main/java,src/main/resources/templates,src/main/resources/static
+          -Dsonar.coverage.exclusions=src/main/resources/templates/**,src/main/resources/static/**
+          -Dsonar.issue.ignore.multicriteria=titulo,rotulo
+          -Dsonar.issue.ignore.multicriteria.titulo.ruleKey=Web:PageWithoutTitleCheck
+          -Dsonar.issue.ignore.multicriteria.titulo.resourceKey=src/main/resources/templates/**
+          -Dsonar.issue.ignore.multicriteria.rotulo.ruleKey=Web:InputWithoutLabelCheck
+          -Dsonar.issue.ignore.multicriteria.rotulo.resourceKey=src/main/resources/templates/**
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
 

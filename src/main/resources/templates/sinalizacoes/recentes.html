@@ -9,7 +9,7 @@
   7 dias e as abertas que começaram nesse período. Cada uma leva à revisão da conversa.
 -->
 <main id="conteudo" tabindex="-1" class="page narrow-page">
-  <a class="back-link" th:href="@{/}">Voltar ao início</a>
+  <a th:replace="~{fragmentos/base :: voltarAoInicio}"></a>
   <div class="step-heading">
     <div>
       <p class="eyebrow">SESSÕES RECENTES</p>
@@ -18,7 +18,7 @@
     </div>
   </div>
 
-  <p th:if="${erro}" class="field-error" role="alert" tabindex="-1" autofocus th:text="${erro}">erro</p>
+  <p th:replace="~{fragmentos/mensagens :: erro(${erro})}"></p>
 
   <p class="hint-note" th:if="${sessoes.isEmpty()}">Nenhuma sessão nos últimos 7 dias.</p>
   <ul class="sessoes-recentes" th:unless="${sessoes.isEmpty()}">

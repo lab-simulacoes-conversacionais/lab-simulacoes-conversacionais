@@ -6,7 +6,7 @@
 
 <!-- Preparação da sessão (RF-14), como no protótipo: a turma e um cenário aprovado (RN-01). -->
 <main id="conteudo" tabindex="-1" class="page narrow-page">
-  <a class="back-link" th:href="@{/}">Voltar ao início</a>
+  <a th:replace="~{fragmentos/base :: voltarAoInicio}"></a>
   <div class="step-heading">
     <div>
       <p class="eyebrow">NOVA SESSÃO</p>
@@ -17,7 +17,7 @@
     <a class="btn btn-secondary" th:href="@{/sessoes/revisao}">Sessões recentes</a>
   </div>
 
-  <p th:if="${erro}" class="field-error" role="alert" tabindex="-1" autofocus th:text="${erro}">erro</p>
+  <p th:replace="~{fragmentos/mensagens :: erro(${erro})}"></p>
 
   <form method="post" th:action="@{/sessoes}">
     <fieldset class="choice-fieldset">

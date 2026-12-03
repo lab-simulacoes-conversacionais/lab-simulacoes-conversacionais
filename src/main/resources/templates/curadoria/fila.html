@@ -11,7 +11,7 @@
   módulo de auditoria (sinalizacoes/fila.html).
 -->
 <main id="conteudo" tabindex="-1" class="page curator-page">
-  <a class="back-link" th:href="@{/}">Voltar ao início</a>
+  <a th:replace="~{fragmentos/base :: voltarAoInicio}"></a>
   <div class="library-heading">
     <div>
       <p class="eyebrow">QUALIDADE PEDAGÓGICA</p>
@@ -28,11 +28,11 @@
 
   <nav th:replace="~{fragmentos/base :: abasDaCuradoria('cenarios', ${fila.size()} + (${haMais} ? '+' : ''))}"></nav>
 
-  <p th:if="${sucesso}" class="success-notice" role="status"><span aria-hidden="true">✓</span> <span th:text="${sucesso}">ok</span></p>
-  <p th:if="${erro}" class="field-error" role="alert" tabindex="-1" autofocus th:text="${erro}">erro</p>
+  <p th:replace="~{fragmentos/mensagens :: sucesso(${sucesso})}"></p>
+  <p th:replace="~{fragmentos/mensagens :: erro(${erro})}"></p>
 
   <div class="empty-state" th:if="${fila.isEmpty()}">
-    <div class="empty-shapes" aria-hidden="true"><span></span><span></span></div>
+    <div th:replace="~{fragmentos/base :: formasDoVazio}"></div>
     <h2>Nenhum cenário aguardando revisão</h2>
     <p>Quando um autor enviar um cenário à curadoria, ele aparece aqui.</p>
     <a class="btn btn-secondary" th:href="@{/biblioteca}">Ver a biblioteca</a>
@@ -160,7 +160,7 @@
         <form method="post" th:action="@{/curadoria/{id}/devolver(id=${aberto})}">
           <div class="modal-head">
             <h2 id="devolucao-titulo">Devolver cenário ao autor</h2>
-            <button class="icon-button" type="button" data-fechar aria-label="Fechar">×</button>
+            <button th:replace="~{fragmentos/base :: fecharDialogo}"></button>
           </div>
           <div class="modal-body">
             <p class="modal-intro">Explique objetivamente o que precisa ser corrigido. O comentário é obrigatório.</p>
@@ -170,7 +170,7 @@
             <p class="field-help" data-ajuda-comentario>Preencha o comentário para habilitar a devolução.</p>
           </div>
           <div class="modal-footer">
-            <button class="btn btn-ghost" type="button" data-fechar>Cancelar</button>
+            <button th:replace="~{fragmentos/base :: cancelarDialogo}"></button>
             <button class="btn btn-danger" type="submit" data-confirmar-devolucao>Devolver cenário</button>
           </div>
         </form>

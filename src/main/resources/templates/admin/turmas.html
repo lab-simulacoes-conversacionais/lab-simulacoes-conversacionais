@@ -17,8 +17,8 @@
 
   <div class="no-students-note"><span aria-hidden="true">i</span>Nenhum dado de estudante é armazenado nesta área.</div>
 
-  <p th:if="${sucesso}" class="success-notice" role="status"><span aria-hidden="true">✓</span> <span th:text="${sucesso}">ok</span></p>
-  <p th:if="${erro}" class="field-error" role="alert" tabindex="-1" autofocus th:text="${erro}">erro</p>
+  <p th:replace="~{fragmentos/mensagens :: sucesso(${sucesso})}"></p>
+  <p th:replace="~{fragmentos/mensagens :: erro(${erro})}"></p>
 
   <section class="card table-card">
     <div class="table-wrap">

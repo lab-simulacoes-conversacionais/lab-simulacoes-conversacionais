@@ -37,7 +37,7 @@
     <form method="post" th:action="@{/curadoria/{id}/arquivar(id=${cenarioId})}">
       <div class="modal-head">
         <h2 id="arquivamento-titulo">Arquivar cenário</h2>
-        <button class="icon-button" type="button" data-fechar aria-label="Fechar">×</button>
+        <button th:replace="~{fragmentos/base :: fecharDialogo}"></button>
       </div>
       <div class="modal-body">
         <p class="modal-intro">
@@ -46,7 +46,7 @@
         </p>
       </div>
       <div class="modal-footer">
-        <button class="btn btn-ghost" type="button" data-fechar>Cancelar</button>
+        <button th:replace="~{fragmentos/base :: cancelarDialogo}"></button>
         <button class="btn btn-danger" type="submit">Arquivar cenário</button>
       </div>
     </form>

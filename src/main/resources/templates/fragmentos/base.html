@@ -4,7 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title th:text="${titulo}">Laboratório de Simulações Conversacionais</title>
-  <link rel="icon" href="data:,">
+  <link rel="icon" th:href="@{/favicon.ico}" sizes="48x48">
+  <link rel="icon" th:href="@{/img/favicon-32.png}" type="image/png" sizes="32x32">
+  <link rel="apple-touch-icon" th:href="@{/img/apple-touch-icon.png}">
   <link rel="stylesheet" th:href="@{/css/app.css}">
 </head>
 <body>
@@ -59,6 +61,7 @@
     </details>
   </div>
   <script th:src="@{/js/cabecalho.js}" defer></script>
+  <script th:src="@{/js/cursor.js}" defer></script>
   <script th:src="@{/js/marca.js}" defer></script>
   <div class="security-notice">
     <span aria-hidden="true">i</span>
@@ -75,7 +78,7 @@
   (TriagemAtrasadaNaAdministracao).
 -->
 <div th:fragment="painelAdmin(ativa)">
-  <a class="back-link" th:href="@{/}">Voltar ao início</a>
+  <a th:replace="~{fragmentos/base :: voltarAoInicio}"></a>
   <div class="library-heading">
     <div>
       <p class="eyebrow">ADMINISTRAÇÃO</p>
@@ -132,6 +135,15 @@
     <span th:if="${ativa == 'sinalizacoes'}" th:text="${quantos}">3</span>
     <span th:unless="${ativa == 'sinalizacoes'}" th:hx-get="@{/curadoria/sinalizacoes/contagem}" hx-trigger="load" hx-swap="outerHTML"></span></a>
 </nav>
+
+<!--/* Trechos curtos repetidos nas telas (Extrair Fragmento, #116). */-->
+<!--/* O link de volta à tela inicial, no topo das telas. */-->
+<a th:fragment="voltarAoInicio" class="back-link" th:href="@{/}">Voltar ao início</a>
+<!--/* O "×" e o "Cancelar" dos diálogos, que o dialogo.js e os scripts das telas fecham pelo data-fechar. */-->
+<button th:fragment="fecharDialogo" class="icon-button" type="button" data-fechar aria-label="Fechar">×</button>
+<button th:fragment="cancelarDialogo" class="btn btn-ghost" type="button" data-fechar>Cancelar</button>
+<!--/* As duas formas do estado vazio das listas, como no protótipo. */-->
+<div th:fragment="formasDoVazio" class="empty-shapes" aria-hidden="true"><span></span><span></span></div>
 
 <!--
   HTMX servido pela aplicação (WebJar no pom.xml), sem CDN. A tela que o usa também declara o
