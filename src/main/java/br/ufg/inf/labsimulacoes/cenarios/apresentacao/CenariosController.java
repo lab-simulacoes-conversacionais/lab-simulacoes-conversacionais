@@ -135,7 +135,7 @@ class CenariosController {
     @GetMapping("/novo")
     String novo(@RequestParam(defaultValue = "false") boolean sugerir, Model modelo) {
         modelo.addAttribute("abrirSugestao", sugerir);
-        return editor(modelo, null, FormularioDoCenario.vazio(), null, false);
+        return editor(modelo, TelaDoEditor.novo(FormularioDoCenario.vazio()));
     }
 
     @PostMapping
@@ -148,7 +148,7 @@ class CenariosController {
         try {
             criado = autoria.criar(formulario.paraConteudo());
         } catch (IllegalArgumentException | HabilidadesForaDoCatalogo erro) {
-            return editor(modelo, null, formulario, erro.getMessage(), false);
+            return editor(modelo, TelaDoEditor.novo(formulario).comErro(erro.getMessage()));
         }
         return depoisDeSalvar(criado, acao, mensagens);
     }
@@ -172,8 +172,7 @@ class CenariosController {
             return "redirect:/cenarios";
         }
         modelo.addAttribute("devolucao", cenario.ultimaDevolucao());
-        modelo.addAttribute("quizSugeridoPorIa", cenario.versao().conteudo().quiz().sugeridoPorIa());
-        return editor(modelo, id, FormularioDoCenario.de(cenario.versao().conteudo()), null, cenario.sugeridoPorIa());
+        return editor(modelo, TelaDoEditor.doRascunho(cenario, FormularioDoCenario.de(versao.conteudo())));
     }
 
     @PostMapping("/{id}")
@@ -191,9 +190,7 @@ class CenariosController {
                     : autoria.alterarRascunhoMantendoQuiz(id, conteudo);
         } catch (IllegalArgumentException | HabilidadesForaDoCatalogo erro) {
             // As marcas da IA vêm do que está gravado: o formulário não as traz (RN-04).
-            Cenario gravado = autoria.buscar(id);
-            modelo.addAttribute("quizSugeridoPorIa", gravado.versao().conteudo().quiz().sugeridoPorIa());
-            return editor(modelo, id, formulario, erro.getMessage(), gravado.sugeridoPorIa());
+            return editor(modelo, TelaDoEditor.doRascunho(autoria.buscar(id), formulario).comErro(erro.getMessage()));
         } catch (CenarioForaDeRascunho erro) {
             mensagens.addFlashAttribute("erro", "Este cenário já saiu do rascunho e não pode mais ser editado.");
             return "redirect:/cenarios";
@@ -237,7 +234,7 @@ class CenariosController {
         }
         modelo.addAttribute("abrirSugestao", true);
         modelo.addAttribute("erroDaSugestao", recusa);
-        return editor(modelo, null, FormularioDoCenario.vazio(), null, false);
+        return editor(modelo, TelaDoEditor.novo(FormularioDoCenario.vazio()));
     }
 
     /**
@@ -343,16 +340,13 @@ class CenariosController {
         }
     }
 
-    /** @param sugeridoPorIa mostra a marca "Sugerido por IA" no título (RN-04) */
-    private String editor(Model modelo, Long id, FormularioDoCenario formulario, String erro, boolean sugeridoPorIa) {
-        modelo.addAttribute("id", id);
-        modelo.addAttribute("sugeridoPorIa", sugeridoPorIa);
-        // RN-04: o quiz sugerido pela IA tem marca própria, também num cenário criado do zero.
-        if (!modelo.containsAttribute("quizSugeridoPorIa")) {
-            modelo.addAttribute("quizSugeridoPorIa", false);
-        }
+    private String editor(Model modelo, TelaDoEditor tela) {
+        FormularioDoCenario formulario = tela.formulario();
+        modelo.addAttribute("id", tela.id());
+        modelo.addAttribute("sugeridoPorIa", tela.sugeridoPorIa());
+        modelo.addAttribute("quizSugeridoPorIa", tela.quizSugeridoPorIa());
         // O pedido de sugestão só existe no cenário novo; volta preenchido quando foi recusado.
-        if (id == null) {
+        if (tela.id() == null) {
             if (!modelo.containsAttribute("sugestao")) {
                 modelo.addAttribute("sugestao", FormularioDaSugestao.vazio());
             }
@@ -366,10 +360,38 @@ class CenariosController {
         modelo.addAttribute("anos", ANOS);
         modelo.addAttribute("duracaoMinima", ConteudoDoCenario.DURACAO_MINIMA_MIN);
         modelo.addAttribute("duracaoMaxima", ConteudoDoCenario.DURACAO_MAXIMA_MIN);
-        if (erro != null) {
-            modelo.addAttribute("erro", erro);
+        if (tela.erro() != null) {
+            modelo.addAttribute("erro", tela.erro());
         }
         return EDITOR;
+    }
+
+    /**
+     * O que o editor mostra junto com o formulário: o cenário, o erro da última gravação e as marcas da IA
+     * (RN-04). As marcas vêm do que está gravado, porque o formulário não as traz.
+     *
+     * @param id vazio no cenário novo, que ainda não foi gravado
+     * @param sugeridoPorIa mostra a marca "Sugerido por IA" no título
+     * @param quizSugeridoPorIa mostra o aviso do quiz sugerido, que tem marca própria, também num cenário criado do
+     *     zero
+     */
+    private record TelaDoEditor(
+            Long id, FormularioDoCenario formulario, String erro, boolean sugeridoPorIa, boolean quizSugeridoPorIa) {
+
+        /** O cenário novo, sem marca da IA: a sugestão gravada abre pelo rascunho. */
+        static TelaDoEditor novo(FormularioDoCenario formulario) {
+            return new TelaDoEditor(null, formulario, null, false, false);
+        }
+
+        /** O rascunho gravado, com as marcas dele, e o formulário a mostrar, que pode ter o que foi digitado. */
+        static TelaDoEditor doRascunho(Cenario gravado, FormularioDoCenario formulario) {
+            return new TelaDoEditor(gravado.id(), formulario, null, gravado.sugeridoPorIa(),
+                    gravado.versao().conteudo().quiz().sugeridoPorIa());
+        }
+
+        TelaDoEditor comErro(String erro) {
+            return new TelaDoEditor(id, formulario, erro, sugeridoPorIa, quizSugeridoPorIa);
+        }
     }
 
     private static ConsultaAoCatalogo consulta(String termo, String componente, Integer ano) {

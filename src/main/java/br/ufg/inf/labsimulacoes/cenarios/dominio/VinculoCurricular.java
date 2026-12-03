@@ -35,7 +35,7 @@ public record VinculoCurricular(String componente, String etapa, Integer ano, Li
             return null;
         }
         String maiuscula = sigla.toUpperCase(Locale.ROOT);
-        if (!HabilidadeBncc.ETAPA.matcher(maiuscula).matches()) {
+        if (!HabilidadeBncc.FORMATO_DA_ETAPA.matcher(maiuscula).matches()) {
             throw new IllegalArgumentException("A etapa " + sigla + " não é uma sigla da BNCC, como EF");
         }
         return maiuscula;
