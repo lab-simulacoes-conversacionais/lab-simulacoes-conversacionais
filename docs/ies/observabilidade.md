@@ -120,3 +120,5 @@ ssh -N -L 9090:127.0.0.1:9090 USUARIO@VM      # homologação; no piloto, 9091:1
 ```
 
 Depois, abra <http://127.0.0.1:9090>. A porta da interface nunca fica aberta para a internet: ela só escuta em `127.0.0.1` da VM.
+
+Na VM, o Prometheus sobe a cada deploy e reversão, depois da aplicação ([hospedagem](../operacao/hospedagem.md)). Os dois ambientes dividem a mesma VM, então o piloto precisa de `PROMETHEUS_PORT=9091` no `.env`; sem isso, o Prometheus do piloto não sobe, mas a aplicação sim.

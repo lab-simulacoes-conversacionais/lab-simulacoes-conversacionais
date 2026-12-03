@@ -77,11 +77,12 @@ As duas VMs usam o perfil `prod` do Spring. A configuração dele está em `appl
 │   ├── historico-deploys.log cada deploy e reversão, com data e hora
 │   ├── backups/              dumps diários (permissão 700)
 │   ├── infra/                docker-compose.yml da versão implantada
+│   ├── prometheus/           prometheus.yml da versão implantada
 │   └── scripts/              scripts da versão implantada
 └── piloto/                   igual à homologação
 ```
 
-O deploy copia `infra/docker-compose.yml` e `scripts/` para a VM na versão da tag implantada. Mudanças no Caddyfile não vão pelo deploy, porque afetam os dois ambientes: para aplicá-las, atualize o clone na VM e rode o `provision.sh` de novo.
+O deploy copia `infra/docker-compose.yml`, `scripts/` e `infra/prometheus/` (para `prometheus/`) para a VM na versão da tag implantada, e sobe a aplicação e depois o Prometheus. Se o Prometheus não subir, a aplicação continua no ar, a falha vai para o `historico-deploys.log` e o job mostra um aviso no resumo. Mudanças no Caddyfile não vão pelo deploy, porque afetam os dois ambientes: para aplicá-las, atualize o clone na VM (`git pull` na main) e rode `sudo infra/provision.sh homologacao piloto`. O script só copia o compose, os scripts e o `prometheus/` de um ambiente que ainda não os tem, então não troca a versão que o deploy deixou.
 
 ## Segredos
 
@@ -104,6 +105,7 @@ O `.env` de cada ambiente é a única fonte de verdade da chave da OpenAI e da s
 - **Edição:** como administrador, com `sudoedit /opt/poc23/<ambiente>/.env`, que mantém o dono e a permissão.
 - **Backup dos valores:** no gerenciador de senhas da equipe, uma entrada por ambiente. Nunca no repositório, em issue, PR ou chat. Se a instância for perdida, o `.env` é recriado a partir de lá.
 - **Senha do banco:** o PostgreSQL grava a senha no volume na primeira subida. Trocar só o `.env` impede a aplicação de conectar: troque primeiro no banco (`ALTER USER`), depois no `.env` e no gerenciador de senhas.
+- **Primeiro administrador:** no primeiro deploy de cada ambiente, defina `ADMIN_INICIAL_EMAIL` e `ADMIN_INICIAL_SENHA` no `.env` (a senha com `openssl rand -hex 24`, guardada no gerenciador de senhas). A aplicação cria o administrador ao subir, se ainda não houver nenhum. Depois do primeiro login, apague as duas linhas do `.env`: elas passam a ser ignoradas.
 - **Chave da OpenAI:** troque no `.env` e no gerenciador de senhas, e rode o `deploy.sh` com a tag atual para a aplicação reler o valor.
 
 A única chave da AWS no GitHub é a do usuário IAM `poc23-deploy`, que só pode abrir e fechar regras no security group da instância. Com ela, ninguém liga, desliga ou cria instâncias, nem lê dados. O ideal seria uma role assumida por OIDC, sem chave guardada, mas o plano gratuito da AWS bloqueia os provedores de identidade do IAM até a conta ativar os recursos avançados. Se a conta sair do plano gratuito, vale trocar. Se a chave vazar, desative-a no console (*IAM*, *Usuários*, `poc23-deploy`, *Credenciais de segurança*) e crie outra.
@@ -178,9 +180,15 @@ Pré-requisitos:
 
    O script instala o Docker pelo repositório oficial e cria o usuário `deploy`. Também deixa o SSH aceitando só chave, liga o ufw com 22, 80 e 443, ativa as atualizações de segurança automáticas, configura a rotação de logs do Docker, cria `/opt/poc23` e instala os timers de backup.
 
-3. Preencha os três `.env` com `sudoedit`: `/opt/poc23/homologacao/.env`, `/opt/poc23/piloto/.env` e `/opt/poc23/borda/.env`.
+3. Preencha os três `.env` com `sudoedit`: `/opt/poc23/homologacao/.env`, `/opt/poc23/piloto/.env` e `/opt/poc23/borda/.env`. O script já deixa `PROMETHEUS_PORT=9091` no `.env` do piloto, para não disputar a porta 9090 com a homologação na mesma VM.
 
-4. Rode o mesmo comando do passo 2 de novo. Com a borda preenchida, o Caddy sobe e pede os certificados. Rodar de novo nunca sobrescreve `.env`, backups nem histórico.
+4. Rode o script de novo. A chave de deploy já está instalada, então o `--chave-deploy` pode ficar de fora:
+
+   ```
+   sudo infra/provision.sh homologacao piloto
+   ```
+
+   Com a borda preenchida, o Caddy sobe e pede os certificados. Rodar de novo nunca sobrescreve `.env`, backups nem histórico, e não tira o site do ar: o Docker só é instalado numa VM que ainda não o tem, porque atualizá-lo reinicia todos os containers. O `--chave-deploy` só é obrigatório enquanto o usuário `deploy` não tem nenhuma chave autorizada, e informá-lo de novo acrescenta a chave sem apagar as outras.
 
 Com duas VMs, rode o script em cada uma só com o ambiente dela, por exemplo `... --chave-deploy ~/deploy.pub piloto`, e deixe vazio o domínio do outro ambiente na borda.
 

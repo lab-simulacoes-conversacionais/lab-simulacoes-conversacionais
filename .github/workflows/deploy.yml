@@ -92,8 +92,10 @@ jobs:
             '  StrictHostKeyChecking yes' \
             > ~/.ssh/config
 
+      # O compose usa /opt/poc23/<ambiente> como diretório do projeto, então a configuração do Prometheus vai
+      # para prometheus/ ali, e não para infra/prometheus/.
       - name: Copy scripts and compose to the VM
-        run: tar -czf - infra/docker-compose.yml scripts | ssh vm tar -xzf - -C /opt/poc23/"$AMBIENTE"
+        run: tar -czf - infra/docker-compose.yml scripts -C infra prometheus | ssh vm tar -xzf - -C /opt/poc23/"$AMBIENTE"
 
       - name: Back up the database
         if: env.AMBIENTE == 'piloto'
