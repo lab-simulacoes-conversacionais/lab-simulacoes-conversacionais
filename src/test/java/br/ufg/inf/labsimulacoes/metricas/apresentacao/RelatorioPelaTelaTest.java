@@ -134,6 +134,15 @@ class RelatorioPelaTelaTest {
                 .andExpect(status().isForbidden());
     }
 
+    /** Pela regra da URL: nada em /metricas abre para o administrador, nem o que ainda não existe. */
+    @Test
+    void administradorNaoAbreNadaEmMetricas() throws Exception {
+        mvc.perform(get("/metricas/qualquer").session(logado("ADMINISTRADOR")))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/metricas/qualquer").session(logado("CURADOR")))
+                .andExpect(status().isNotFound());
+    }
+
     private MockHttpSession logado(String... perfis) {
         String email = UUID.randomUUID() + "@escola.test";
         long id = jdbc.queryForObject(
