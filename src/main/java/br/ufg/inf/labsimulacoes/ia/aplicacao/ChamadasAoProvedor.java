@@ -26,6 +26,7 @@ import io.micrometer.observation.ObservationRegistry;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.util.Locale;
+import java.util.Map;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -46,6 +47,12 @@ import org.springframework.stereotype.Service;
  * e {@value #TOKENS}, por finalidade e modelo, e {@value #FALHA} quando o provedor responde sem nada
  * aproveitável. Nenhum id de sessão, usuário ou cenário vira tag. Os contadores somam desde a subida da
  * aplicação; o custo do dia vem do banco ({@link br.ufg.inf.labsimulacoes.ia.ConsumoDaIa}).
+ *
+ * <p>Issue #120: {@value #ERROS} conta as chamadas à IA que falharam, por {@value #OPERACAO} (fala, moderação,
+ * sugestão de cenário e de quiz) e {@value #MOTIVO} (o provedor falhou, ou a resposta veio sem conteúdo), inclusive o
+ * stream que cai no meio. Não conta o erro de quem recebe os trechos, como a tela que fechou, nem o que não é chamada,
+ * como o dado pessoal ou a sugestão desligada. Os contadores são registrados uma vez, na criação; só têm tags de
+ * valores fixos. O {@value #FALHA} continua como era, só com as respostas sem conteúdo.
  *
  * <p>A pergunta da fala, o tema da sugestão e o texto livre do rascunho mandado para o quiz passam de novo
  * pelo bloqueio de dados pessoais antes de ir ao provedor (RN-13), como segunda barreira atrás do caso de
@@ -73,6 +80,14 @@ public class ChamadasAoProvedor implements AdaptadorDeIa {
     public static final String TIPO = "tipo";
     public static final String MOTIVO = "motivo";
 
+    public static final String ERROS = "simulacao.ia.erros";
+    public static final String OPERACAO = "operacao";
+    static final String OPERACAO_FALA = "fala";
+    static final String OPERACAO_MODERACAO = "moderacao";
+    static final String OPERACAO_SUGESTAO = "sugestao";
+    static final String OPERACAO_SUGESTAO_DE_QUIZ = "sugestao-de-quiz";
+    static final String DO_PROVEDOR = "provedor";
+
     static final String SEM_FINALIDADE = "nao-informada";
     static final String RESPOSTA_VAZIA = "resposta-vazia";
     static final String SEM_ROTEIRO = "sem-roteiro";
@@ -84,6 +99,8 @@ public class ChamadasAoProvedor implements AdaptadorDeIa {
     private final PrecosPorUso precos;
     private final ObservationRegistry observacoes;
     private final MeterRegistry metricas;
+    /** Os contadores de {@value #ERROS}, pela operação e o motivo, registrados uma vez. */
+    private final Map<String, Counter> erros;
 
     ChamadasAoProvedor(
             ProvedorDeIa provedor,
@@ -98,6 +115,14 @@ public class ChamadasAoProvedor implements AdaptadorDeIa {
         this.precos = precos;
         this.observacoes = observacoes;
         this.metricas = metricas;
+        this.erros = Map.of(
+                chave(OPERACAO_FALA, DO_PROVEDOR), erro(metricas, OPERACAO_FALA, DO_PROVEDOR),
+                chave(OPERACAO_FALA, RESPOSTA_VAZIA), erro(metricas, OPERACAO_FALA, RESPOSTA_VAZIA),
+                chave(OPERACAO_MODERACAO, DO_PROVEDOR), erro(metricas, OPERACAO_MODERACAO, DO_PROVEDOR),
+                chave(OPERACAO_SUGESTAO, DO_PROVEDOR), erro(metricas, OPERACAO_SUGESTAO, DO_PROVEDOR),
+                chave(OPERACAO_SUGESTAO, SEM_ROTEIRO), erro(metricas, OPERACAO_SUGESTAO, SEM_ROTEIRO),
+                chave(OPERACAO_SUGESTAO_DE_QUIZ, DO_PROVEDOR), erro(metricas, OPERACAO_SUGESTAO_DE_QUIZ, DO_PROVEDOR),
+                chave(OPERACAO_SUGESTAO_DE_QUIZ, SEM_QUIZ), erro(metricas, OPERACAO_SUGESTAO_DE_QUIZ, SEM_QUIZ));
     }
 
     @Override
@@ -108,10 +133,21 @@ public class ChamadasAoProvedor implements AdaptadorDeIa {
         BloqueioPorPadroes.exigir(pedido.pergunta(), metricas);
         PromptMontado prompt = medir(MONTAGEM_DO_PROMPT, () -> montador.daFala(pedido));
         long inicio = System.nanoTime();
-        Geracao<String> geracao = gerar(prompt, aoReceberTrecho);
+        var consumidor = new ConsumidorObservado(aoReceberTrecho);
+        Geracao<String> geracao;
+        try {
+            geracao = gerar(prompt, consumidor);
+        } catch (FalhaNoProvedorDeIa e) {
+            // A falha que saiu de quem recebe os trechos não é do provedor e não conta.
+            if (!consumidor.lancou()) {
+                contarErro(OPERACAO_FALA, DO_PROVEDOR);
+            }
+            throw e;
+        }
         long metadadosId = registrar(prompt, geracao, inicio, pedido.finalidade(), pedido.referenciaId()).id();
         if (geracao.conteudo() == null || geracao.conteudo().isBlank()) {
             contarFalha(RESPOSTA_VAZIA);
+            contarErro(OPERACAO_FALA, RESPOSTA_VAZIA);
             throw new FalhaNoProvedorDeIa("O provedor de IA devolveu uma resposta vazia", null);
         }
         return new RespostaDoPersonagem(geracao.conteudo(), metadadosId);
@@ -125,10 +161,12 @@ public class ChamadasAoProvedor implements AdaptadorDeIa {
         BloqueioPorPadroes.exigir(pedido.tema(), metricas);
         PromptMontado prompt = montador.daSugestao(pedido);
         long inicio = System.nanoTime();
-        Geracao<RoteiroSugerido> geracao = medir(SUGESTAO, () -> provedor.sugerirRoteiro(prompt));
+        Geracao<RoteiroSugerido> geracao = doProvedor(OPERACAO_SUGESTAO,
+                () -> medir(SUGESTAO, () -> provedor.sugerirRoteiro(prompt)));
         long metadadosId = registrar(prompt, geracao, inicio, FinalidadeDoConsumo.SUGESTAO, null).id();
         if (geracao.conteudo() == null) {
             contarFalha(SEM_ROTEIRO);
+            contarErro(OPERACAO_SUGESTAO, SEM_ROTEIRO);
             throw new FalhaNoProvedorDeIa("O provedor de IA não devolveu um roteiro", null);
         }
         return new SugestaoDeCenario(geracao.conteudo(), metadadosId);
@@ -143,10 +181,12 @@ public class ChamadasAoProvedor implements AdaptadorDeIa {
         BloqueioPorPadroes.exigir(pedido.textoParaConferir(), metricas);
         PromptMontado prompt = montador.doQuiz(pedido);
         long inicio = System.nanoTime();
-        Geracao<QuizSugerido> geracao = medir(SUGESTAO_DE_QUIZ, () -> provedor.sugerirQuiz(prompt));
+        Geracao<QuizSugerido> geracao = doProvedor(OPERACAO_SUGESTAO_DE_QUIZ,
+                () -> medir(SUGESTAO_DE_QUIZ, () -> provedor.sugerirQuiz(prompt)));
         long metadadosId = registrar(prompt, geracao, inicio, FinalidadeDoConsumo.SUGESTAO_DE_QUIZ, null).id();
         if (geracao.conteudo() == null) {
             contarFalha(SEM_QUIZ);
+            contarErro(OPERACAO_SUGESTAO_DE_QUIZ, SEM_QUIZ);
             throw new FalhaNoProvedorDeIa("O provedor de IA não devolveu um quiz", null);
         }
         return new SugestaoDeQuiz(geracao.conteudo(), metadadosId);
@@ -157,7 +197,17 @@ public class ChamadasAoProvedor implements AdaptadorDeIa {
         if (texto == null || texto.isBlank()) {
             throw new IllegalArgumentException("O texto a moderar é obrigatório");
         }
-        return medir(MODERACAO, () -> provedor.moderar(texto));
+        return doProvedor(OPERACAO_MODERACAO, () -> medir(MODERACAO, () -> provedor.moderar(texto)));
+    }
+
+    /** Uma chamada ao provedor; a falha dele conta em {@value #ERROS} com a operação, e segue sem mudança. */
+    private <T> T doProvedor(String operacao, Supplier<T> chamada) {
+        try {
+            return chamada.get();
+        } catch (FalhaNoProvedorDeIa e) {
+            contarErro(operacao, DO_PROVEDOR);
+            throw e;
+        }
     }
 
     /**
@@ -247,6 +297,47 @@ public class ChamadasAoProvedor implements AdaptadorDeIa {
                 .tag(MOTIVO, motivo)
                 .register(metricas)
                 .increment();
+    }
+
+    private void contarErro(String operacao, String motivo) {
+        erros.get(chave(operacao, motivo)).increment();
+    }
+
+    private static String chave(String operacao, String motivo) {
+        return operacao + "/" + motivo;
+    }
+
+    private static Counter erro(MeterRegistry metricas, String operacao, String motivo) {
+        return Counter.builder(ERROS)
+                .description("Chamadas à IA que falharam: o provedor falhou ou a resposta veio sem conteúdo (#120)")
+                .tag(OPERACAO, operacao)
+                .tag(MOTIVO, motivo)
+                .register(metricas);
+    }
+
+    /** Repassa os trechos e lembra se quem os recebe lançou, para a falha dele não contar como do provedor. */
+    private static final class ConsumidorObservado implements Consumer<String> {
+
+        private final Consumer<String> destino;
+        private boolean lancou;
+
+        ConsumidorObservado(Consumer<String> destino) {
+            this.destino = destino;
+        }
+
+        @Override
+        public void accept(String trecho) {
+            try {
+                destino.accept(trecho);
+            } catch (RuntimeException e) {
+                lancou = true;
+                throw e;
+            }
+        }
+
+        boolean lancou() {
+            return lancou;
+        }
     }
 
     static String paraTag(FinalidadeDoConsumo finalidade) {

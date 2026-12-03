@@ -14,11 +14,19 @@
 	header >Strict-Transport-Security "max-age=31536000"
 	header -Server
 
+	# O Actuator atende na porta de gerenciamento (8081), que nenhum compose publica (issue #120). Pelo
+	# domínio, só a verificação de saúde passa, porque o roteiro de reversão a usa; o resto responde 404.
 	@actuator {
 		path /actuator /actuator/*
 		not path /actuator/health
 	}
 	respond @actuator 404
+
+	# O matcher ignora maiúsculas e decodifica o caminho ("/Actuator/Health", "/actuator/%68ealth"). A
+	# reescrita garante que a porta 8081 só receba de fora exatamente /actuator/health, sem query.
+	@saude path /actuator/health
+	rewrite @saude /actuator/health?
+	reverse_proxy @saude {args[0]}:8081
 
 	reverse_proxy {args[0]}:8080
 }

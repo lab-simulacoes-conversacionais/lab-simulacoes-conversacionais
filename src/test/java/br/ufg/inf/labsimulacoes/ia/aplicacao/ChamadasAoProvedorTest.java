@@ -25,6 +25,7 @@ import br.ufg.inf.labsimulacoes.ia.ResultadoDaModeracao;
 import br.ufg.inf.labsimulacoes.ia.RoteiroSugerido;
 import br.ufg.inf.labsimulacoes.ia.SugestaoDeCenario;
 import br.ufg.inf.labsimulacoes.ia.SugestaoDeQuiz;
+import br.ufg.inf.labsimulacoes.ia.SugestaoDesligada;
 import br.ufg.inf.labsimulacoes.ia.TextoComDadoPessoal;
 import br.ufg.inf.labsimulacoes.ia.TipoDeDadoPessoal;
 import br.ufg.inf.labsimulacoes.ia.dominio.Geracao;
@@ -567,6 +568,135 @@ class ChamadasAoProvedorTest {
         return metricas.get(ChamadasAoProvedor.TOKENS)
                 .tags(ChamadasAoProvedor.FINALIDADE, finalidade, ChamadasAoProvedor.TIPO, tipo)
                 .counters().stream().mapToDouble(c -> c.count()).sum();
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Erros nas chamadas à IA (simulacao.ia.erros, issue #120)
+    // ---------------------------------------------------------------------------------------------
+
+    /** As sete séries existem desde a criação, com zero, e só têm a operação e o motivo como tags. */
+    @Test
+    void contadoresDeErroSaoRegistradosUmaVezNaCriacao() {
+        assertThat(metricas.find(ChamadasAoProvedor.ERROS).counters()).hasSize(7)
+                .allSatisfy(contador -> {
+                    assertThat(contador.count()).isZero();
+                    assertThat(contador.getId().getTags()).extracting(tag -> tag.getKey())
+                            .containsExactlyInAnyOrder(ChamadasAoProvedor.OPERACAO, ChamadasAoProvedor.MOTIVO);
+                });
+    }
+
+    /** O stream que cai no meio conta, como a falha antes do primeiro trecho (DT-01 da leitura de código). */
+    @Test
+    void falhaDoProvedorNoMeioDoStreamContaUmErroDaFala() {
+        when(provedor.conversar(any(), any())).thenAnswer(chamada -> {
+            chamada.<Consumer<String>>getArgument(1).accept("Sou ");
+            throw new FalhaNoProvedorDeIa("caiu no meio", null);
+        });
+
+        assertThatThrownBy(() -> chamadas.responder(PEDIDO, trecho -> {})).isInstanceOf(FalhaNoProvedorDeIa.class);
+
+        assertThat(erros("fala", "provedor")).isEqualTo(1);
+    }
+
+    @Test
+    void falhaAntesDoPrimeiroTrechoContaUmErroDaFala() {
+        when(provedor.conversar(any(), any())).thenThrow(new FalhaNoProvedorDeIa("fora do ar", null));
+
+        assertThatThrownBy(() -> chamadas.responder(PEDIDO, trecho -> {})).isInstanceOf(FalhaNoProvedorDeIa.class);
+
+        assertThat(erros("fala", "provedor")).isEqualTo(1);
+    }
+
+    /** A tela que fechou não é erro da IA, mesmo que quem recebe os trechos lance uma falha do provedor. */
+    @Test
+    void erroDeQuemRecebeOsTrechosNaoConta() {
+        when(provedor.conversar(any(), any())).thenAnswer(chamada -> {
+            chamada.<Consumer<String>>getArgument(1).accept("Sou ");
+            return null;
+        });
+
+        assertThatThrownBy(() -> chamadas.responder(PEDIDO, trecho -> {
+                    throw new IllegalStateException("a tela fechou");
+                })).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> chamadas.responder(PEDIDO, trecho -> {
+                    throw new FalhaNoProvedorDeIa("de quem recebe", null);
+                })).isInstanceOf(FalhaNoProvedorDeIa.class);
+
+        assertThat(metricas.find(ChamadasAoProvedor.ERROS).counters()).allSatisfy(c -> assertThat(c.count()).isZero());
+    }
+
+    /** A resposta vazia conta como erro da fala, e o lab.ia.falha continua contando como antes. */
+    @Test
+    void respostaVaziaContaNosDoisContadores() {
+        when(provedor.conversar(any(), any())).thenReturn(new Geracao<>(" ", "m", Map.of(), new UsoDoModelo(1, 1)));
+
+        assertThatThrownBy(() -> chamadas.responder(PEDIDO, trecho -> {})).isInstanceOf(FalhaNoProvedorDeIa.class);
+
+        assertThat(erros("fala", "resposta-vazia")).isEqualTo(1);
+        assertThat(erros("fala", "provedor")).isZero();
+        assertThat(falhas(ChamadasAoProvedor.RESPOSTA_VAZIA)).isEqualTo(1);
+    }
+
+    /**
+     * A falha da moderação de uma frase conta uma vez, como moderação: quem recebe os trechos a guarda e não deixa a
+     * resposta falhar, como a ModeracaoDaResposta, então ela não conta de novo como falha da fala.
+     */
+    @Test
+    void falhaDaModeracaoContaUmaVezSo() {
+        when(provedor.moderar(any())).thenThrow(new FalhaNoProvedorDeIa("moderação fora do ar", null));
+        when(provedor.conversar(any(), any())).thenAnswer(chamada -> {
+            chamada.<Consumer<String>>getArgument(1).accept("Sou Santos Dumont.");
+            return new Geracao<>("Sou Santos Dumont.", "m", Map.of(), new UsoDoModelo(1, 1));
+        });
+
+        chamadas.responder(PEDIDO, frase -> {
+            try {
+                chamadas.moderar(frase);
+            } catch (FalhaNoProvedorDeIa guardada) {
+                // Como a ModeracaoDaResposta: a resposta segue até o fim, para os metadados.
+            }
+        });
+
+        assertThat(erros("moderacao", "provedor")).isEqualTo(1);
+        assertThat(erros("fala", "provedor")).isZero();
+    }
+
+    @Test
+    void sugestoesContamAFalhaDoProvedorEARespostaSemConteudo() {
+        var pedido = new PedidoDeSugestao("Voo", null, null, null, null);
+        when(provedor.sugerirRoteiro(any()))
+                .thenThrow(new FalhaNoProvedorDeIa("fora do ar", null))
+                .thenReturn(new Geracao<>(null, "m", Map.of(), new UsoDoModelo(1, 1)));
+        when(provedor.sugerirQuiz(any()))
+                .thenThrow(new FalhaNoProvedorDeIa("fora do ar", null))
+                .thenReturn(new Geracao<>(null, "m", Map.of(), new UsoDoModelo(1, 1)));
+
+        for (int vez = 0; vez < 2; vez++) {
+            assertThatThrownBy(() -> chamadas.sugerirCenario(pedido)).isInstanceOf(FalhaNoProvedorDeIa.class);
+            assertThatThrownBy(() -> chamadas.sugerirQuiz(PEDIDO_DE_QUIZ)).isInstanceOf(FalhaNoProvedorDeIa.class);
+        }
+
+        assertThat(erros("sugestao", "provedor")).isEqualTo(1);
+        assertThat(erros("sugestao", "sem-roteiro")).isEqualTo(1);
+        assertThat(erros("sugestao-de-quiz", "provedor")).isEqualTo(1);
+        assertThat(erros("sugestao-de-quiz", "sem-quiz")).isEqualTo(1);
+    }
+
+    /** A sugestão desligada não chegou a chamar o provedor: não é erro da IA. */
+    @Test
+    void sugestaoDesligadaNaoConta() {
+        when(provedor.sugerirRoteiro(any())).thenThrow(new SugestaoDesligada());
+
+        assertThatThrownBy(() -> chamadas.sugerirCenario(new PedidoDeSugestao("Voo", null, null, null, null)))
+                .isInstanceOf(SugestaoDesligada.class);
+
+        assertThat(metricas.find(ChamadasAoProvedor.ERROS).counters()).allSatisfy(c -> assertThat(c.count()).isZero());
+    }
+
+    private double erros(String operacao, String motivo) {
+        return metricas.get(ChamadasAoProvedor.ERROS)
+                .tags(ChamadasAoProvedor.OPERACAO, operacao, ChamadasAoProvedor.MOTIVO, motivo)
+                .counter().count();
     }
 
     private double falhas(String motivo) {

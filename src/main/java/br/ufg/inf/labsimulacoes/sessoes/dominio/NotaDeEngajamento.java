@@ -9,7 +9,8 @@ import java.util.stream.IntStream;
  * nome a três pontos da escala: 1 = quase ninguém, 3 = cerca de metade e 5 = praticamente todos; o 2 e o 4
  * ficam entre eles, sem nome próprio.
  *
- * <p>A nota é opcional: a sessão encerrada sem ela não entra nas métricas ({@link Sessao#entraNasMetricas}).
+ * <p>A nota é opcional: a sessão encerrada sem ela não entra nas métricas. A regra é aplicada pelo módulo Métricas,
+ * em {@code SessaoMedida.entraNasMetricas()}, sobre a nota que chega pelo evento do encerramento.
  *
  * @param valor de {@link #MINIMA} a {@link #MAXIMA}
  */

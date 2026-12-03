@@ -7,7 +7,6 @@ import br.ufg.inf.labsimulacoes.sessoes.dominio.MotivoDaPausa;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.NotaDeEngajamento;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.RegistroDoEncerramento;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.Sessao;
-import br.ufg.inf.labsimulacoes.sessoes.dominio.SessaoComparavel;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.SessaoJaEncerrada;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.Sessoes;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.StatusDaSessao;
@@ -166,25 +165,6 @@ class SessoesJdbc implements Sessoes {
                         WHERE id = ? AND status = 'ENCERRADA' AND respostas_ia IS NOT NULL""",
                         sessaoId)
                 == 1;
-    }
-
-    /** A contagem do quiz fica em resultado_quiz, também de Sessões: uma linha por alternativa registrada. */
-    @Override
-    public List<SessaoComparavel> encerradasParaComparacao() {
-        return jdbc.query(
-                """
-                SELECT s.id, s.cenario_versao_id, s.turma_id, s.tipo, s.engajamento IS NOT NULL AS com_nota,
-                       EXISTS (SELECT 1 FROM resultado_quiz r WHERE r.sessao_id = s.id) AS quiz_registrado
-                FROM sessao s
-                WHERE s.status = 'ENCERRADA'
-                ORDER BY s.id""",
-                (linha, numero) -> new SessaoComparavel(
-                        linha.getLong("id"),
-                        linha.getLong("cenario_versao_id"),
-                        linha.getLong("turma_id"),
-                        TipoDaSessao.valueOf(linha.getString("tipo")),
-                        linha.getBoolean("com_nota"),
-                        linha.getBoolean("quiz_registrado")));
     }
 
     @Override

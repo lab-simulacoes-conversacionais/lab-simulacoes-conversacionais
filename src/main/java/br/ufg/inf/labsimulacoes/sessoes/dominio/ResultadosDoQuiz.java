@@ -19,4 +19,10 @@ public interface ResultadosDoQuiz {
 
     /** Vazio enquanto o professor não registrou o quiz. */
     Optional<ResultadoDoQuiz> buscar(long sessaoId);
+
+    /**
+     * RF-31: o momento do registro gravado, para o registro seguinte da mesma sessão vir sempre depois dele. Vazio
+     * enquanto o professor não registrou o quiz.
+     */
+    Optional<Instant> registradoEm(long sessaoId);
 }

@@ -1,6 +1,7 @@
 # Stack de um ambiente (homologação ou piloto): cada um é um projeto Compose próprio, com banco e
 # volumes separados. O Caddy fica em docker-compose.borda.yml, porque só um processo da VM pode usar
-# as portas 80 e 443. Nada aqui publica portas.
+# as portas 80 e 443. Nada aqui publica portas para fora da VM: só a interface do Prometheus, em 127.0.0.1, vista
+# por túnel SSH (issue #120).
 # Os valores vêm de /opt/poc23/<ambiente>/.env. Use os scripts de scripts/, que já passam o projeto.
 services:
   app:
@@ -34,13 +35,17 @@ services:
       # Último dia da POC (AAAA-MM-DD): as conversas das sessões são apagadas 90 dias depois (RN-33, RNF-15).
       # Vazio, nada é apagado. Uma data em outro formato impede a aplicação de subir.
       RETENCAO_FIM_DA_POC: ${RETENCAO_FIM_DA_POC:-}
+      # RF-31, decisão provisória: sessões que cada parte dos indicadores precisa ter para o professor ver os números.
+      # Mesmo padrão do application.properties; um valor menor que 1 impede a aplicação de subir.
+      METRICAS_MINIMO_DE_SESSOES: ${METRICAS_MINIMO_DE_SESSOES:-3}
     depends_on:
       postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
+    # O Actuator atende na porta de gerenciamento (perfil prod), que não é publicada (issue #120).
     healthcheck:
-      test: ["CMD", "curl", "-fs", "http://localhost:8080/actuator/health"]
+      test: ["CMD", "curl", "-fs", "http://localhost:8081/actuator/health"]
       interval: 10s
       timeout: 3s
       retries: 6
@@ -69,6 +74,34 @@ services:
     networks:
       - interna
 
+  # Métricas da aplicação (issue #120), uma por ambiente. Lê a porta de gerenciamento (8081) pela rede interna. A
+  # interface fica em 127.0.0.1 da VM, numa porta por ambiente (PROMETHEUS_PORT), vista por túnel SSH; a rede
+  # observabilidade existe só para isso, porque o Docker não publica porta de quem só está numa rede interna.
+  prometheus:
+    image: prom/prometheus:v3.13.3
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=15d
+      - --storage.tsdb.retention.size=1GB
+    ports:
+      - "127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-dados:/prometheus
+    depends_on:
+      app:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:9090/-/healthy"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+    networks:
+      - interna
+      - observabilidade
+
   # Sem persistência em disco: o PostgreSQL é a fonte da verdade (Stack, seção 5).
   redis:
     image: redis:7-alpine
@@ -86,11 +119,14 @@ services:
 
 volumes:
   postgres-dados:
+  prometheus-dados:
 
 networks:
   # Sem saída para a internet. A aplicação alcança a OpenAI pela rede borda.
   interna:
     internal: true
+  # Só para publicar a interface do Prometheus em 127.0.0.1; a aplicação não está nela.
+  observabilidade:
   # Criada pelo provision.sh. Cada ambiente tem a sua, para um não alcançar a aplicação do outro.
   borda:
     external: true
