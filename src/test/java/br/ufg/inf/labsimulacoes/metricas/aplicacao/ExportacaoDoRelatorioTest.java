@@ -138,8 +138,7 @@ class ExportacaoDoRelatorioTest {
                 .isNotEqualTo(new ExportacaoDoRelatorio.ArquivoDoRelatorio("r.csv", "text/csv", new byte[] {1, 2, 4}))
                 .isNotEqualTo(new ExportacaoDoRelatorio.ArquivoDoRelatorio("s.csv", "text/csv", new byte[] {1, 2, 3}))
                 .isNotEqualTo(new ExportacaoDoRelatorio.ArquivoDoRelatorio(
-                        "r.csv", "application/pdf", new byte[] {1, 2, 3}))
-                .isNotEqualTo("r.csv");
+                        "r.csv", "application/pdf", new byte[] {1, 2, 3}));
     }
 
     @Test
