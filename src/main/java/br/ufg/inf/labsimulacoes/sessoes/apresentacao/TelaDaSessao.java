@@ -23,6 +23,7 @@ import java.util.Locale;
  *     as mostra, nunca a área projetada. Podem faltar, porque o RN-03 não as exige
  * @param controle a sessão de controle, a aula expositiva sem conversa (RF-30): a tela esconde o campo da
  *     pergunta, as disparadoras, a contagem e o aviso de IA, que não fazem sentido sem o personagem
+ * @param temQuiz a versão da sessão tem quiz para aplicar (RF-28); a aprovada antes da E4 pode não ter
  */
 record TelaDaSessao(
         long id,
@@ -39,7 +40,8 @@ record TelaDaSessao(
         List<MensagemExibida> mensagens,
         boolean pendente,
         List<String> perguntasDisparadoras,
-        boolean controle) {
+        boolean controle,
+        boolean temQuiz) {
 
     static TelaDaSessao de(Sessao sessao, EstadoDaSessao estado, VersaoAprovada versao, String turma, Instant agora) {
         return new TelaDaSessao(
@@ -57,7 +59,8 @@ record TelaDaSessao(
                 estado.ultimasMensagens(),
                 estado.status() != StatusDaSessao.ENCERRADA && estado.perguntaPendente().isPresent(),
                 versao.perguntasDisparadoras(),
-                sessao.controle());
+                sessao.controle(),
+                !versao.quiz().isEmpty());
     }
 
     public boolean pausada() {
@@ -134,7 +137,7 @@ record TelaDaSessao(
     }
 
     /** Como no protótipo: "HISTÓRIA · 8º ANO · EF08HI03". */
-    private static String cabecalho(VersaoAprovada versao) {
+    static String cabecalho(VersaoAprovada versao) {
         var partes = new ArrayList<String>();
         if (versao.componente() != null) {
             partes.add(versao.componente());

@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragmentos/base :: cabeca('Quiz · ' + ${quiz.titulo})}"></head>
+<body>
+
+<!--
+  Quiz da turma (RF-28), como no protótipo: a questão em fonte grande à esquerda, projetada, e o registro do
+  professor à direita, com os presentes e a contagem de cada alternativa. A turma responde sem se identificar
+  (RN-27), então só os números saem da sala.
+
+  Sem JavaScript, todas as questões aparecem juntas e o "Finalizar quiz" envia tudo. Com ele, o quiz.js mostra
+  uma questão por vez, soma as contagens e trava o avanço quando a soma passa dos presentes; o servidor confere
+  de novo e, na recusa, a tela volta aberta na questão a corrigir.
+
+  Usa do modelo: quiz (TelaDoQuiz).
+-->
+<form class="quiz-page" method="post" th:action="@{/sessoes/{id}/quiz(id=${quiz.sessaoId})}" data-quiz
+      th:attr="data-atual=${quiz.questaoAtual}" novalidate>
+  <section class="quiz-projected">
+    <header class="quiz-head">
+      <div class="immersive-heading">
+        <a class="immersive-home" th:href="@{/sessoes/{id}(id=${quiz.sessaoId})}" aria-label="Voltar à sessão"><span class="brand-mark"><span></span></span></a>
+        <div>
+          <p>QUIZ DA TURMA</p>
+          <h1 aria-live="polite">Questão <span data-numero th:text="${quiz.questaoAtual}">1</span> de <span th:text="${quiz.questoes.size()}">3</span></h1>
+        </div>
+      </div>
+      <div class="quiz-dots" aria-hidden="true">
+        <span th:each="q : ${quiz.questoes}" th:classappend="${q.numero() <= quiz.questaoAtual} ? 'active'"></span>
+      </div>
+    </header>
+
+    <div class="quiz-questao" th:each="q : ${quiz.questoes}" th:attr="data-questao=${q.numero()}">
+      <div class="question-block">
+        <span>CONVERSE E ESCOLHA</span>
+        <h2 th:text="${q.enunciado()}">Qual problema o 14-bis precisava resolver?</h2>
+      </div>
+      <div class="answers">
+        <div class="answer" th:each="alternativa, a : ${q.alternativas()}">
+          <strong th:text="${quiz.letra(a.index)}">A</strong><span th:text="${alternativa}">Alternativa</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- RN-14: o quiz é do cenário simulado por IA; a aula expositiva (RF-30) não teve personagem. -->
+    <div class="ai-footer" th:unless="${quiz.controle}">Personagem simulado por Inteligência Artificial · pode conter erros</div>
+  </section>
+
+  <aside class="quiz-panel">
+    <p class="eyebrow">REGISTRO DO PROFESSOR</p>
+    <h2>Contagem da turma</h2>
+    <p>Registre quantas pessoas escolheram cada alternativa. Questão sem nenhuma resposta fica de fora.</p>
+    <p class="hint-note" th:if="${quiz.registrado}">Já há um registro desta sessão. Enviar de novo substitui o anterior.</p>
+
+    <p id="quiz-erro" class="field-error" role="alert" tabindex="-1" th:if="${quiz.erro}" th:text="${quiz.erro}">Erro</p>
+
+    <label for="presentes">Nº de presentes</label>
+    <input id="presentes" name="presentes" type="number" min="1" step="1" inputmode="numeric" required
+           th:value="${quiz.presentes}" data-presentes>
+
+    <fieldset class="count-list" th:each="q, i : ${quiz.questoes}" th:attr="data-contagem=${q.numero()}">
+      <legend th:text="|Questão ${q.numero()}|">Questão 1</legend>
+      <div class="count-row" th:each="valor, a : ${quiz.contagens[i.index]}">
+        <strong aria-hidden="true" th:text="${quiz.letra(a.index)}">A</strong>
+        <button type="button" data-passo="-1" hidden
+                th:attr="aria-label=|Diminuir alternativa ${quiz.letra(a.index)}|,aria-controls=|q${q.numero()}-${a.index}|">−</button>
+        <input type="number" min="0" step="1" inputmode="numeric" th:id="|q${q.numero()}-${a.index}|"
+               th:name="|q${q.numero()}|" th:value="${valor}"
+               th:attr="aria-label=|Questão ${q.numero()}, alternativa ${quiz.letra(a.index)}|">
+        <button type="button" data-passo="1" hidden
+                th:attr="aria-label=|Aumentar alternativa ${quiz.letra(a.index)}|,aria-controls=|q${q.numero()}-${a.index}|">+</button>
+      </div>
+      <div class="total-count" th:classappend="${quiz.presentes != null and quiz.total(i.index) > quiz.presentes} ? 'invalid'" data-total-da-questao>
+        <span>Total registrado</span>
+        <strong><span data-total th:text="${quiz.total(i.index)}">0</span> / <span data-de th:text="${quiz.presentes} ?: '—'">28</span></strong>
+      </div>
+    </fieldset>
+
+    <p class="field-error" role="alert" data-erro-soma hidden>A soma não pode ultrapassar o número de presentes.</p>
+
+    <div class="quiz-actions">
+      <button class="btn btn-ghost" type="button" data-anterior hidden>Anterior</button>
+      <button class="btn btn-primary full" type="button" data-proxima hidden>
+        Próxima questão <svg th:replace="~{fragmentos/base :: iconeSeta}"></svg>
+      </button>
+      <button class="btn btn-primary full" type="submit" data-finalizar>
+        Finalizar quiz <svg th:replace="~{fragmentos/base :: iconeSeta}"></svg>
+      </button>
+    </div>
+    <a class="back-link quiz-voltar" th:href="${quiz.encerrada} ? @{/sessoes/{id}/encerrada(id=${quiz.sessaoId})} : @{/sessoes/{id}(id=${quiz.sessaoId})}"
+       th:text="${quiz.encerrada} ? 'Voltar ao resumo' : 'Voltar à sessão'">Voltar à sessão</a>
+  </aside>
+</form>
+
+<script th:src="@{/js/quiz.js}" defer></script>
+</body>
+</html>

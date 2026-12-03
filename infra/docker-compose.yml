@@ -35,6 +35,9 @@ services:
       # Último dia da POC (AAAA-MM-DD): as conversas das sessões são apagadas 90 dias depois (RN-33, RNF-15).
       # Vazio, nada é apagado. Uma data em outro formato impede a aplicação de subir.
       RETENCAO_FIM_DA_POC: ${RETENCAO_FIM_DA_POC:-}
+      # RF-31, decisão provisória: sessões que cada parte dos indicadores precisa ter para o professor ver os números.
+      # Mesmo padrão do application.properties; um valor menor que 1 impede a aplicação de subir.
+      METRICAS_MINIMO_DE_SESSOES: ${METRICAS_MINIMO_DE_SESSOES:-3}
     depends_on:
       postgres:
         condition: service_healthy

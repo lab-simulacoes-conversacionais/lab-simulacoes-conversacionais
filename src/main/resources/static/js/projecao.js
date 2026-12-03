@@ -64,6 +64,10 @@
       campo.setSelectionRange(campo.value.length, campo.value.length);
     }
   });
+  // RF-28: depois de finalizar o quiz, a tela volta com o encerramento aberto, como no protótipo.
+  if (tela.dataset.abrirEncerramentoAoCarregar) {
+    tela.querySelector("[data-abrir-encerramento]")?.click();
+  }
   for (const modal of [encerramento, sinalizacao]) {
     modal.addEventListener("click", (evento) => { if (evento.target === modal) modal.close(); });
   }

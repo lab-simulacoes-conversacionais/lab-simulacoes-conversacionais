@@ -12,10 +12,10 @@ import java.util.Objects;
  * depois soma 1 em {@code respostas_ia} na sessão, mas não publica outro evento; quem precisar do total final
  * lê a sessão (Stack, seção 6).
  *
- * <p>Quem escuta: ainda ninguém. O módulo Métricas vai escutar com o painel de métricas (RF-31), para o
- * engajamento e a taxa de erros (RN-29), e com a comparação com a sessão de controle (RF-30, RN-30), pelo
- * {@code tipo}. A sessão sem nota é publicada do mesmo jeito, com {@code engajamento} nulo: quem escuta é que a
- * deixa fora das métricas (RN-28).
+ * <p>Quem escuta: o módulo Métricas (RF-31), que guarda o retrato em {@code metrica_sessao} para o engajamento, o
+ * uso, a taxa de erros (RN-29) e a comparação com a sessão de controle (RF-30, RN-30), pelo {@code tipo}. Ele não
+ * guarda o {@code professorId} (RN-31). A sessão sem nota é publicada do mesmo jeito, com {@code engajamento}
+ * nulo: quem escuta é que a deixa fora das métricas (RN-28).
  *
  * <p>Só ids, números, datas e o tipo da sessão, um valor fixo: nenhuma pergunta, resposta ou outro texto sai de
  * Sessões por este evento (RNF-01, RN-11).

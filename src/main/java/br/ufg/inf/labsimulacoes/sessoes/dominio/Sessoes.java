@@ -57,12 +57,6 @@ public interface Sessoes {
      */
     boolean somarRespostaDepoisDoEncerramento(long sessaoId);
 
-    /**
-     * RN-30: as sessões encerradas, de qualquer tipo, com o que a comparação com a aula expositiva precisa saber:
-     * se têm a nota da participação e a contagem do quiz registradas. Em ordem de id.
-     */
-    List<SessaoComparavel> encerradasParaComparacao();
-
     /** Grava pausa, retomada ou reinício em evento_sessao. */
     void registrar(long sessaoId, EventoDaSessao evento);
 

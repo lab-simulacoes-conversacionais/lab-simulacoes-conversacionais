@@ -85,11 +85,68 @@ document.querySelectorAll("form[data-editor-cenario]").forEach((formulario) => {
     alterouHabilidades();
   };
 
-  // Campo oculto não dispara "change": avisa o formulário, para o HTMX atualizar o que falta.
+  // Campo oculto não dispara "change": avisa o formulário, para o HTMX atualizar o que falta. As habilidades
+  // vinculadas também são as sugestões do campo de habilidade de cada questão do quiz.
+  const sugestoesDoQuiz = formulario.querySelector("[data-habilidades-do-quiz]");
   const alterouHabilidades = () => {
     semHabilidade.hidden = lista.children.length > 0;
+    sugestoesDoQuiz.replaceChildren(...[...lista.children].map((item) => {
+      const opcao = document.createElement("option");
+      opcao.value = item.dataset.habilidade;
+      opcao.textContent = item.querySelector("span").textContent;
+      return opcao;
+    }));
     formulario.dispatchEvent(new Event("change", { bubbles: true }));
   };
+
+  // Quiz (RF-27, RN-26): de 3 a 10 questões. Adicionar e remover renumera os campos indexados, que o servidor
+  // lê como quiz[0].enunciado, quiz[0].alternativas[2] e quiz[0].correta.
+  const quiz = formulario.querySelector("[data-quiz-builder]");
+  const questoes = quiz.querySelector("[data-questoes]");
+  const adicionarQuestao = quiz.querySelector("[data-adicionar-questao]");
+  const quantas = quiz.querySelector("[data-quantas]");
+  const minimo = Number(quiz.dataset.minimo);
+  const maximo = Number(quiz.dataset.maximo);
+  const preenchidas = () => [...questoes.querySelectorAll("textarea")].filter((campo) => campo.value.trim()).length;
+  const renumerar = () => {
+    [...questoes.children].forEach((questao, i) => {
+      questao.querySelector("[data-ordem]").textContent = i + 1;
+      questao.querySelectorAll("[name], [id], label[for]").forEach((campo) => {
+        for (const atributo of ["name", "id", "for"]) {
+          const valor = campo.getAttribute(atributo);
+          if (valor) campo.setAttribute(atributo, valor.replace(/^quiz\[\d+\]/, `quiz[${i}]`).replace(/^quiz-\d+-/, `quiz-${i}-`));
+        }
+      });
+      questao.querySelector("[data-remover-questao]").disabled = questoes.children.length <= minimo;
+    });
+    adicionarQuestao.disabled = questoes.children.length >= maximo;
+    contarQuestoes();
+  };
+  const contarQuestoes = () => {
+    const total = preenchidas();
+    quantas.textContent = `${total} ${total === 1 ? "questão" : "questões"}`;
+  };
+  quiz.querySelectorAll("[data-remover-questao]").forEach((botao) => { botao.hidden = false; });
+  adicionarQuestao.hidden = false;
+  adicionarQuestao.addEventListener("click", () => {
+    const nova = quiz.querySelector("template[data-modelo-questao]").content.firstElementChild.cloneNode(true);
+    nova.querySelector("[data-remover-questao]").hidden = false;
+    questoes.append(nova);
+    renumerar();
+    nova.querySelector("textarea").focus();
+  });
+  questoes.addEventListener("click", (evento) => {
+    const remover = evento.target.closest("[data-remover-questao]");
+    if (!remover || remover.disabled) return;
+    const questao = remover.closest("[data-questao-form]");
+    const vizinha = questao.previousElementSibling ?? questao.nextElementSibling;
+    questao.remove();
+    renumerar();
+    vizinha?.querySelector("textarea").focus();
+    formulario.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  questoes.addEventListener("input", contarQuestoes);
+  renumerar();
 
   const duracao = formulario.querySelector("#duracaoPrevistaMin");
   const saida = formulario.querySelector("[data-duracao]");

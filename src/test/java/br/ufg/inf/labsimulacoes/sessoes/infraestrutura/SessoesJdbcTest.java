@@ -13,7 +13,6 @@ import br.ufg.inf.labsimulacoes.sessoes.dominio.MotivoDaPausa;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.NotaDeEngajamento;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.RegistroDoEncerramento;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.Sessao;
-import br.ufg.inf.labsimulacoes.sessoes.dominio.SessaoComparavel;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.SessaoJaEncerrada;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.Sessoes;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.StatusDaSessao;
@@ -110,35 +109,6 @@ class SessoesJdbcTest {
                 .containsEntry("respostas_ia", 2)
                 .containsEntry("duracao_efetiva_seg", 80)
                 .containsEntry("tempo_pausa_seg", 10);
-    }
-
-    /**
-     * RN-30: só as encerradas, de qualquer tipo, com a nota e o quiz como estão no banco. O quiz registrado é
-     * conferido com a contagem gravada no teste da sessão de controle, que tem uma versão com quiz.
-     */
-    @Test
-    void encerradasParaComparacaoTrazemOTipoEANota() {
-        Sessao aberta = sessoes.salvar(Sessao.iniciar(professor, dados.turma(), versao, 40, AGORA));
-        Sessao comNota = encerrar(Sessao.iniciar(professor, dados.turma(), versao, 40, AGORA), new NotaDeEngajamento(4));
-        Sessao controleSemNota = encerrar(
-                new Sessao(null, professor, dados.turma(), versao, TipoDaSessao.CONTROLE, 40,
-                        StatusDaSessao.EM_ANDAMENTO, null, AGORA, null),
-                null);
-
-        assertThat(sessoes.encerradasParaComparacao())
-                .filteredOn(sessao -> sessao.versaoId() == versao)
-                .containsExactly(
-                        new SessaoComparavel(comNota.id(), versao, comNota.turmaId(), TipoDaSessao.SIMULACAO, true,
-                                false),
-                        new SessaoComparavel(controleSemNota.id(), versao, controleSemNota.turmaId(),
-                                TipoDaSessao.CONTROLE, false, false))
-                .noneMatch(sessao -> sessao.sessaoId() == aberta.id());
-    }
-
-    private Sessao encerrar(Sessao nova, NotaDeEngajamento nota) {
-        Sessao encerrada = sessoes.salvar(nova).encerrar(AGORA.plusSeconds(60));
-        sessoes.registrarEncerramento(encerrada, new RegistroDoEncerramento(nota, 0, 0, 60, 0));
-        return encerrada;
     }
 
     @Test

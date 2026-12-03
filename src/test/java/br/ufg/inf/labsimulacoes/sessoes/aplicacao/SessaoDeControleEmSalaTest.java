@@ -2,11 +2,15 @@ package br.ufg.inf.labsimulacoes.sessoes.aplicacao;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
 
 import br.ufg.inf.labsimulacoes.InfraestruturaDeTeste;
 import br.ufg.inf.labsimulacoes.cenarios.QuestaoAprovada;
-import br.ufg.inf.labsimulacoes.sessoes.ComparacaoDisponivel;
-import br.ufg.inf.labsimulacoes.sessoes.ComparacoesComControle;
+import br.ufg.inf.labsimulacoes.eventos.QuizRegistrado;
+import br.ufg.inf.labsimulacoes.metricas.aplicacao.ConsultaDasMetricas;
+import br.ufg.inf.labsimulacoes.metricas.dominio.ComparacaoComAulaExpositiva;
+import br.ufg.inf.labsimulacoes.metricas.dominio.FiltroDasMetricas;
+import br.ufg.inf.labsimulacoes.metricas.dominio.Medicao;
 import br.ufg.inf.labsimulacoes.sessoes.DadosDeSessao;
 import br.ufg.inf.labsimulacoes.sessoes.DadosDeSessao.VersaoNoBanco;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.CenarioSemVersaoAprovada;
@@ -22,6 +26,8 @@ import br.ufg.inf.labsimulacoes.sessoes.dominio.TipoDaSessao;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.TurmaComSessaoEmAndamento;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.TurmaNaoEncontrada;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.VersaoSemQuiz;
+import java.math.BigDecimal;
+import java.time.Duration;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -31,7 +37,6 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.AccessDeniedException;
-import org.springframework.security.authentication.AuthenticationCredentialsNotFoundException;
 import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 
@@ -60,7 +65,7 @@ class SessaoDeControleEmSalaTest {
     private ConversaDaSessao conversa;
 
     @Autowired
-    private ComparacoesComControle comparacoes;
+    private ConsultaDasMetricas metricas;
 
     @Autowired
     private JdbcTemplate jdbc;
@@ -155,6 +160,35 @@ class SessaoDeControleEmSalaTest {
         assertThat(aplicacao.quiz(controle).resultado()).contains(resultado);
     }
 
+    /**
+     * (f) RF-31: o quiz da aula expositiva vai às métricas como o da simulação, com o tipo da sessão no evento. Nas
+     * métricas, o tipo fica com a sessão encerrada, em metrica_sessao, e o resultado em metrica_quiz.
+     */
+    @Test
+    void quizDaSessaoDeControleVaiAsMetricasComOTipo() {
+        long controle = inicio.iniciarControle(turma, cenario.cenarioId()).id();
+
+        aplicacao.registrar(controle, new ResultadoDoQuiz(28, List.of(respostas(1, 12, 8, 5, 3), respostas(2, 20, 4, 2, 2))));
+        controles.encerrar(controle, ParticipacaoDaTurma.registrada(new NotaDeEngajamento(4)));
+
+        assertThat(jdbc.queryForObject("""
+                SELECT serialized_event FROM event_publication WHERE event_type = ? AND serialized_event LIKE ?""",
+                String.class, QuizRegistrado.class.getName(), "%\"sessaoId\":" + controle + ",%"))
+                .contains("\"tipo\":\"CONTROLE\"");
+        await().atMost(Duration.ofSeconds(20)).until(() -> jdbc.queryForObject("""
+                SELECT count(*) FROM metrica_quiz q JOIN metrica_sessao s ON s.sessao_id = q.sessao_id
+                WHERE q.sessao_id = ?""", Integer.class, controle) == 1);
+        assertThat(jdbc.queryForMap("""
+                SELECT s.tipo, q.presentes, q.questoes, q.respostas, q.acertos
+                FROM metrica_quiz q JOIN metrica_sessao s ON s.sessao_id = q.sessao_id WHERE q.sessao_id = ?""",
+                controle))
+                .containsEntry("tipo", "CONTROLE")
+                .containsEntry("presentes", 28)
+                .containsEntry("questoes", 2)
+                .containsEntry("respostas", 56)
+                .containsEntry("acertos", 32);
+    }
+
     /** RF-29: encerra com a participação da turma, como a simulação, e sem perguntas nem respostas. */
     @Test
     void sessaoDeControleEncerraComAParticipacaoDaTurma() {
@@ -170,48 +204,41 @@ class SessaoDeControleEmSalaTest {
     }
 
     /**
-     * RN-30: com uma simulação e uma aula expositiva encerradas com a nota e o quiz registrados, na mesma série e
-     * com o mesmo quiz, a comparação aparece. O banco é compartilhado com outros testes, então só o cenário deste
-     * teste é olhado.
+     * RN-30, de ponta a ponta: uma simulação e uma aula expositiva encerradas com a nota e o quiz registrados, na
+     * mesma série e com o mesmo quiz, chegam às métricas pelos eventos, e a consulta de Métricas mostra a comparação.
+     * O banco é compartilhado com outros testes, então a consulta é filtrada pela versão deste teste.
      */
     @Test
-    void comparacaoApareceComUmaSessaoDeCadaTipoEOMesmoQuiz() {
+    void comparacaoApareceNasMetricasComUmaSessaoDeCadaTipoEOMesmoQuiz() {
         long simulacao = sessaoEncerradaComQuiz(inicio.iniciar(dados.turma(), cenario.cenarioId()).id());
         long controle = sessaoEncerradaComQuiz(inicio.iniciarControle(turma, cenario.cenarioId()).id());
+        aguardarNasMetricas(List.of(simulacao, controle), List.of(simulacao, controle));
 
-        assertThat(comparacoesDoCenario()).containsExactly(
-                new ComparacaoDisponivel(cenario.versaoId(), "8º ano", List.of(simulacao), List.of(controle)));
+        assertThat(comparacoesDaVersao()).singleElement().satisfies(comparacao -> {
+            assertThat(comparacao.anoSerie()).isEqualTo("8º ano");
+            assertThat(comparacao.simulacao().sessoes()).isEqualTo(1);
+            assertThat(comparacao.controle().sessoes()).isEqualTo(1);
+            assertThat(comparacao.simulacao().quiz().taxaDeAcerto().valor()).contains(new BigDecimal("0.5000"));
+            assertThat(comparacao.controle().quiz().taxaDeAcerto().valor()).contains(new BigDecimal("0.5000"));
+        });
+        // Na visão da professora, com uma sessão de cada lado, o grupo aparece sem nenhum número (RF-31).
+        assertThat(metricas.comparacoes(daVersao())).singleElement().satisfies(comparacao -> {
+            assertThat(comparacao.anoSerie()).isEqualTo("8º ano");
+            assertThat(comparacao.comparacao()).isEqualTo(new Medicao.Insuficiente<>(3));
+        });
     }
 
-    /** RN-30: sem a aula expositiva, ou com ela sem o quiz registrado, a comparação não aparece. */
+    /** RN-30: sem a aula expositiva, ou com ela sem o quiz registrado, a comparação não aparece nas métricas. */
     @Test
-    void comparacaoNaoApareceSemAulaExpositivaComOQuizRegistrado() {
-        sessaoEncerradaComQuiz(inicio.iniciar(dados.turma(), cenario.cenarioId()).id());
-        assertThat(comparacoesDoCenario()).isEmpty();
+    void comparacaoNaoApareceNasMetricasSemAulaExpositivaComOQuizRegistrado() {
+        long simulacao = sessaoEncerradaComQuiz(inicio.iniciar(dados.turma(), cenario.cenarioId()).id());
+        aguardarNasMetricas(List.of(simulacao), List.of(simulacao));
+        assertThat(comparacoesDaVersao()).isEmpty();
 
         long controleSemQuiz = inicio.iniciarControle(turma, cenario.cenarioId()).id();
         controles.encerrar(controleSemQuiz, ParticipacaoDaTurma.registrada(new NotaDeEngajamento(3)));
-        assertThat(comparacoesDoCenario()).isEmpty();
-    }
-
-    /** RN-30: o mesmo cenário em outra versão tem outro quiz, e as sessões dele não se comparam. */
-    @Test
-    void comparacaoNaoApareceComQuizDeOutraVersao() {
-        VersaoNoBanco outroQuiz = dados.cenarioAprovadoComQuiz(autora, curadora);
-        sessaoEncerradaComQuiz(inicio.iniciar(dados.turma(), cenario.cenarioId()).id());
-        sessaoEncerradaComQuiz(inicio.iniciarControle(turma, outroQuiz.cenarioId()).id());
-
-        assertThat(comparacoes.disponiveis())
-                .noneMatch(comparacao -> comparacao.versaoId() == cenario.versaoId()
-                        || comparacao.versaoId() == outroQuiz.versaoId());
-    }
-
-    @Test
-    void comparacaoExigeUsuarioAutenticado() {
-        SecurityContextHolder.clearContext();
-
-        assertThatThrownBy(() -> comparacoes.disponiveis())
-                .isInstanceOf(AuthenticationCredentialsNotFoundException.class);
+        aguardarNasMetricas(List.of(simulacao, controleSemQuiz), List.of(simulacao));
+        assertThat(comparacoesDaVersao()).isEmpty();
     }
 
     @Test
@@ -229,10 +256,35 @@ class SessaoDeControleEmSalaTest {
         return sessao;
     }
 
-    private List<ComparacaoDisponivel> comparacoesDoCenario() {
-        return comparacoes.disponiveis().stream()
-                .filter(comparacao -> comparacao.versaoId() == cenario.versaoId())
-                .toList();
+    /**
+     * As comparações das métricas, só da versão do cenário deste teste, na visão completa do curador, que mostra a
+     * comparação já com uma sessão de cada lado (RN-30). A professora logada volta no fim.
+     */
+    private List<ComparacaoComAulaExpositiva> comparacoesDaVersao() {
+        var professora = SecurityContextHolder.getContext().getAuthentication();
+        logar("curadora@escola.test", "ROLE_CURADOR");
+        try {
+            return metricas.comparacoes(daVersao()).stream()
+                    .map(comparacao -> comparacao.comparacao().disponivel())
+                    .toList();
+        } finally {
+            SecurityContextHolder.getContext().setAuthentication(professora);
+        }
+    }
+
+    private FiltroDasMetricas daVersao() {
+        return new FiltroDasMetricas(null, cenario.versaoId(), null, null, null);
+    }
+
+    /** Os ouvintes de Métricas gravaram as sessões encerradas e os quizzes dados. */
+    private void aguardarNasMetricas(List<Long> sessoes, List<Long> comQuiz) {
+        await().atMost(Duration.ofSeconds(20)).until(() -> contarNasMetricas("metrica_sessao", sessoes) == sessoes.size()
+                && contarNasMetricas("metrica_quiz", comQuiz) == comQuiz.size());
+    }
+
+    private int contarNasMetricas(String tabela, List<Long> sessoes) {
+        return jdbc.queryForObject("SELECT count(*) FROM " + tabela + " WHERE sessao_id = ANY (?)", Integer.class,
+                (Object) sessoes.toArray(Long[]::new));
     }
 
     private static RespostasDaQuestao respostas(int questao, Integer... porAlternativa) {

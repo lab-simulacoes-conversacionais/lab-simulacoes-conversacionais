@@ -175,9 +175,11 @@ class ProjecaoPelaTelaTest {
     void cenarioSemQuizNaoComecaSessaoDeControle() throws Exception {
         var resposta = professora.postHtmx("/sessoes", "turma=" + turma + "&cenario=" + cenario + "&tipo=CONTROLE");
 
-        assertThat(local(resposta)).endsWith("/sessoes/nova?cenario=" + cenario);
-        assertThat(professora.get("/sessoes/nova?cenario=" + cenario).body())
-                .contains("Este cenário ainda não tem quiz.");
+        // A preparação volta com a aula expositiva ainda marcada, para não começar uma simulação por engano.
+        assertThat(local(resposta)).endsWith("/sessoes/nova?cenario=" + cenario + "&tipo=CONTROLE");
+        assertThat(professora.get("/sessoes/nova?cenario=" + cenario + "&tipo=CONTROLE").body())
+                .contains("Este cenário ainda não tem quiz.")
+                .containsPattern("name=\"tipo\" value=\"CONTROLE\"\\s+checked");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM sessao WHERE turma_id = ?", Integer.class, turma)).isZero();
     }
 
