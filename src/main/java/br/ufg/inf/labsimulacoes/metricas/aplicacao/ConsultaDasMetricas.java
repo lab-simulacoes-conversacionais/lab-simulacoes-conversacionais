@@ -19,6 +19,7 @@ import java.util.stream.Collectors;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -32,9 +33,14 @@ import org.springframework.transaction.annotation.Transactional;
  * vêm em ordem de id, nunca pelo valor de um indicador.
  *
  * <p>Os dias do período são os do fuso da escola ({@code metricas.indicadores.fuso}), pelo encerramento da sessão.
+ *
+ * <p>Cada consulta lê as sessões e as sinalizações em dois comandos. Com {@code REPEATABLE_READ}, o PostgreSQL usa o
+ * mesmo retrato do banco nos dois, e o numerador e o denominador da taxa de erros (RN-29) vêm do mesmo momento; com
+ * o padrão, {@code READ COMMITTED}, cada comando veria o que foi confirmado até ele. Só leitura: a transação não
+ * grava, então não há conflito de serialização a tratar.
  */
 @Service
-@Transactional(readOnly = true)
+@Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
 public class ConsultaDasMetricas {
 
     /** O recorte por sessão devolve no máximo esta quantidade de linhas; acima dela, pede um filtro mais estreito. */
