@@ -142,6 +142,9 @@ EOF
 copiar_se_ausente() {
     local origem=$1 destino=$2
     [[ -e "$destino" ]] || install -m 600 -o "$USUARIO_DEPLOY" -g "$USUARIO_DEPLOY" "$origem" "$destino"
+    # Corrige também um .env que já existia: ele guarda segredos e só o usuário de deploy deve lê-lo.
+    chown "$USUARIO_DEPLOY:$USUARIO_DEPLOY" "$destino"
+    chmod 600 "$destino"
 }
 
 preparar_ambiente() {
