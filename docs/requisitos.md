@@ -244,6 +244,11 @@ As regras de negócio definem **como o sistema deve se comportar** em situaçõe
 | RN-30 | Comparação com aula expositiva | Uma sessão de controle é uma aula expositiva, sem simulação, na mesma série e com o mesmo quiz. A comparação só aparece quando há ao menos uma sessão de cada tipo com o mesmo quiz. |
 | RN-31 | Uso dos indicadores | Indicadores são sempre agregados por turma. **Não é permitido ranquear professores** nem usar os dados para avaliar desempenho docente; servem para validar a hipótese da POC e melhorar os cenários. |
 
+**Decisões provisórias do grupo sobre o painel de métricas (RF-31), a confirmar:**
+
+- **Perfis do painel:** o Curador vê tudo, inclusive os indicadores de cada sessão; o Professor vê os indicadores agregados (por versão, cenário, turma e período) e a comparação com a aula expositiva, sem os de cada sessão; o Administrador não vê o painel.
+- **Leitura do RN-28:** a sessão encerrada sem o registro da participação fica fora de todos os indicadores (engajamento, uso, quiz, taxa de erros e comparação), e os indicadores trazem à parte quantas sessões ficaram de fora e quantas sinalizações confirmadas, moderadas e graves, elas tinham.
+
 ### 5.5 Dados, privacidade e acesso
 
 | ID | Regra | Descrição |
