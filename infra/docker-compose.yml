@@ -21,6 +21,10 @@ services:
       REDIS_PORT: 6379
       REDIS_PASSWORD: ${REDIS_PASSWORD:?defina REDIS_PASSWORD no .env}
       SESSAO_INATIVIDADE: ${SESSAO_INATIVIDADE:-60m}
+      # Primeiro administrador, criado ao subir quando ainda não há nenhum (README, "Primeiro administrador").
+      # Depois de criado, as variáveis são ignoradas e podem sair do .env.
+      ADMIN_INICIAL_EMAIL: ${ADMIN_INICIAL_EMAIL:-}
+      ADMIN_INICIAL_SENHA: ${ADMIN_INICIAL_SENHA:-}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       # Mesmo padrão do application.properties. Vazio não serve: o Spring usaria o texto vazio como modelo.
       IA_MODELO_CHAT: ${IA_MODELO_CHAT:-gpt-6.1-terra}
