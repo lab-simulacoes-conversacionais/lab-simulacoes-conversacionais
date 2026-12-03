@@ -87,10 +87,13 @@ EOF
     fi
 }
 
+# Exige uma linha de chave de fato: um arquivo só com comentários ou linhas em branco não deixa a pipeline entrar.
+# O tipo da chave pode vir depois de opções, como from="...", por isso não precisa estar no começo da linha.
 deploy_ja_tem_chave() {
     local home
     home=$(getent passwd "$USUARIO_DEPLOY" | cut -d: -f6) || return 1
-    [[ -n "$home" && -s "$home/.ssh/authorized_keys" ]]
+    [[ -n "$home" && -r "$home/.ssh/authorized_keys" ]] || return 1
+    grep -vE '^[[:space:]]*#' "$home/.ssh/authorized_keys" | grep -qE '(^|[[:space:]])(ssh-|ecdsa-|sk-)[^[:space:]]+[[:space:]]+[A-Za-z0-9+/=]+'
 }
 
 criar_usuario_deploy() {
