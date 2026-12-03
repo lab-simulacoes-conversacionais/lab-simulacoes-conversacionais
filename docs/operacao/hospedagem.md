@@ -82,7 +82,7 @@ As duas VMs usam o perfil `prod` do Spring. A configuração dele está em `appl
 └── piloto/                   igual à homologação
 ```
 
-O deploy copia `infra/docker-compose.yml`, `scripts/` e `infra/prometheus/` (para `prometheus/`) para a VM na versão da tag implantada, e sobe a aplicação e depois o Prometheus. Se o Prometheus não subir, a aplicação continua no ar, a falha vai para o `historico-deploys.log` e o job mostra um aviso no resumo. Mudanças no Caddyfile não vão pelo deploy, porque afetam os dois ambientes: para aplicá-las, atualize o clone na VM (`git pull` na main) e rode `sudo infra/provision.sh homologacao piloto`.
+O deploy copia `infra/docker-compose.yml`, `scripts/` e `infra/prometheus/` (para `prometheus/`) para a VM na versão da tag implantada, e sobe a aplicação e depois o Prometheus. Se o Prometheus não subir, a aplicação continua no ar, a falha vai para o `historico-deploys.log` e o job mostra um aviso no resumo. Mudanças no Caddyfile não vão pelo deploy, porque afetam os dois ambientes: para aplicá-las, atualize o clone na VM (`git pull` na main) e rode `sudo infra/provision.sh homologacao piloto`. O script só copia o compose, os scripts e o `prometheus/` de um ambiente que ainda não os tem, então não troca a versão que o deploy deixou.
 
 ## Segredos
 

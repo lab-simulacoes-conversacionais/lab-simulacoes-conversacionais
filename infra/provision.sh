@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Prepara uma VM Ubuntu 24.04 para os ambientes informados. Pode rodar de novo a qualquer momento: não
-# sobrescreve os .env nem os backups. Rode a partir de um clone do repositório, com sudo.
+# sobrescreve os .env, os backups nem os arquivos que o deploy mantém na versão da tag implantada. Rode a
+# partir de um clone do repositório, com sudo.
 #
 # Uso: sudo infra/provision.sh [--chave-deploy <arquivo.pub>] <ambiente> [ambiente...]
 # A chave de deploy é obrigatória só no primeiro provisionamento. Exemplo, com os dois ambientes na mesma VM:
@@ -187,9 +188,12 @@ preparar_ambiente() {
         ajustar_porta_do_prometheus_do_piloto "$dir/.env"
     fi
 
-    # O deploy atualiza estes arquivos depois, com a versão da tag implantada.
-    cp "$REPO/infra/docker-compose.yml" "$dir/infra/"
-    cp -r "$REPO/scripts" "$REPO/infra/prometheus" "$dir/"
+    # Só copia o que ainda não existe. Depois, o deploy mantém estes arquivos na versão da tag implantada, e
+    # copiar os da main por cima deixaria o backup, a restauração e a reversão com um compose e scripts que
+    # não batem com a versão no ar.
+    [[ -e "$dir/infra/docker-compose.yml" ]] || cp "$REPO/infra/docker-compose.yml" "$dir/infra/"
+    [[ -e "$dir/scripts" ]] || cp -r "$REPO/scripts" "$dir/"
+    [[ -e "$dir/prometheus" ]] || cp -r "$REPO/infra/prometheus" "$dir/"
     chown -R "$USUARIO_DEPLOY:$USUARIO_DEPLOY" "$dir/infra" "$dir/scripts" "$dir/prometheus"
 
     docker network inspect "poc23-borda-$ambiente" &>/dev/null || docker network create "poc23-borda-$ambiente" >/dev/null
