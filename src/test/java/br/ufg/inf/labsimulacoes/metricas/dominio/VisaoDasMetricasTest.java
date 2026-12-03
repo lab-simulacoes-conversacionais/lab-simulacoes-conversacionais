@@ -36,15 +36,70 @@ class VisaoDasMetricasTest {
         assertThat(RESTRITA.doConjunto(tres)).isEqualTo(new Medicao.Disponivel<>(tres));
     }
 
-    /** Contam as sessões dos dois tipos que entram nas métricas; a sem nota, não (RN-28). */
+    /**
+     * O caso da revisão: duas aulas expositivas e uma simulação somam 3, mas a simulação mostraria os números de uma
+     * aula só. O mínimo vale para cada tipo, e não para a soma.
+     */
     @Test
-    void contamAsSessoesComNotaDosDoisTipos() {
-        List<SessaoMedida> duasEUmaDeControle = new ArrayList<>(sessoes(TipoDaSessao.SIMULACAO, 2));
-        duasEUmaDeControle.add(sessao(9, TipoDaSessao.CONTROLE, 3, null));
-        assertThat(RESTRITA.doConjunto(indicadores(duasEUmaDeControle))).isInstanceOf(Medicao.Disponivel.class);
+    void duasDeControleEUmaSimulacaoSaoInsuficientes() {
+        List<SessaoMedida> sessoes = new ArrayList<>(sessoes(TipoDaSessao.CONTROLE, 2));
+        sessoes.add(sessao(9, TipoDaSessao.SIMULACAO, 4, QUIZ));
 
+        assertThat(RESTRITA.doConjunto(indicadores(sessoes))).isEqualTo(new Medicao.Insuficiente<>(3));
+    }
+
+    /** Uma parte entre 1 e o mínimo deixa o conjunto insuficiente, mesmo com o outro tipo no mínimo. */
+    @Test
+    void tresSimulacoesEUmaDeControleSaoInsuficientes() {
+        List<SessaoMedida> sessoes = new ArrayList<>(sessoes(TipoDaSessao.SIMULACAO, 3));
+        sessoes.add(sessao(9, TipoDaSessao.CONTROLE, 3, QUIZ));
+
+        assertThat(RESTRITA.doConjunto(indicadores(sessoes))).isEqualTo(new Medicao.Insuficiente<>(3));
+    }
+
+    @Test
+    void cadaTipoComOMinimoEDisponivel() {
+        List<SessaoMedida> sessoes = new ArrayList<>(sessoes(TipoDaSessao.SIMULACAO, 3));
+        for (int id = 11; id <= 13; id++) {
+            sessoes.add(sessao(id, TipoDaSessao.CONTROLE, 3, QUIZ));
+        }
+
+        assertThat(RESTRITA.doConjunto(indicadores(sessoes))).isInstanceOf(Medicao.Disponivel.class);
+    }
+
+    /** O quiz só soma as sessões que o registraram: três simulações com um quiz só mostrariam o quiz de uma aula. */
+    @Test
+    void quizDeMenosDeixaOConjuntoInsuficiente() {
+        List<SessaoMedida> umQuiz = List.of(
+                sessao(1, TipoDaSessao.SIMULACAO, 4, QUIZ),
+                sessao(2, TipoDaSessao.SIMULACAO, 4, null),
+                sessao(3, TipoDaSessao.SIMULACAO, 4, null));
+        List<SessaoMedida> nenhumQuiz = List.of(
+                sessao(1, TipoDaSessao.SIMULACAO, 4, null),
+                sessao(2, TipoDaSessao.SIMULACAO, 4, null),
+                sessao(3, TipoDaSessao.SIMULACAO, 4, null));
+
+        assertThat(RESTRITA.doConjunto(indicadores(umQuiz))).isEqualTo(new Medicao.Insuficiente<>(3));
+        assertThat(RESTRITA.doConjunto(indicadores(nenhumQuiz))).isInstanceOf(Medicao.Disponivel.class);
+    }
+
+    /** O uso conta as sessões com contadores: com nota e sem contadores, a parte do uso fica abaixo do mínimo. */
+    @Test
+    void usoDeMenosDeixaOConjuntoInsuficiente() {
+        List<SessaoMedida> sessoes = List.of(
+                sessao(1, TipoDaSessao.SIMULACAO, 4, null),
+                new SessaoMedida(2, 20, 200, 7, TipoDaSessao.SIMULACAO, 4, null, null, FIM),
+                new SessaoMedida(3, 20, 200, 7, TipoDaSessao.SIMULACAO, 4, null, null, FIM));
+
+        assertThat(RESTRITA.doConjunto(indicadores(sessoes))).isEqualTo(new Medicao.Insuficiente<>(3));
+    }
+
+    /** A sessão sem nota não conta (RN-28). */
+    @Test
+    void sessaoSemNotaNaoConta() {
         List<SessaoMedida> duasEUmaSemNota = new ArrayList<>(sessoes(TipoDaSessao.SIMULACAO, 2));
         duasEUmaSemNota.add(sessao(9, TipoDaSessao.SIMULACAO, null, null));
+
         assertThat(RESTRITA.doConjunto(indicadores(duasEUmaSemNota))).isEqualTo(new Medicao.Insuficiente<>(3));
     }
 

@@ -50,6 +50,7 @@ import org.springframework.transaction.annotation.Transactional;
 class ConsultaDasMetricasTest {
 
     private static final Periodo JUNHO = new Periodo(LocalDate.of(2001, 6, 1), LocalDate.of(2001, 6, 30));
+    private static final Periodo AGOSTO = new Periodo(LocalDate.of(2001, 8, 1), LocalDate.of(2001, 8, 31));
 
     @Autowired
     private ConsultaDasMetricas consulta;
@@ -279,40 +280,52 @@ class ConsultaDasMetricasTest {
     // ---------------------------------------------------------------------------------------------
 
     /**
-     * Na visão do professor, o total com o mínimo de sessões nas métricas (3) traz os números; abaixo dele, como uma
-     * turma no mês (2 sessões com nota) ou uma aula só, vem insuficiente, sem nenhum número nem o que ficou de fora.
+     * Na visão do professor, o mínimo vale para cada parte, e não para a soma. Junho tem 3 simulações, mas 1 aula
+     * expositiva e 1 quiz de simulação: o total mostraria os números de uma aula só, e vem insuficiente, sem nenhum
+     * número nem o que ficou de fora. Um dia com uma aula só também.
      */
     @Test
-    void professorVeOTotalSoComOMinimoDeSessoes() {
+    void professorNaoVeAsPartesComMenosDoMinimo() {
         entrar("ROLE_PROFESSOR");
 
-        Medicao<Indicadores> junho = consulta.total(FiltroDasMetricas.doPeriodo(JUNHO));
-        assertThat(junho).isInstanceOf(Medicao.Disponivel.class);
-        assertThat(junho.disponivel().taxaDeErros()).isEqualTo(new TaxaDeErros(2, 12, 1));
-
-        assertThat(consulta.total(new FiltroDasMetricas(null, null, turma1, null, JUNHO)))
-                .isEqualTo(new Medicao.Insuficiente<>(3));
+        assertThat(consulta.total(FiltroDasMetricas.doPeriodo(JUNHO))).isEqualTo(new Medicao.Insuficiente<>(3));
         var umDia = new Periodo(LocalDate.of(2001, 6, 11), LocalDate.of(2001, 6, 11));
-        assertThat(consulta.total(new FiltroDasMetricas(null, null, turma2, null, umDia)))
+        assertThat(consulta.total(FiltroDasMetricas.doPeriodo(umDia)))
                 .as("uma aula só").isEqualTo(new Medicao.Insuficiente<>(3));
     }
 
-    /** No recorte, cada grupo é medido por si: o que tem o mínimo vem com os números, os outros vêm insuficientes. */
+    /** Três simulações com nota e quiz, e nenhuma aula expositiva: cada parte que existe tem o mínimo. */
     @Test
-    void professorVeCadaGrupoDoRecorteSoComOMinimoDeSessoes() {
+    void professorVeOTotalComOMinimoEmCadaParte() {
+        tresSimulacoesComQuizEmAgosto();
         entrar("ROLE_PROFESSOR");
 
+        Medicao<Indicadores> agosto = consulta.total(new FiltroDasMetricas(null, versao3, null, null, AGOSTO));
+
+        assertThat(agosto).isInstanceOf(Medicao.Disponivel.class);
+        assertThat(agosto.disponivel().simulacao().quiz().sessoes()).isEqualTo(3);
+        assertThat(agosto.disponivel().controle().engajamento().sessoes()).isZero();
+    }
+
+    /** No recorte, cada grupo é medido por si: o que tem o mínimo em cada parte vem com os números. */
+    @Test
+    void professorVeCadaGrupoDoRecorteSoComOMinimoEmCadaParte() {
+        tresSimulacoesComQuizEmAgosto();
+        entrar("ROLE_PROFESSOR");
+
+        // Em junho, nenhum grupo tem o mínimo em cada parte: nem o que ficou de fora aparece.
         List<GrupoMedido> porVersao = consulta.porRecorte(Recorte.VERSAO, FiltroDasMetricas.doPeriodo(JUNHO));
         assertThat(porVersao).extracting(GrupoMedido::id).containsExactly(versao1, versao2, versao3);
-        assertThat(porVersao.get(0).indicadores().disponivel().taxaDeErros()).isEqualTo(new TaxaDeErros(2, 12, 1));
-        // A versão 2 só tem a sessão sem nota, e a 3, uma sessão: nem o que ficou de fora aparece.
-        assertThat(porVersao.get(1).indicadores()).isEqualTo(new Medicao.Insuficiente<>(3));
-        assertThat(porVersao.get(2).indicadores()).isEqualTo(new Medicao.Insuficiente<>(3));
-
+        assertThat(porVersao).extracting(GrupoMedido::indicadores).containsOnly(new Medicao.Insuficiente<>(3));
         List<GrupoMedido> porCenario = consulta.porRecorte(Recorte.CENARIO, FiltroDasMetricas.doPeriodo(JUNHO));
         assertThat(porCenario).extracting(GrupoMedido::id).containsExactly(cenario1, cenario2);
-        assertThat(porCenario.get(0).indicadores()).isInstanceOf(Medicao.Disponivel.class);
-        assertThat(porCenario.get(1).indicadores()).isEqualTo(new Medicao.Insuficiente<>(3));
+        assertThat(porCenario).extracting(GrupoMedido::indicadores).containsOnly(new Medicao.Insuficiente<>(3));
+
+        assertThat(consulta.porRecorte(Recorte.VERSAO, FiltroDasMetricas.doPeriodo(AGOSTO))).singleElement()
+                .satisfies(grupo -> {
+                    assertThat(grupo.id()).isEqualTo(versao3);
+                    assertThat(grupo.indicadores()).isInstanceOf(Medicao.Disponivel.class);
+                });
     }
 
     /**
@@ -330,13 +343,29 @@ class ConsultaDasMetricasTest {
         });
     }
 
-    /** O recorte por turma não é do professor: uma turma costuma ter um professor só (RN-31). */
+    /**
+     * O recorte por turma não é do professor: desvio do RF-31, decidido pelo grupo e provisório, para o professor não
+     * ver os números das turmas de colegas.
+     */
     @Test
     void professorNaoVeORecortePorTurma() {
         entrar("ROLE_PROFESSOR");
 
         assertThatThrownBy(() -> consulta.porRecorte(Recorte.TURMA, FiltroDasMetricas.doPeriodo(JUNHO)))
                 .isInstanceOf(AccessDeniedException.class);
+    }
+
+    /** Pelo mesmo motivo, o professor não filtra por turma em nenhuma porta, senão remontaria o recorte por turma. */
+    @Test
+    void professorNaoFiltraPorTurma() {
+        entrar("ROLE_PROFESSOR");
+        var daTurma = new FiltroDasMetricas(null, null, turma1, null, null);
+
+        assertThatThrownBy(() -> consulta.total(daTurma)).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> consulta.porRecorte(Recorte.VERSAO, daTurma)).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> consulta.porRecorte(Recorte.CENARIO, daTurma))
+                .isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> consulta.comparacoes(daTurma)).isInstanceOf(AccessDeniedException.class);
     }
 
     /** Quem também é curador vê tudo, com a visão completa, mesmo abaixo do mínimo e no recorte por turma. */
@@ -424,6 +453,14 @@ class ConsultaDasMetricasTest {
                 INSERT INTO metrica_sessao VALUES (?, ?, ?, ?, ?, %s, ?, ?, ?)""".formatted(contadores),
                 id, versao, turma, tipo, nota, utc(fim.minusSeconds(1800)), utc(fim), utc(fim));
         return id;
+    }
+
+    /** Três simulações da versão 3, com nota, contadores e quiz, em agosto, longe dos outros dados. */
+    private void tresSimulacoesComQuizEmAgosto() {
+        for (int dia = 1; dia <= 3; dia++) {
+            long id = sessao(60 + dia, versao3, turma1, "SIMULACAO", 4, "5, 5, 900, 0", "2001-08-1" + dia + "T15:00:00Z");
+            quiz(id, 20, 2, 40, 30);
+        }
     }
 
     private void quiz(long sessao, int presentes, int questoes, int respostas, int acertos) {
