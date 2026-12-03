@@ -119,7 +119,7 @@ Flyway é dono do esquema; o Hibernate só valida. Ficam em `src/main/resources/
 - **Indicadores (RF-31):** `ConsultaDasMetricas` dá o total, o recorte (sessão, versão, cenário, turma) e a comparação com a aula expositiva (RN-30). Preenchidos por eventos nas tabelas `metrica_*`. Nada por professor (RN-31).
 - **Visão:** o curador vê tudo; o professor vê só agregados da escola, sem turma (desvio provisório do RF-31), e só com o mínimo de sessões (`METRICAS_MINIMO_DE_SESSOES`, padrão 3).
 - **Custo da IA (RNF-13):** `resposta_ia_meta` guarda tokens, custo, latência e finalidade. O administrador consulta em `/admin/consumo`. Se o custo do dia passar do limite, grava um alerta por dia em `alerta_custo_diario` e mostra o aviso na administração. Preços em `IA_PRECO_*` (troque junto com o modelo).
-- **Observabilidade:** Actuator e Prometheus na porta 8081; veja [observabilidade](ies/observabilidade.md).
+- **Observabilidade:** Actuator e Prometheus na porta 8081, com o dashboard da conversa no Grafana; veja [observabilidade](ies/observabilidade.md).
 
 ## Outros documentos
 
