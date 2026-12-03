@@ -42,7 +42,7 @@ Regras simples para o mês da POC, válidas para todo o grupo.
 - **Nada direto na main.** Cada issue tem a sua branch, criada a partir da main, com o nome `numero-descricao` (exemplo: `12-sessao-redis`).
 - **PR quando a issue estiver pronta.** A descrição leva `Closes #12` e a revisão é pedida a qualquer outra pessoa do grupo.
 - **Merge com CI verde e 1 aprovação.** Usa-se "Squash and merge" e a branch é apagada; a issue fecha sozinha e o cartão vai para Concluído no kanban.
-- **Fim de cada semana:** tag da entrega (v0.1 na E1, v0.2, v0.3 e v0.4) e implantação no piloto. Se der problema, volta-se para a tag anterior.
+- **Fim de cada semana:** tag da entrega (v0.1.0 na E1, v0.2.0, v0.3.0, v1.0.0 na E4 e v1.1.0 na E5) e implantação no piloto. Se der problema, volta-se para a tag anterior.
 
 As migrations do Flyway são nomeadas com data e hora (`V20261110_1430__descricao.sql`), para que duas branches nunca criem migrations com o mesmo número.
 

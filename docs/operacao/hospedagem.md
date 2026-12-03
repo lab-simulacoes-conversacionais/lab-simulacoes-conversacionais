@@ -61,7 +61,7 @@ Cada ambiente tem a sua rede até o Caddy, então a aplicação de homologação
 | Ambiente | Domínio | Recebe | Aprovação |
 | --- | --- | --- | --- |
 | `homologacao` | `DOMINIO_HOMOLOG` | Cada merge na main, com a imagem `sha-<commit>` | Nenhuma |
-| `piloto` | `DOMINIO_PILOTO` | Cada tag `v*` (v0.1 na E1, v0.2, v0.3 e v0.4) | Um dos revisores do Environment `piloto` |
+| `piloto` | `DOMINIO_PILOTO` | Cada tag `v*` (v0.1.0 na E1, v0.2.0, v0.3.0, v1.0.0 na E4 e v1.1.0 na E5) | Um dos revisores do Environment `piloto` |
 
 O piloto só aceita tags de entrega, e os scripts recusam `sha-` e `latest` nele. A imagem nunca usa `latest`: a tag no ar fica em `IMAGE_TAG`, no `.env` do ambiente, e cada troca é registrada em `historico-deploys.log`.
 
