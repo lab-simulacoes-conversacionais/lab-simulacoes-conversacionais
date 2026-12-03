@@ -449,6 +449,7 @@ A maioria das classes em `src/test/java/br/ufg/inf/fixturesmodulith` viola as re
 - Stack Tecnológica POC 2.3: tecnologias, arquitetura e regras de gerência de configuração.
 - [Hospedagem](docs/operacao/hospedagem.md): VM, ambientes, deploy, backups e checklist de ações manuais.
 - [Roteiro de reversão](docs/operacao/reversao.md): como voltar para a versão anterior e o que fazer com o banco.
+- [Leitura de código](docs/ies/leitura-de-codigo.md): fluxo da pergunta lido método a método e dívida técnica (DT-01 a DT-07).
 
 ## Créditos dos dados da BNCC
 
