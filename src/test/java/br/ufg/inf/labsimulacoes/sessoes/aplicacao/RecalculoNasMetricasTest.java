@@ -7,6 +7,7 @@ import br.ufg.inf.labsimulacoes.InfraestruturaDeTeste;
 import br.ufg.inf.labsimulacoes.LimpezaSemGatilhos;
 import br.ufg.inf.labsimulacoes.eventos.RegistroDaSessaoAtualizado;
 import br.ufg.inf.labsimulacoes.sessoes.DadosDeSessao;
+import br.ufg.inf.labsimulacoes.sessoes.dominio.Sessoes;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
@@ -39,6 +40,9 @@ class RecalculoNasMetricasTest {
 
     @Autowired
     private RetencaoDaSessao retencao;
+
+    @Autowired
+    private Sessoes sessoes;
 
     @Autowired
     private TransactionTemplate transacao;
@@ -139,6 +143,40 @@ class RecalculoNasMetricasTest {
         assertThat(jdbc.queryForObject("SELECT perguntas_turma IS NULL FROM sessao WHERE id = ?", Boolean.class, sessao))
                 .isTrue();
         assertThat(linhaNasMetricas()).isEmpty();
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // No máximo um RegistroDaSessaoAtualizado por sessão (premissa de EventosDaSessao.atualizacao)
+    // ---------------------------------------------------------------------------------------------
+
+    /**
+     * As duas fontes do evento não se cruzam. A resposta que chega depois do encerramento só soma, e só publica, na
+     * sessão com contadores: na sessão antiga, sem eles, o UPDATE não pega nenhuma linha. A outra metade, a retenção
+     * que não publica na sessão com contadores, está em {@link RetencaoDaSessaoTest#apagaAConversaDaEncerradaComContadores}.
+     */
+    @Test
+    void respostaTardiaNaoSomaNemPublicaNaSessaoSemContadores() {
+        Boolean somou = transacao.execute(status -> sessoes.somarRespostaDepoisDoEncerramento(sessao));
+
+        assertThat(somou).isFalse();
+        assertThat(jdbc.queryForObject("SELECT respostas_ia IS NULL FROM sessao WHERE id = ?", Boolean.class, sessao))
+                .isTrue();
+        assertThat(publicados()).isEmpty();
+    }
+
+    /**
+     * A retenção publica uma vez só: depois de calcular os contadores, a sessão os tem, e a execução seguinte não
+     * calcula nem publica de novo. Que a sessão encerrada não recebe resposta nova, e que há uma resposta por vez,
+     * está em {@code SessaoTest} (sessão encerrada recusa {@code aceitarResposta}) e no {@code RetomadaAposFalhaTest}
+     * ({@code RespostaEmAndamento}).
+     */
+    @Test
+    void retencaoPublicaUmaVezSoPorSessao() {
+        transacao.executeWithoutResult(status -> retencao.conferir(sessao, AGORA));
+        transacao.executeWithoutResult(status ->
+                assertThat(retencao.conferir(sessao, AGORA.plus(Duration.ofDays(1))).contadoresCalculados()).isFalse());
+
+        assertThat(publicados()).hasSize(1);
     }
 
     private List<String> publicados() {

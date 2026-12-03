@@ -84,6 +84,21 @@ final class EventosDaSessao {
      * relógio não tiver andado, fica um microssegundo depois, para o retrato novo valer mais que o do
      * {@link SessaoEncerrada}.
      *
+     * <p>Premissa: cada sessão publica no máximo um {@link RegistroDaSessaoAtualizado}, então o retrato anterior é
+     * sempre o do encerramento, e basta ficar depois dele. As duas fontes não se cruzam:
+     *
+     * <ul>
+     *   <li>a resposta que chega depois do encerramento só soma, e só publica, na sessão com contadores, e a sessão
+     *       encerrada não aceita resposta nova, com uma resposta por vez (no máximo uma chega depois);
+     *   <li>a retenção só publica quando os contadores faltavam, na sessão anterior ao RF-29, e só uma vez, porque
+     *       depois dela os contadores existem.
+     * </ul>
+     *
+     * <p>Os testes estão no {@code RecalculoNasMetricasTest}. Se surgir um segundo publicador para a mesma sessão, o
+     * momento precisa passar a ficar depois da última atualização publicada, como o quiz faz
+     * ({@code AplicacaoDoQuiz.depoisDoRegistroAnterior}); isso pede guardar esse momento na sessão, numa coluna nova
+     * ({@code sessao.registro_atualizado_em}), porque o Sessões não o guarda hoje.
+     *
      * @throws IllegalStateException se a sessão não existir, não estiver encerrada ou estiver sem os contadores
      */
     static RegistroDaSessaoAtualizado atualizacao(Sessoes sessoes, long sessaoId, Instant agora) {
