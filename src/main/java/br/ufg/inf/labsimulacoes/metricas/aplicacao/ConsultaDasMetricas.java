@@ -52,7 +52,7 @@ public class ConsultaDasMetricas {
     }
 
     /** Os indicadores de todas as sessões do filtro; sem filtro, o total. O professor não filtra por sessão. */
-    @PreAuthorize("hasRole('CURADOR') or (hasRole('PROFESSOR') and #filtro.sessaoId() == null)")
+    @PreAuthorize("hasRole('CURADOR') or (hasRole('PROFESSOR') and #filtro?.sessaoId() == null)")
     public Indicadores total(FiltroDasMetricas filtro) {
         Objects.requireNonNull(filtro, "filtro");
         return CalculoDosIndicadores.calcular(leitura.sessoes(filtro, fuso), leitura.sinalizacoes(filtro, fuso));
@@ -64,7 +64,7 @@ public class ConsultaDasMetricas {
      *
      * @throws RecorteGrandeDemais se o recorte por sessão passar do limite
      */
-    @PreAuthorize("hasRole('CURADOR') or (hasRole('PROFESSOR') and #filtro.sessaoId() == null"
+    @PreAuthorize("hasRole('CURADOR') or (hasRole('PROFESSOR') and #filtro?.sessaoId() == null"
             + " and #recorte != T(br.ufg.inf.labsimulacoes.metricas.dominio.Recorte).SESSAO)")
     public List<IndicadoresDoGrupo> porRecorte(Recorte recorte, FiltroDasMetricas filtro) {
         Objects.requireNonNull(recorte, "recorte");
@@ -80,7 +80,7 @@ public class ConsultaDasMetricas {
      * RN-30: os grupos de mesma versão e mesma série com ao menos uma sessão de cada tipo, entre as sessões do filtro,
      * em ordem de versão e de série. Sem nenhum grupo assim, a lista vem vazia.
      */
-    @PreAuthorize("hasRole('CURADOR') or (hasRole('PROFESSOR') and #filtro.sessaoId() == null)")
+    @PreAuthorize("hasRole('CURADOR') or (hasRole('PROFESSOR') and #filtro?.sessaoId() == null)")
     public List<ComparacaoComAulaExpositiva> comparacoes(FiltroDasMetricas filtro) {
         Objects.requireNonNull(filtro, "filtro");
         Map<Long, String> serieDaTurma =

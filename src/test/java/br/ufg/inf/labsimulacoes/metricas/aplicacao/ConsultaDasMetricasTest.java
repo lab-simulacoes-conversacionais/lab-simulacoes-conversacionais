@@ -26,6 +26,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
@@ -271,6 +272,31 @@ class ConsultaDasMetricasTest {
                 .isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> consulta.comparacoes(FiltroDasMetricas.nenhum()))
                 .isInstanceOf(AccessDeniedException.class);
+    }
+
+    /**
+     * O filtro nulo dá o mesmo erro para quem pode consultar, seja curador ou professor: a falta do filtro, e não uma
+     * falha ao avaliar a regra de acesso. Quem não pode consultar continua recusado antes.
+     */
+    @ParameterizedTest
+    @ValueSource(strings = {"ROLE_CURADOR", "ROLE_PROFESSOR"})
+    void filtroNuloDaOMesmoErroParaQuemPodeConsultar(String perfil) {
+        entrar(perfil);
+
+        assertThatThrownBy(() -> consulta.total(null)).isInstanceOf(NullPointerException.class).hasMessage("filtro");
+        assertThatThrownBy(() -> consulta.porRecorte(Recorte.VERSAO, null))
+                .isInstanceOf(NullPointerException.class).hasMessage("filtro");
+        assertThatThrownBy(() -> consulta.comparacoes(null))
+                .isInstanceOf(NullPointerException.class).hasMessage("filtro");
+    }
+
+    @Test
+    void filtroNuloContinuaRecusadoParaOAdministrador() {
+        entrar("ROLE_ADMINISTRADOR");
+
+        assertThatThrownBy(() -> consulta.total(null)).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> consulta.porRecorte(Recorte.VERSAO, null)).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> consulta.comparacoes(null)).isInstanceOf(AccessDeniedException.class);
     }
 
     @Test
