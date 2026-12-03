@@ -1,5 +1,6 @@
 package br.ufg.inf.labsimulacoes.metricas.dominio;
 
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
@@ -30,7 +31,8 @@ public record PedidoDoRelatorio(FormatoDoRelatorio formato, FiltroDasMetricas fi
 
     /**
      * Os filtros e o recorte que vieram, para o registro da exportação no log (RN-35): só ids, datas e o nome do
-     * recorte, nunca um texto digitado. Vazio sem nenhum.
+     * recorte, nunca um texto digitado. Vazio sem nenhum. Sempre na mesma ordem: cenário, versão, turma, sessão,
+     * período e recorte.
      */
     public Map<String, String> filtrosParaOLog() {
         Map<String, String> filtros = new LinkedHashMap<>();
@@ -45,7 +47,7 @@ public record PedidoDoRelatorio(FormatoDoRelatorio formato, FiltroDasMetricas fi
         if (recorte != null) {
             filtros.put("recorte", recorte.name());
         }
-        return Map.copyOf(filtros);
+        return Collections.unmodifiableMap(filtros);
     }
 
     private static void colocar(Map<String, String> filtros, String nome, Long id) {
