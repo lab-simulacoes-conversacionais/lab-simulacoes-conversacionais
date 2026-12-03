@@ -184,9 +184,11 @@ preparar_borda() {
     done
 
     install -d -m 750 -o "$USUARIO_DEPLOY" -g "$USUARIO_DEPLOY" "$dir"
-    # A pasta é recriada para tirar o site de um ambiente que saiu desta VM.
-    rm -rf "$dir/sites"
+    # A pasta continua a mesma: o container do Caddy fica montado nela, e uma pasta recriada deixaria o
+    # container vendo a antiga, vazia, e o reload abaixo tiraria todos os sites do ar. Só os arquivos
+    # são trocados, o que também tira o site de um ambiente que saiu desta VM.
     install -d -m 750 -o "$USUARIO_DEPLOY" -g "$USUARIO_DEPLOY" "$dir/sites"
+    rm -f "$dir/sites/"*.caddy
     for nome in "$@"; do
         install -m 640 -o "$USUARIO_DEPLOY" -g "$USUARIO_DEPLOY" "$REPO/infra/sites/$nome.caddy" "$dir/sites/"
     done
