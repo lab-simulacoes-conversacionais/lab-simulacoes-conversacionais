@@ -340,6 +340,21 @@ class ChamadasAoProvedorTest {
         assertThat(esperas()).singleElement().satisfies(espera -> assertThat(espera.erro()).isNotNull());
     }
 
+    /**
+     * Caracterização (issue #117): um Error do provedor, que não é RuntimeException, antes de qualquer trecho para a
+     * espera uma vez só, sem erro registrado, como o finally do código anterior à refatoração, e se propaga sem
+     * mudança.
+     */
+    @Test
+    void errorAntesDoPrimeiroTrechoParaAEsperaSemErro() {
+        var grave = new Error("erro de teste, que não é RuntimeException");
+        when(provedor.conversar(any(), any())).thenThrow(grave);
+
+        assertThatThrownBy(() -> chamadas.responder(PEDIDO, trecho -> {})).isSameAs(grave);
+
+        assertThat(esperas()).singleElement().satisfies(espera -> assertThat(espera.erro()).isNull());
+    }
+
     private List<Observada> esperas() {
         return observacoes.paradas(ChamadasAoProvedor.OBSERVACAO).stream()
                 .filter(o -> "espera-do-primeiro-trecho".equals(o.valor(ChamadasAoProvedor.CHAVE)))

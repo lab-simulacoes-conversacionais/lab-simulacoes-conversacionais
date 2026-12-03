@@ -227,12 +227,15 @@ public class ChamadasAoProvedor implements AdaptadorDeIa {
         } catch (RuntimeException e) {
             espera.falhouSemTrecho(e);
             throw e;
+        } finally {
+            espera.fechar();
         }
     }
 
     /**
      * A observação da espera pelo primeiro trecho, parada uma vez só: sem erro, no primeiro trecho, ou com o erro, se
-     * a geração terminou ou falhou antes dele. Usada só na thread que lê o stream.
+     * a geração terminou ou falhou antes dele. Em qualquer outra saída, como um {@link Error}, {@link #fechar()} a
+     * para sem erro. Usada só na thread que lê o stream.
      */
     private static final class EsperaDoPrimeiroTrecho {
 
@@ -260,6 +263,14 @@ public class ChamadasAoProvedor implements AdaptadorDeIa {
         void falhouSemTrecho(RuntimeException erro) {
             if (!parada) {
                 pararComErro(erro);
+            }
+        }
+
+        /** Para a observação, sem erro, se nenhuma das saídas acima já a parou; chamado em qualquer saída. */
+        void fechar() {
+            if (!parada) {
+                parada = true;
+                observacao.stop();
             }
         }
 
