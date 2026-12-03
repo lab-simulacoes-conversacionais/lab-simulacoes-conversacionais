@@ -9,7 +9,8 @@ import java.util.Optional;
  * os indicadores são agregados por turma e não ranqueiam professores (RN-31).
  *
  * @param versaoId a versão do cenário aplicada, que define o quiz (RN-08)
- * @param cenarioId o cenário da versão
+ * @param cenarioId o cenário da versão, ou {@link #CENARIO_DESCONHECIDO} se a aprovação da versão ainda não chegou às
+ *     métricas
  * @param engajamento a participação da turma, de 1 a 5, ou {@code null} se o professor não a registrou (RN-28)
  * @param contadores os contadores do encerramento, ou {@code null} na sessão encerrada antes do RF-29
  * @param quiz o resultado do quiz, ou {@code null} se ele não foi registrado (RF-28)
@@ -25,6 +26,12 @@ public record SessaoMedida(
         ContadoresDaSessao contadores,
         QuizDaSessao quiz,
         Instant encerradaEm) {
+
+    /**
+     * O cenário da sessão cuja versão ainda não está em metrica_versao, porque a aprovação dela ainda não chegou às
+     * métricas. A sessão não some: no recorte por cenário, ela fica neste grupo, que nenhum cenário real usa.
+     */
+    public static final long CENARIO_DESCONHECIDO = 0;
 
     public SessaoMedida {
         Objects.requireNonNull(tipo, "tipo");

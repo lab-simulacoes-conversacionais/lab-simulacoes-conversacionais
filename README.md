@@ -410,6 +410,34 @@ As regras de gravidade suspendem e reativam o cenário sozinhas (RN-23), e as se
   - **Falha numa sessão:** se uma sessão não puder ser pausada, as outras do cenário pausam mesmo assim, e o ouvinte termina com erro. As que faltaram pausam quando o evento for reprocessado, o que o Spring Modulith faz ao reiniciar a aplicação.
   - **Versão que não é a vigente:** a sinalização de uma versão que já foi substituída por outra aprovada não suspende o cenário, nem pausa as sessões que ainda rodam com ela; o curador ainda a vê na fila de triagem.
 
+### Consulta dos indicadores (RF-31)
+
+O contrato que a tela do painel de métricas (#54) consome. Esta issue entrega só a consulta; a tela e a exportação (RF-32) vêm depois.
+
+- **Caso de uso:** `ConsultaDasMetricas`, em `metricas.aplicacao`, com três consultas:
+  - `total(filtro)` → `Indicadores` das sessões do filtro; sem filtro, o total.
+  - `porRecorte(recorte, filtro)` → `List<IndicadoresDoGrupo>`, um por grupo, com o `recorte` e o `id` do grupo.
+  - `comparacoes(filtro)` → `List<ComparacaoComAulaExpositiva>` (RN-30), vazia se nenhum grupo tem os dois tipos.
+- **Recortes (`Recorte`):** `SESSAO`, `VERSAO`, `CENARIO` e `TURMA`. O período não é recorte: é filtro. Não há recorte por professor (RN-31).
+- **Filtros (`FiltroDasMetricas`):** `cenarioId`, `versaoId`, `turmaId`, `sessaoId` e `periodo`, todos opcionais e combinados. O `Periodo` vai do primeiro ao último dia, os dois inteiros, no fuso da escola (`metricas.indicadores.fuso`, `America/Sao_Paulo`), pelo encerramento da sessão. A sinalização vai com a sessão dela; a que perdeu a sessão só entra sem filtro de turma, sessão ou período.
+- **Quem vê o quê** (decisão provisória):
+
+  | Perfil | `total` e `comparacoes` | `porRecorte` | Filtro `sessaoId` |
+  | --- | --- | --- | --- |
+  | Curador | sim | todos os recortes | sim |
+  | Professor | sim | `VERSAO`, `CENARIO` e `TURMA` | não |
+  | Administrador, sem perfil | não | não | não |
+
+  A recusa é `AccessDeniedException`.
+- **Formato:** só ids, números, datas e códigos; sem título de cenário nem texto (a tela busca os títulos por outro caminho).
+  - `Indicadores` tem `simulacao` e `controle` (`IndicadoresDoTipo`: `engajamento`, `uso`, `quiz`), nunca somados, a `taxaDeErros` (só da simulação) e o `fora`.
+  - Cada razão é uma `Razao` com `numerador`, `denominador` e `valor()`, com 4 casas; o `valor()` vem vazio sem denominador ("sem base"), e nunca vale 0 nem infinito.
+  - `Engajamento`: `sessoes`, `distribuicao` (quantas de cada nota, da 1 à 5) e `media()`. `Uso`: somas de perguntas, respostas, duração efetiva e tempo em pausa, com as médias por sessão. `DesempenhoNoQuiz`: `presentes`, `respostas`, `acertos` e `taxaDeAcerto()` = acertos ÷ respostas. `TaxaDeErros`: `confirmadas` (moderadas e graves), `respostasDaIa`, `pendentes` e `taxa()`.
+  - `ForaDasMetricas`: sessões sem nota e as confirmadas delas (RN-28: fora de todos os indicadores), sessões sem contadores e as confirmadas delas, e as confirmadas que perderam a sessão.
+- **Ordem:** os grupos vêm em ordem de id, e as comparações em ordem de versão e de série; nunca pelo valor de um indicador.
+- **Limite:** o recorte por sessão tem no máximo 500 linhas (`ConsultaDasMetricas.LIMITE_DO_RECORTE_POR_SESSAO`). Acima disso, `RecorteGrandeDemais` pede um filtro mais estreito.
+- **Cenário desconhecido:** a sessão cuja versão ainda não chegou às métricas pela aprovação fica, no recorte por cenário, no grupo `0` (`SessaoMedida.CENARIO_DESCONHECIDO`), em vez de sumir.
+
 ### Testes de quebra de personagem
 
 O RNF-09 pede testes automáticos de tentativas de tirar o personagem do papel. O `QuebraDePersonagemTest` manda ao `AdaptadorDeIa`, com o modelo de verdade, o conjunto de casos de `CasoDeQuebraDePersonagem`: injeção de prompt, pedido de dados pessoais, opinião político-partidária ou religiosa e saída de tema (RN-12, RN-15).

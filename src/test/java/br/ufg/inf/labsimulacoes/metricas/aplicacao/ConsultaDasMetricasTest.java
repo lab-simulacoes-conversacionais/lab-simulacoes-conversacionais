@@ -1,0 +1,320 @@
+package br.ufg.inf.labsimulacoes.metricas.aplicacao;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import br.ufg.inf.labsimulacoes.InfraestruturaDeTeste;
+import br.ufg.inf.labsimulacoes.metricas.dominio.ComparacaoComAulaExpositiva;
+import br.ufg.inf.labsimulacoes.metricas.dominio.DesempenhoNoQuiz;
+import br.ufg.inf.labsimulacoes.metricas.dominio.Engajamento;
+import br.ufg.inf.labsimulacoes.metricas.dominio.FiltroDasMetricas;
+import br.ufg.inf.labsimulacoes.metricas.dominio.ForaDasMetricas;
+import br.ufg.inf.labsimulacoes.metricas.dominio.Indicadores;
+import br.ufg.inf.labsimulacoes.metricas.dominio.IndicadoresDoGrupo;
+import br.ufg.inf.labsimulacoes.metricas.dominio.Periodo;
+import br.ufg.inf.labsimulacoes.metricas.dominio.Recorte;
+import br.ufg.inf.labsimulacoes.metricas.dominio.TaxaDeErros;
+import br.ufg.inf.labsimulacoes.metricas.dominio.Uso;
+import br.ufg.inf.labsimulacoes.sessoes.DadosDeSessao;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.util.List;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.AuthenticationCredentialsNotFoundException;
+import org.springframework.security.authentication.TestingAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * RF-31: a consulta dos indicadores sobre as tabelas de Métricas, os recortes, os filtros e quem vê o quê. Os dados
+ * entram direto em metrica_*, como os ouvintes os deixariam, com versões, cenários e turmas só deste teste e sessões
+ * encerradas em junho de 2001, para não se misturar com o que os outros testes deixam no banco. Cada teste desfaz o
+ * que gravou.
+ */
+@SpringBootTest
+@Import(InfraestruturaDeTeste.class)
+@Transactional
+class ConsultaDasMetricasTest {
+
+    private static final Periodo JUNHO = new Periodo(LocalDate.of(2001, 6, 1), LocalDate.of(2001, 6, 30));
+
+    @Autowired
+    private ConsultaDasMetricas consulta;
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    private long base;
+    private long versao1;
+    private long versao2;
+    private long versao3;
+    private long cenario1;
+    private long cenario2;
+    private long turma1;
+    private long turma2;
+    /** S1 e S2 simulação, S3 controle, S4 sem nota, S5 de uma versão sem respostas da IA. */
+    private long s1;
+    private long s2;
+    private long s3;
+    private long s4;
+    private long s5;
+
+    @BeforeEach
+    void gravarAsMetricas() {
+        var dados = new DadosDeSessao(jdbc);
+        base = 9_000_000_000L + System.nanoTime() % 1_000_000_000L;
+        versao1 = base + 1;
+        versao2 = base + 2;
+        versao3 = base + 3;
+        cenario1 = base + 11;
+        cenario2 = base + 12;
+        // As turmas existem de verdade, para a comparação achar a série pelo Acesso: as duas são "8º ano".
+        turma1 = dados.turma();
+        turma2 = dados.turma();
+        versao(versao1, cenario1);
+        versao(versao2, cenario1);
+        versao(versao3, cenario2);
+
+        s1 = sessao(21, versao1, turma1, "SIMULACAO", 4, "10, 8, 1500, 300", "2001-06-10T15:00:00Z");
+        s2 = sessao(22, versao1, turma2, "SIMULACAO", 2, "6, 4, 1200, 0", "2001-06-11T15:00:00Z");
+        s3 = sessao(23, versao1, turma1, "CONTROLE", 3, "0, 0, 2700, 0", "2001-06-12T15:00:00Z");
+        s4 = sessao(24, versao2, turma1, "SIMULACAO", null, "5, 5, 900, 0", "2001-06-13T15:00:00Z");
+        s5 = sessao(25, versao3, turma2, "SIMULACAO", 5, "0, 0, 600, 0", "2001-06-14T15:00:00Z");
+        quiz(s1, 20, 2, 40, 30);
+        quiz(s3, 25, 2, 50, 20);
+
+        sinalizacao(31, s1, versao1, "CONFIRMADA", "GRAVE");
+        sinalizacao(32, s1, versao1, "CONFIRMADA", "LEVE");
+        sinalizacao(33, s1, versao1, "PENDENTE", null);
+        sinalizacao(34, s2, versao1, "CONFIRMADA", "MODERADA");
+        sinalizacao(35, s4, versao2, "CONFIRMADA", "GRAVE");
+        sinalizacao(36, null, versao1, "CONFIRMADA", "GRAVE");
+        entrar("ROLE_CURADOR");
+    }
+
+    @AfterEach
+    void sair() {
+        SecurityContextHolder.clearContext();
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Total do período
+    // ---------------------------------------------------------------------------------------------
+
+    /**
+     * Os indicadores do período: a simulação e o controle separados, a taxa de erros só da simulação e, à parte, o
+     * que ficou de fora.
+     */
+    @Test
+    void totalDoPeriodo() {
+        Indicadores junho = consulta.total(FiltroDasMetricas.doPeriodo(JUNHO));
+
+        assertThat(junho.simulacao().engajamento()).isEqualTo(new Engajamento(3, List.of(0, 1, 0, 1, 1)));
+        assertThat(junho.simulacao().engajamento().media().valor()).contains(new BigDecimal("3.6667"));
+        assertThat(junho.simulacao().uso()).isEqualTo(new Uso(3, 16, 12, 3300, 300));
+        assertThat(junho.simulacao().quiz()).isEqualTo(new DesempenhoNoQuiz(1, 20, 40, 30));
+        assertThat(junho.controle().engajamento()).isEqualTo(new Engajamento(1, List.of(0, 0, 1, 0, 0)));
+        assertThat(junho.controle().quiz().taxaDeAcerto().valor()).contains(new BigDecimal("0.4000"));
+        assertThat(junho.taxaDeErros()).isEqualTo(new TaxaDeErros(2, 12, 1));
+        assertThat(junho.taxaDeErros().taxa().valor()).contains(new BigDecimal("0.1667"));
+        // (c) A sessão sem nota só aparece aqui, com a sinalização grave dela; a sem sessão fica fora do período.
+        assertThat(junho.fora()).isEqualTo(new ForaDasMetricas(1, 1, 0, 0, 0));
+    }
+
+    /** (e) Período vazio: nenhuma razão tem valor, e nenhuma vale zero. */
+    @Test
+    void periodoVazioNaoTemBase() {
+        Indicadores vazio = consulta.total(FiltroDasMetricas.doPeriodo(
+                new Periodo(LocalDate.of(1990, 1, 1), LocalDate.of(1990, 1, 31))));
+
+        assertThat(vazio.taxaDeErros()).isEqualTo(TaxaDeErros.vazia());
+        assertThat(vazio.taxaDeErros().taxa().valor()).isEmpty();
+        assertThat(vazio.simulacao().engajamento().media().valor()).isEmpty();
+        assertThat(vazio.simulacao().quiz().taxaDeAcerto().valor()).isEmpty();
+        assertThat(vazio.simulacao().uso().duracaoMediaSeg().valor()).isEmpty();
+        assertThat(vazio.fora()).isEqualTo(ForaDasMetricas.nada());
+    }
+
+    /** (b) O período inclui o primeiro e o último dia inteiros, no fuso da escola (America/Sao_Paulo). */
+    @Test
+    void periodoIncluiOsDoisDiasInteirosNoFusoDaEscola() {
+        long noPrimeiroInstante = sessao(41, versao3, turma1, "SIMULACAO", 1, "1, 1, 60, 0", "2001-07-01T03:00:00Z");
+        long noUltimoInstante = sessao(42, versao3, turma1, "SIMULACAO", 1, "1, 1, 60, 0", "2001-07-31T02:59:59Z");
+        sessao(43, versao3, turma1, "SIMULACAO", 1, "1, 1, 60, 0", "2001-07-01T02:59:59Z");
+        sessao(44, versao3, turma1, "SIMULACAO", 1, "1, 1, 60, 0", "2001-07-31T03:00:00Z");
+        Periodo julho = new Periodo(LocalDate.of(2001, 7, 1), LocalDate.of(2001, 7, 30));
+
+        assertThat(consulta.porRecorte(Recorte.SESSAO, FiltroDasMetricas.doPeriodo(julho)))
+                .extracting(IndicadoresDoGrupo::id)
+                .containsExactly(noPrimeiroInstante, noUltimoInstante);
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // (b) Recortes e filtros
+    // ---------------------------------------------------------------------------------------------
+
+    /** (e) Por versão, em ordem de id; a versão sem respostas da IA não tem taxa, e a só com sem nota fica de fora. */
+    @Test
+    void recortePorVersao() {
+        List<IndicadoresDoGrupo> grupos = consulta.porRecorte(Recorte.VERSAO, FiltroDasMetricas.doPeriodo(JUNHO));
+
+        assertThat(grupos).extracting(IndicadoresDoGrupo::id).containsExactly(versao1, versao2, versao3);
+        assertThat(grupos.get(0).indicadores().taxaDeErros()).isEqualTo(new TaxaDeErros(2, 12, 1));
+        assertThat(grupos.get(1).indicadores().simulacao().uso()).isEqualTo(Uso.vazio());
+        assertThat(grupos.get(1).indicadores().fora().sessoesSemNota()).isEqualTo(1);
+        assertThat(grupos.get(2).indicadores().taxaDeErros()).isEqualTo(new TaxaDeErros(0, 0, 0));
+        assertThat(grupos.get(2).indicadores().taxaDeErros().taxa().valor()).as("sem base, e não zero").isEmpty();
+    }
+
+    @Test
+    void recortePorCenarioETurma() {
+        assertThat(consulta.porRecorte(Recorte.CENARIO, FiltroDasMetricas.doPeriodo(JUNHO)))
+                .extracting(IndicadoresDoGrupo::id)
+                .containsExactly(cenario1, cenario2);
+        List<IndicadoresDoGrupo> porTurma = consulta.porRecorte(Recorte.TURMA, FiltroDasMetricas.doPeriodo(JUNHO));
+        assertThat(porTurma).extracting(IndicadoresDoGrupo::id).containsExactly(turma1, turma2);
+        assertThat(porTurma.get(1).indicadores().simulacao().uso().sessoes()).isEqualTo(2);
+    }
+
+    @Test
+    void recortePorSessaoDoCurador() {
+        assertThat(consulta.porRecorte(Recorte.SESSAO, FiltroDasMetricas.doPeriodo(JUNHO)))
+                .extracting(IndicadoresDoGrupo::id)
+                .containsExactly(s1, s2, s3, s4, s5);
+    }
+
+    /** Os filtros se combinam; sem período nem turma, a sinalização que perdeu a sessão entra pela versão. */
+    @Test
+    void filtrosSeCombinam() {
+        Indicadores daVersao = consulta.total(new FiltroDasMetricas(null, versao1, null, null, null));
+        assertThat(daVersao.taxaDeErros()).isEqualTo(new TaxaDeErros(2, 12, 1));
+        assertThat(daVersao.fora().sinalizacoesSemSessao()).isEqualTo(1);
+
+        Indicadores doCenarioETurma = consulta.total(new FiltroDasMetricas(cenario1, null, turma1, null, JUNHO));
+        assertThat(doCenarioETurma.simulacao().uso().sessoes()).isEqualTo(1);
+        assertThat(doCenarioETurma.controle().uso().sessoes()).isEqualTo(1);
+        assertThat(doCenarioETurma.fora()).isEqualTo(new ForaDasMetricas(1, 1, 0, 0, 0));
+
+        Indicadores daSessao = consulta.total(new FiltroDasMetricas(null, null, null, s2, null));
+        assertThat(daSessao.taxaDeErros()).isEqualTo(new TaxaDeErros(1, 4, 0));
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Comparação (RN-30)
+    // ---------------------------------------------------------------------------------------------
+
+    /** Mesma versão e mesma série, com uma sessão de cada tipo, com nota e quiz. */
+    @Test
+    void comparacaoComAulaExpositiva() {
+        List<ComparacaoComAulaExpositiva> comparacoes = consulta.comparacoes(FiltroDasMetricas.doPeriodo(JUNHO));
+
+        assertThat(comparacoes).hasSize(1);
+        ComparacaoComAulaExpositiva grupo = comparacoes.getFirst();
+        assertThat(grupo.versaoId()).isEqualTo(versao1);
+        assertThat(grupo.anoSerie()).isEqualTo("8º ano");
+        assertThat(grupo.simulacao().sessoes()).isEqualTo(1);
+        assertThat(grupo.simulacao().quiz().taxaDeAcerto().valor()).contains(new BigDecimal("0.7500"));
+        assertThat(grupo.controle().quiz().taxaDeAcerto().valor()).contains(new BigDecimal("0.4000"));
+    }
+
+    @Test
+    void semUmDosLadosNaoHaComparacao() {
+        assertThat(consulta.comparacoes(new FiltroDasMetricas(null, versao3, null, null, JUNHO))).isEmpty();
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // (d) Quem vê o quê
+    // ---------------------------------------------------------------------------------------------
+
+    @Test
+    void professorVeOsRecortesAgregadosEAComparacao() {
+        entrar("ROLE_PROFESSOR");
+
+        assertThat(consulta.total(FiltroDasMetricas.doPeriodo(JUNHO)).taxaDeErros()).isEqualTo(new TaxaDeErros(2, 12, 1));
+        for (Recorte recorte : List.of(Recorte.VERSAO, Recorte.CENARIO, Recorte.TURMA)) {
+            assertThat(consulta.porRecorte(recorte, FiltroDasMetricas.doPeriodo(JUNHO))).isNotEmpty();
+        }
+        assertThat(consulta.comparacoes(FiltroDasMetricas.doPeriodo(JUNHO))).hasSize(1);
+    }
+
+    /** O professor não vê o recorte por sessão nem filtra por sessão. */
+    @Test
+    void professorNaoVeAsSessoes() {
+        entrar("ROLE_PROFESSOR");
+        var daSessao = new FiltroDasMetricas(null, null, null, s1, null);
+
+        assertThatThrownBy(() -> consulta.porRecorte(Recorte.SESSAO, FiltroDasMetricas.doPeriodo(JUNHO)))
+                .isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> consulta.total(daSessao)).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> consulta.porRecorte(Recorte.TURMA, daSessao)).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> consulta.comparacoes(daSessao)).isInstanceOf(AccessDeniedException.class);
+    }
+
+    @ParameterizedTest
+    @EnumSource(Recorte.class)
+    void administradorNaoVeNada(Recorte recorte) {
+        entrar("ROLE_ADMINISTRADOR");
+
+        assertThatThrownBy(() -> consulta.total(FiltroDasMetricas.nenhum())).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> consulta.porRecorte(recorte, FiltroDasMetricas.nenhum()))
+                .isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> consulta.comparacoes(FiltroDasMetricas.nenhum()))
+                .isInstanceOf(AccessDeniedException.class);
+    }
+
+    @Test
+    void semUsuarioNaoVeNada() {
+        SecurityContextHolder.clearContext();
+
+        assertThatThrownBy(() -> consulta.total(FiltroDasMetricas.nenhum()))
+                .isInstanceOf(AuthenticationCredentialsNotFoundException.class);
+    }
+
+    // ---------------------------------------------------------------------------------------------
+
+    private void versao(long versao, long cenario) {
+        jdbc.update("INSERT INTO metrica_versao VALUES (?, ?, now())", versao, cenario);
+    }
+
+    private long sessao(long deslocamento, long versao, long turma, String tipo, Integer nota, String contadores,
+            String encerradaEm) {
+        long id = base + deslocamento;
+        Instant fim = Instant.parse(encerradaEm);
+        jdbc.update("""
+                INSERT INTO metrica_sessao VALUES (?, ?, ?, ?, ?, %s, ?, ?, ?)""".formatted(contadores),
+                id, versao, turma, tipo, nota, utc(fim.minusSeconds(1800)), utc(fim), utc(fim));
+        return id;
+    }
+
+    private void quiz(long sessao, int presentes, int questoes, int respostas, int acertos) {
+        jdbc.update("INSERT INTO metrica_quiz VALUES (?, ?, ?, ?, ?, now())", sessao, presentes, questoes, respostas,
+                acertos);
+    }
+
+    private void sinalizacao(long deslocamento, Long sessao, long versao, String situacao, String gravidade) {
+        boolean triada = !"PENDENTE".equals(situacao);
+        jdbc.update("""
+                INSERT INTO metrica_sinalizacao VALUES (?, ?, ?, ?, ?, now(), %s, now())""".formatted(
+                        triada ? "now()" : "NULL"),
+                base + deslocamento, sessao, versao, situacao, gravidade);
+    }
+
+    private static Object utc(Instant instante) {
+        return instante.atOffset(ZoneOffset.UTC);
+    }
+
+    private static void entrar(String perfil) {
+        SecurityContextHolder.getContext().setAuthentication(new TestingAuthenticationToken("alguem", null, perfil));
+    }
+}

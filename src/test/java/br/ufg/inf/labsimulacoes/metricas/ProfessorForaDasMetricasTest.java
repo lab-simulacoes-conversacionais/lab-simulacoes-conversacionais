@@ -4,6 +4,8 @@ import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import br.ufg.inf.labsimulacoes.acesso.UsuarioDaEscola;
+import br.ufg.inf.labsimulacoes.acesso.UsuariosDaEscola;
 import br.ufg.inf.labsimulacoes.eventos.CenarioAprovado;
 import br.ufg.inf.labsimulacoes.eventos.SessaoEncerrada;
 import br.ufg.inf.labsimulacoes.eventos.SinalizacaoRegistrada;
@@ -12,10 +14,16 @@ import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.lang.ArchRule;
+import java.io.IOException;
 import java.lang.reflect.RecordComponent;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -111,6 +119,121 @@ class ProfessorForaDasMetricasTest {
                         .filter(nome -> NOME_DE_PESSOA.matcher(nome).find())
                         .map(nome -> registro.getSimpleName() + "." + nome))
                 .toList();
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // RF-31: as consultas, os enums e o Acesso
+    // ---------------------------------------------------------------------------------------------
+
+    private static final ArchRule NAO_USA_OS_USUARIOS_DO_ACESSO = noClasses()
+            .that().resideInAPackage(METRICAS)
+            .should().dependOnClassesThat().haveFullyQualifiedName(UsuariosDaEscola.class.getName())
+            .orShould().dependOnClassesThat().haveFullyQualifiedName(UsuarioDaEscola.class.getName())
+            .because("os indicadores não identificam pessoas (RN-31); as turmas bastam");
+
+    /** (c) Métricas lê as turmas do Acesso, para a série, e nunca os usuários. */
+    @Test
+    void metricasNaoUsaOsUsuariosDoAcesso() {
+        NAO_USA_OS_USUARIOS_DO_ACESSO.check(PRODUCAO);
+    }
+
+    @Test
+    void regraDetectaQuemUsaOsUsuarios() {
+        assertThatThrownBy(() -> NAO_USA_OS_USUARIOS_DO_ACESSO.check(classes(ConsultaQueLeOsUsuarios.class)))
+                .isInstanceOf(AssertionError.class)
+                .hasMessageContaining("UsuariosDaEscola");
+    }
+
+    /** (a) Nenhum enum de Métricas tem uma constante de pessoa, como um recorte por professor. */
+    @Test
+    void nenhumEnumDeMetricasTemConstanteDePessoa() {
+        List<Class<?>> enums = PRODUCAO.stream()
+                .<Class<?>>map(classe -> classe.reflect())
+                .filter(Class::isEnum)
+                .toList();
+
+        assertThat(enums).as("os enums conferidos").isNotEmpty();
+        assertThat(constantesDePessoa(enums)).isEmpty();
+    }
+
+    @Test
+    void conferenciaDetectaUmaConstanteDePessoa() {
+        assertThat(constantesDePessoa(List.of(RecorteComProfessor.class))).containsExactly("RecorteComProfessor.PROFESSOR");
+    }
+
+    /** (b) Nenhuma string SQL da infraestrutura de Métricas fala de pessoa: nem coluna, nem filtro, nem ordem. */
+    @Test
+    void nenhumSqlDaInfraestruturaFalaDePessoa() throws IOException {
+        Path infraestrutura = Path.of("src/main/java/br/ufg/inf/labsimulacoes/metricas/infraestrutura");
+        List<String> encontradas = new ArrayList<>();
+        try (Stream<Path> arquivos = Files.list(infraestrutura)) {
+            for (Path arquivo : arquivos.filter(caminho -> caminho.toString().endsWith(".java")).toList()) {
+                stringsDoCodigo(Files.readString(arquivo)).stream()
+                        .filter(texto -> NOME_DE_PESSOA.matcher(texto).find())
+                        .forEach(texto -> encontradas.add(arquivo.getFileName() + ": " + texto));
+            }
+        }
+
+        assertThat(encontradas).as("RN-31: SQL com pessoa em metricas.infraestrutura").isEmpty();
+    }
+
+    /** Prova de que a varredura detecta o SQL com pessoa, em texto simples e em bloco, e ignora os comentários. */
+    @Test
+    void varreduraDetectaSqlComPessoaEIgnoraComentarios() {
+        String codigo = """
+                /** Os indicadores não ranqueiam professores (RN-31). */
+                class Exemplo {
+                    // O professor não entra.
+                    static final String TURMAS = "SELECT turma_id FROM metrica_sessao";
+                    static final String RANKING = "SELECT professor_id, count(*) FROM sessao GROUP BY professor_id";
+                    static final String BLOCO = \"""
+                            SELECT autor_id FROM cenario\""";
+                }
+                """;
+
+        assertThat(stringsDoCodigo(codigo).stream().filter(texto -> NOME_DE_PESSOA.matcher(texto).find()))
+                .hasSize(2)
+                .anyMatch(texto -> texto.contains("professor_id"))
+                .anyMatch(texto -> texto.contains("autor_id"));
+    }
+
+    /** As strings do código, em bloco e simples, sem os comentários. */
+    private static List<String> stringsDoCodigo(String codigo) {
+        List<String> textos = new ArrayList<>();
+        Matcher blocos = Pattern.compile("\"\"\"(.*?)\"\"\"", Pattern.DOTALL).matcher(codigo);
+        while (blocos.find()) {
+            textos.add(blocos.group(1));
+        }
+        String semBlocos = blocos.replaceAll("\"\"");
+        String semComentarios = semBlocos.replaceAll("(?s)/\\*.*?\\*/", "").replaceAll("//[^\\n]*", "");
+        Matcher simples = Pattern.compile("\"((?:[^\"\\\\\\n]|\\\\.)*)\"").matcher(semComentarios);
+        while (simples.find()) {
+            textos.add(simples.group(1));
+        }
+        return textos;
+    }
+
+    private static List<String> constantesDePessoa(List<Class<?>> enums) {
+        return enums.stream()
+                .flatMap(tipo -> Arrays.stream(tipo.getEnumConstants())
+                        .map(constante -> ((Enum<?>) constante).name())
+                        .filter(nome -> NOME_DE_PESSOA.matcher(nome).find())
+                        .map(nome -> tipo.getSimpleName() + "." + nome))
+                .toList();
+    }
+
+    /** Só para a prova da regra do Acesso. */
+    static final class ConsultaQueLeOsUsuarios {
+
+        Object usuarios(UsuariosDaEscola usuarios) {
+            return usuarios;
+        }
+    }
+
+    /** Só para a prova da conferência dos enums. */
+    enum RecorteComProfessor {
+        TURMA,
+        PROFESSOR
     }
 
     /** Só para a prova da regra: lê o professor, como Métricas não pode ler. */

@@ -185,7 +185,7 @@ class EsquemaDasMetricasTest {
                 Arguments.of("metrica_quiz", quiz("10, 2, 20, 15"), "pk_metrica_quiz"),
                 Arguments.of("metrica_sinalizacao", sinalizacao("'PENDENTE'", "NULL", "NULL"),
                         "pk_metrica_sinalizacao"),
-                Arguments.of("metrica_versao", "INSERT INTO metrica_versao VALUES (20, 200, now())",
+                Arguments.of("metrica_versao", "INSERT INTO metrica_versao VALUES (-20, 200, now())",
                         "pk_metrica_versao"));
     }
 
@@ -206,43 +206,43 @@ class EsquemaDasMetricasTest {
     @Test
     void sessaoAceitaOsValoresQueODominioAceita() {
         assertThatCode(() -> {
-            jdbc.update(sessao(1, "'SIMULACAO'", "1", "5, 4, 1500, 300"));
-            jdbc.update(sessao(2, "'SIMULACAO'", "5", "0, 0, 0, 0"));
-            jdbc.update(sessao(3, "'CONTROLE'", "3", "0, 0, 2700, 0"));
+            jdbc.update(sessao(-1, "'SIMULACAO'", "1", "5, 4, 1500, 300"));
+            jdbc.update(sessao(-2, "'SIMULACAO'", "5", "0, 0, 0, 0"));
+            jdbc.update(sessao(-3, "'CONTROLE'", "3", "0, 0, 2700, 0"));
             // RN-28: sem a nota, gravada do mesmo jeito; fica fora na consulta.
-            jdbc.update(sessao(4, "'SIMULACAO'", "NULL", "5, 4, 1500, 300"));
+            jdbc.update(sessao(-4, "'SIMULACAO'", "NULL", "5, 4, 1500, 300"));
             // Encerrada antes do RF-29: sem nota e sem nenhum contador.
-            jdbc.update(sessao(5, "'SIMULACAO'", "NULL", "NULL, NULL, NULL, NULL"));
+            jdbc.update(sessao(-5, "'SIMULACAO'", "NULL", "NULL, NULL, NULL, NULL"));
         }).doesNotThrowAnyException();
-        assertThat(contar("metrica_sessao")).isEqualTo(5);
+        assertThat(contar("metrica_sessao", "sessao_id")).isEqualTo(5);
     }
 
     @Test
     void quizAceitaOsLimites() {
         assertThatCode(() -> {
-            jdbc.update(quiz(1, "10, 2, 20, 20"));
-            jdbc.update(quiz(2, "10, 2, 0, 0"));
-            jdbc.update(quiz(3, "1, 1, 1, 0"));
+            jdbc.update(quiz(-1, "10, 2, 20, 20"));
+            jdbc.update(quiz(-2, "10, 2, 0, 0"));
+            jdbc.update(quiz(-3, "1, 1, 1, 0"));
         }).doesNotThrowAnyException();
-        assertThat(contar("metrica_quiz")).isEqualTo(3);
+        assertThat(contar("metrica_quiz", "sessao_id")).isEqualTo(3);
     }
 
     @Test
     void sinalizacaoAceitaCadaSituacaoETriagemAntesDoRegistro() {
         assertThatCode(() -> {
-            jdbc.update(sinalizacao(1, "'PENDENTE'", "NULL", "NULL"));
-            jdbc.update(sinalizacao(2, "'CONFIRMADA'", "'LEVE'", "now()"));
-            jdbc.update(sinalizacao(3, "'CONFIRMADA'", "'MODERADA'", "now()"));
-            jdbc.update(sinalizacao(4, "'CONFIRMADA'", "'GRAVE'", "now()"));
-            jdbc.update(sinalizacao(5, "'DESCARTADA'", "NULL", "now()"));
+            jdbc.update(sinalizacao(-1, "'PENDENTE'", "NULL", "NULL"));
+            jdbc.update(sinalizacao(-2, "'CONFIRMADA'", "'LEVE'", "now()"));
+            jdbc.update(sinalizacao(-3, "'CONFIRMADA'", "'MODERADA'", "now()"));
+            jdbc.update(sinalizacao(-4, "'CONFIRMADA'", "'GRAVE'", "now()"));
+            jdbc.update(sinalizacao(-5, "'DESCARTADA'", "NULL", "now()"));
             // A triagem chegou antes do registro: ainda sem a sessão e sem a data do registro.
             jdbc.update("""
                     INSERT INTO metrica_sinalizacao
                         (sinalizacao_id, sessao_id, versao_id, situacao, gravidade_final, registrada_em, triada_em,
                          atualizado_em)
-                    VALUES (6, NULL, 20, 'CONFIRMADA', 'GRAVE', NULL, now(), now())""");
+                    VALUES (-6, NULL, 20, 'CONFIRMADA', 'GRAVE', NULL, now(), now())""");
         }).doesNotThrowAnyException();
-        assertThat(contar("metrica_sinalizacao")).isEqualTo(6);
+        assertThat(contar("metrica_sinalizacao", "sinalizacao_id")).isEqualTo(6);
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -263,8 +263,9 @@ class EsquemaDasMetricasTest {
         assertThat(suspeitas).as("RN-31: colunas de professor ou de usuário nas tabelas de métricas").isEmpty();
     }
 
-    private int contar(String tabela) {
-        return jdbc.queryForObject("SELECT count(*) FROM " + tabela, Integer.class);
+    /** As linhas deste teste: ids negativos, que nenhuma sequência gera, para não se misturar com os outros testes. */
+    private int contar(String tabela, String chave) {
+        return jdbc.queryForObject("SELECT count(*) FROM " + tabela + " WHERE " + chave + " < 0", Integer.class);
     }
 
     private static Arguments recusa(String caso, String insercao, String restricao) {
@@ -272,7 +273,7 @@ class EsquemaDasMetricasTest {
     }
 
     private static String sessao(String tipo, String engajamento, String contadores) {
-        return sessao(1, tipo, engajamento, contadores);
+        return sessao(-1, tipo, engajamento, contadores);
     }
 
     private static String sessao(long id, String tipo, String engajamento, String contadores) {
@@ -285,7 +286,7 @@ class EsquemaDasMetricasTest {
     }
 
     private static String quiz(String valores) {
-        return quiz(1, valores);
+        return quiz(-1, valores);
     }
 
     private static String quiz(long sessaoId, String valores) {
@@ -294,7 +295,7 @@ class EsquemaDasMetricasTest {
     }
 
     private static String sinalizacao(String situacao, String gravidade, String triadaEm) {
-        return sinalizacao(1, situacao, gravidade, triadaEm);
+        return sinalizacao(-1, situacao, gravidade, triadaEm);
     }
 
     private static String sinalizacao(long id, String situacao, String gravidade, String triadaEm) {
