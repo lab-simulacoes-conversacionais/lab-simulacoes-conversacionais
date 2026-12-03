@@ -81,7 +81,7 @@ As duas VMs usam o perfil `prod` do Spring. A configuração dele está em `appl
 └── piloto/                   igual à homologação
 ```
 
-O deploy copia `infra/docker-compose.yml` e `scripts/` para a VM na versão da tag implantada. Mudanças no Caddyfile não vão pelo deploy, porque afetam os dois ambientes: para aplicá-las, atualize o clone na VM e rode o `provision.sh` de novo.
+O deploy copia `infra/docker-compose.yml` e `scripts/` para a VM na versão da tag implantada. Mudanças no Caddyfile não vão pelo deploy, porque afetam os dois ambientes: para aplicá-las, atualize o clone na VM (`git pull` na main) e rode `sudo infra/provision.sh homologacao piloto`.
 
 ## Segredos
 
@@ -180,7 +180,13 @@ Pré-requisitos:
 
 3. Preencha os três `.env` com `sudoedit`: `/opt/poc23/homologacao/.env`, `/opt/poc23/piloto/.env` e `/opt/poc23/borda/.env`.
 
-4. Rode o mesmo comando do passo 2 de novo. Com a borda preenchida, o Caddy sobe e pede os certificados. Rodar de novo nunca sobrescreve `.env`, backups nem histórico.
+4. Rode o script de novo. A chave de deploy já está instalada, então o `--chave-deploy` pode ficar de fora:
+
+   ```
+   sudo infra/provision.sh homologacao piloto
+   ```
+
+   Com a borda preenchida, o Caddy sobe e pede os certificados. Rodar de novo nunca sobrescreve `.env`, backups nem histórico, e não tira o site do ar. O `--chave-deploy` só é obrigatório enquanto o usuário `deploy` não tem nenhuma chave autorizada, e informá-lo de novo acrescenta a chave sem apagar as outras.
 
 Com duas VMs, rode o script em cada uma só com o ambiente dela, por exemplo `... --chave-deploy ~/deploy.pub piloto`, e deixe vazio o domínio do outro ambiente na borda.
 
