@@ -55,12 +55,12 @@
       <legend class="section-title"><span class="section-title-main"><span>3</span><span class="legend-text">Escolha o tipo da aula</span></span></legend>
       <div class="choice-grid">
         <label class="choice-card">
-          <input type="radio" name="tipo" value="SIMULACAO" checked>
+          <input type="radio" name="tipo" value="SIMULACAO" th:checked="${!controle}">
           <span class="radio-ui" aria-hidden="true"></span>
           <span><strong>Simulação</strong><small>A turma conversa com o personagem simulado por IA.</small></span>
         </label>
         <label class="choice-card">
-          <input type="radio" name="tipo" value="CONTROLE">
+          <input type="radio" name="tipo" value="CONTROLE" th:checked="${controle}">
           <span class="radio-ui" aria-hidden="true"></span>
           <span><strong>Aula expositiva</strong><small>Sem conversa, com o mesmo quiz, para comparar com a simulação. O cenário precisa ter quiz.</small></span>
         </label>

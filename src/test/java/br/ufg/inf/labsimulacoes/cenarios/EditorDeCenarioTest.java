@@ -232,20 +232,20 @@ class EditorDeCenarioTest {
     // Quiz (RF-27, RN-26)
     // ---------------------------------------------------------------------------------------------
 
-    /** Até a tela do quiz existir, a exigência fica desligada e o cenário sem quiz vai à curadoria. */
+    /** RN-26: com a tela do quiz (#53), a exigência vem ligada e o cenário sem quiz não vai à curadoria. */
     @Test
-    void semAExigenciaOEnvioSemQuizVaiACuradoria() throws Exception {
+    void envioSemQuizNaoVaiACuradoria() throws Exception {
         var navegador = logado(novoUsuario(Perfil.PROFESSOR));
         String semQuiz = completo("Sem quiz").replace(QuizNoFormulario.minimo(HABILIDADE), "");
 
         var resposta = navegador.postForm("/cenarios", semQuiz + "&acao=enviar");
 
-        assertThat(local(resposta)).endsWith("/cenarios/enviado");
+        assertThat(local(resposta)).doesNotEndWith("/cenarios/enviado");
     }
 
-    /** Enquanto a tela de cadastro do quiz não chega, o editor devolve as questões gravadas a cada envio. */
+    /** RF-27: o editor mostra cada questão gravada nos campos indexados, para o autor revisar e salvar. */
     @Test
-    void editorDevolveOQuizGravadoParaSalvarNaoApagar() throws Exception {
+    void editorMostraOQuizGravadoNosCampos() throws Exception {
         var navegador = logado(novoUsuario(Perfil.PROFESSOR));
         long id = criar(navegador, completo("Com quiz"));
 
@@ -255,10 +255,11 @@ class EditorDeCenarioTest {
                 "SELECT count(*) FROM questao q JOIN cenario_versao v ON v.id = q.cenario_versao_id "
                         + "WHERE v.cenario_id = ?", Integer.class, id)).isEqualTo(3);
         assertThat(editor)
-                .contains("name=\"quiz[0].enunciado\" value=\"Questão 1?\"")
-                .contains("name=\"quiz[2].habilidade\" value=\"" + HABILIDADE + "\"")
-                .contains("name=\"quiz[1].alternativas[3]\" value=\"Errada 3\"")
-                .contains("name=\"quiz[0].correta\" value=\"0\"");
+                .containsPattern("name=\"quiz\\[0\\]\\.enunciado\"[^>]*>Questão 1\\?</textarea>")
+                .containsPattern("name=\"quiz\\[2\\]\\.habilidade\"[^>]*value=\"" + HABILIDADE + "\"")
+                .containsPattern("name=\"quiz\\[1\\]\\.alternativas\\[3\\]\"\\s+value=\"Errada 3\"")
+                .containsPattern("name=\"quiz\\[0\\]\\.correta\" value=\"0\"[^>]*checked")
+                .contains("3 questões", "Adicionar questão");
     }
 
     @Test
@@ -299,7 +300,7 @@ class EditorDeCenarioTest {
                 "SELECT count(*) FROM cenario_versao WHERE titulo = 'Habilidade inventada'", Integer.class)).isZero();
     }
 
-    /** A questão pela metade aparece mesmo sem a exigência do quiz, porque o rascunho com ela não é gravado. */
+    /** A questão pela metade e a falta do quiz aparecem nas pendências, na etapa do quiz (RN-26). */
     @Test
     void questaoIncompletaApareceNasPendenciasNaEtapaDoQuiz() throws Exception {
         var navegador = logado(novoUsuario(Perfil.PROFESSOR));
@@ -311,8 +312,8 @@ class EditorDeCenarioTest {
                 .contains("precisa ter uma alternativa correta")
                 .contains("data-ir-para=\"4\"");
         assertThat(navegador.postForm("/cenarios/pendencias", semQuiz).body())
-                .doesNotContain("Quiz com 3 a 10 questões")
-                .contains("Todos os itens obrigatórios foram preenchidos.");
+                .contains("Quiz com 3 a 10 questões")
+                .doesNotContain("Todos os itens obrigatórios foram preenchidos.");
     }
 
     // ---------------------------------------------------------------------------------------------

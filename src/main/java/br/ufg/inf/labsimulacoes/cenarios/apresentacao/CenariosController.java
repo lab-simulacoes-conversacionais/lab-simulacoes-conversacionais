@@ -186,7 +186,7 @@ class CenariosController {
         Cenario alterado;
         try {
             ConteudoDoCenario conteudo = formulario.paraConteudo();
-            alterado = formulario.trazQuiz()
+            alterado = formulario.substituiQuiz()
                     ? autoria.alterarRascunho(id, conteudo)
                     : autoria.alterarRascunhoMantendoQuiz(id, conteudo);
         } catch (IllegalArgumentException | HabilidadesForaDoCatalogo erro) {

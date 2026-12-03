@@ -7,7 +7,8 @@
   Modo projeção (RF-15, Figura 2 dos requisitos): a conversa em fonte grande à esquerda, projetada para
   a turma, e o painel do professor à direita. O aviso de IA fica sempre visível (RN-14). A pergunta vai
   pelo HTMX e a resposta chega pelo SSE (ConversaController). Os controles têm atalhos de teclado
-  (RNF-05): P pausa ou retoma, R reinicia, S sinaliza erro, E encerra. O quiz chega com a issue #53.
+  (RNF-05): P pausa ou retoma, R reinicia, S sinaliza erro, E encerra. O quiz (RF-28) abre pelo painel e,
+  ao ser finalizado, volta para cá com o encerramento aberto, como no protótipo.
 
   #43: a área projetada mostra só o que a turma pode ver. Os avisos ao professor (dado pessoal, falha do
   provedor, conteúdo bloqueado, tempo e pausa automática) ficam no painel, que o professor oculta ao
@@ -16,7 +17,7 @@
   RF-30: na sessão de controle, a aula expositiva, não há personagem nem conversa. A tela esconde o aviso de
   IA e o campo da pergunta; o formulário continua no HTML, oculto e bloqueado, porque o projecao.js o usa.
 -->
-<main class="projection" data-projecao>
+<main class="projection" data-projecao th:attr="data-abrir-encerramento-ao-carregar=${abrirEncerramento} ? 'true' : null">
   <section class="projected-area">
     <header class="projection-header">
       <div class="immersive-heading">
@@ -74,6 +75,7 @@
       <h2 id="encerramento-titulo">Encerrar esta sessão?</h2>
       <button class="icon-button" type="button" data-fechar aria-label="Fechar">×</button>
     </div>
+    <p class="success-notice modal-aviso" role="status" th:if="${quizRegistrado}"><span aria-hidden="true">✓</span> Quiz registrado. Agora registre a participação da turma.</p>
     <!-- RF-29: a participação da turma (1 a 5) ou o encerramento sem registrá-la; único caminho que encerra. -->
     <form th:replace="~{sessoes/encerramento :: formulario}"></form>
   </dialog>

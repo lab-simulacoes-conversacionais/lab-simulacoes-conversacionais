@@ -196,5 +196,34 @@
     </ul>
   </th:block>
 </div>
+<!--
+  Uma questão do quiz no editor. Os nomes seguem os campos indexados que o FormularioDoCenario lê
+  (quiz[0].enunciado, quiz[0].alternativas[2], quiz[0].correta); o cenario-editor.js os renumera ao
+  adicionar ou remover uma questão.
+-->
+<th:block th:fragment="questaoDoQuiz(indice, questao)">
+  <div class="quiz-questao-topo">
+    <strong>Questão <span data-ordem th:text="${indice + 1}">1</span></strong>
+    <button type="button" class="text-button" data-remover-questao hidden>Remover questão</button>
+  </div>
+  <label th:for="|quiz-${indice}-enunciado|">Enunciado</label>
+  <textarea rows="2" th:id="|quiz-${indice}-enunciado|" th:name="|quiz[${indice}].enunciado|"
+            th:text="${questao?.enunciado}" placeholder="Ex.: Qual problema o 14-bis precisava resolver?"></textarea>
+  <label th:for="|quiz-${indice}-habilidade|">Habilidade BNCC avaliada</label>
+  <input th:id="|quiz-${indice}-habilidade|" th:name="|quiz[${indice}].habilidade|" list="habilidades-do-quiz"
+         th:value="${questao?.habilidade}" placeholder="Uma das habilidades vinculadas, ex.: EF08HI03" autocomplete="off">
+  <fieldset class="quiz-alternativas">
+    <legend>Alternativas <span class="field-description">(marque a correta)</span></legend>
+    <div class="quiz-alternativa" th:each="letra, a : ${ {'A', 'B', 'C', 'D'} }">
+      <input type="radio" th:name="|quiz[${indice}].correta|" th:value="${a.index}"
+             th:checked="${questao != null and questao.correta == a.index}"
+             th:attr="aria-label=|A alternativa ${letra} é a correta|">
+      <strong aria-hidden="true" th:text="|${letra})|">A)</strong>
+      <input th:name="|quiz[${indice}].alternativas[${a.index}]|"
+             th:value="${questao != null and questao.alternativas.size() > a.index} ? ${questao.alternativas[a.index]} : ''"
+             th:attr="aria-label=|Texto da alternativa ${letra}|">
+    </div>
+  </fieldset>
+</th:block>
 </body>
 </html>
