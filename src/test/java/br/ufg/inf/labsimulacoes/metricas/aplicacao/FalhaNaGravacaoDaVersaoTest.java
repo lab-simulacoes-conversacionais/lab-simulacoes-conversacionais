@@ -12,6 +12,7 @@ import br.ufg.inf.labsimulacoes.eventos.CenarioAprovado;
 import br.ufg.inf.labsimulacoes.metricas.dominio.VersoesMedidas;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -74,6 +75,7 @@ class FalhaNaGravacaoDaVersaoTest {
         assertThat(publicacoes(versao, "completion_date IS NULL")).isZero();
         assertThat(jdbc.queryForObject("SELECT cenario_id FROM metrica_versao WHERE versao_id = ?", Long.class, versao))
                 .isEqualTo(cenario);
+        OuvinteDoCenarioAprovadoTest.limparAprovacoes(jdbc, transacao, List.of(versao));
     }
 
     private int linhas(long versao) {

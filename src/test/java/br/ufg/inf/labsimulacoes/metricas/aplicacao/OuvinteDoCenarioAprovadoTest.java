@@ -4,13 +4,18 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
 import br.ufg.inf.labsimulacoes.InfraestruturaDeTeste;
+import br.ufg.inf.labsimulacoes.LimpezaSemGatilhos;
 import br.ufg.inf.labsimulacoes.eventos.CenarioAprovado;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -51,9 +56,45 @@ class OuvinteDoCenarioAprovadoTest {
     @Autowired
     private JdbcTemplate jdbc;
 
+    /** As versões publicadas pelo teste, para a limpeza. */
+    private final List<Long> versoes = new ArrayList<>();
+
     @BeforeEach
     void curadorExiste() {
         garantirCurador(jdbc);
+    }
+
+    @AfterEach
+    void limpar() {
+        limparAprovacoes(jdbc, transacao, versoes);
+    }
+
+    /**
+     * Apaga o que as aprovações do teste deixaram, depois de todas as entregas terminarem (Métricas e o log de
+     * auditoria): as linhas de metrica_versao, as publicações, o log em nome da curadora e a própria curadora. O log
+     * não pode ser apagado pela aplicação (RN-35), então sai pela {@link LimpezaSemGatilhos}.
+     */
+    static void limparAprovacoes(JdbcTemplate jdbc, TransactionTemplate transacao, List<Long> versoes) {
+        // Cada versão uma vez: o teste da reentrega publica a mesma versão duas vezes.
+        for (long versao : new LinkedHashSet<>(versoes)) {
+            String publicacoes = "SELECT count(*) FROM event_publication WHERE event_type LIKE '%.CenarioAprovado'"
+                    + " AND serialized_event LIKE ?";
+            String padrao = "%\"versaoId\":" + versao + ",%";
+            await().atMost(ESPERA).until(() -> {
+                int todas = jdbc.queryForObject(publicacoes, Integer.class, padrao);
+                int pendentes = jdbc.queryForObject(publicacoes + " AND completion_date IS NULL", Integer.class, padrao);
+                return todas >= 2 && pendentes == 0;
+            });
+            jdbc.update("DELETE FROM event_publication WHERE event_type LIKE '%.CenarioAprovado' AND serialized_event LIKE ?",
+                    padrao);
+        }
+        jdbc.update("DELETE FROM metrica_versao WHERE versao_id = ANY (?)", (Object) versoes.toArray(Long[]::new));
+        LimpezaSemGatilhos.apagar(jdbc, transacao, banco -> LimpezaSemGatilhos.apagarUsuarios(banco, CURADOR));
+        assertThat(jdbc.queryForObject(
+                        "SELECT (SELECT count(*) FROM usuario WHERE id = ?) + (SELECT count(*) FROM log_auditoria"
+                                + " WHERE usuario_id = ?) + (SELECT count(*) FROM metrica_versao WHERE versao_id = ANY (?))",
+                        Integer.class, CURADOR, CURADOR, versoes.toArray(Long[]::new)))
+                .as("nada do que o teste criou fica no banco").isZero();
     }
 
     /**
@@ -124,6 +165,9 @@ class OuvinteDoCenarioAprovadoTest {
     }
 
     private void publicar(Object evento) {
+        if (evento instanceof CenarioAprovado aprovado) {
+            versoes.add(aprovado.versaoId());
+        }
         transacao.executeWithoutResult(status -> eventos.publishEvent(evento));
     }
 

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
 import br.ufg.inf.labsimulacoes.InfraestruturaDeTeste;
+import br.ufg.inf.labsimulacoes.LimpezaSemGatilhos;
 import br.ufg.inf.labsimulacoes.sessoes.DadosDeSessao;
 import br.ufg.inf.labsimulacoes.sessoes.DadosDeSessao.VersaoNoBanco;
 import br.ufg.inf.labsimulacoes.sessoes.aplicacao.AplicacaoDoQuiz;
@@ -11,6 +12,7 @@ import br.ufg.inf.labsimulacoes.sessoes.aplicacao.InicioDeSessao;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.RespostasDaQuestao;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.ResultadoDoQuiz;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
@@ -21,6 +23,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.core.io.ClassPathResource;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceUtils;
 import org.springframework.jdbc.datasource.init.ScriptUtils;
@@ -56,21 +59,73 @@ class QuizDoBackfillComoOEventoTest {
     @Autowired
     private TransactionTemplate transacao;
 
+    @Autowired
+    private StringRedisTemplate redis;
+
+    /** O que o teste criou, para a limpeza; nulos até serem criados. */
+    private final List<Long> usuarios = new ArrayList<>();
+    private Long cenarioId;
+    private Long turma;
+    private Long sessao;
+    /** A habilidade dos dados de teste; só sai se o teste a pôs no catálogo. */
+    private static final String HABILIDADE = "EF08HI03";
+    private boolean habilidadeJaExistia = true;
+
+    /**
+     * Apaga tudo o que o teste confirmou, depois de as entregas do quiz terminarem. A versão aprovada e o quiz dela
+     * são imutáveis (RN-08) e saem pela {@link LimpezaSemGatilhos}, com o cenário e as usuárias.
+     */
     @AfterEach
-    void sair() {
+    void limpar() {
         SecurityContextHolder.clearContext();
+        if (sessao != null) {
+            String padrao = "%\"sessaoId\":" + sessao + ",%";
+            await().atMost(Duration.ofSeconds(20)).until(() -> jdbc.queryForObject(
+                    "SELECT count(*) FROM event_publication WHERE completion_date IS NULL AND serialized_event LIKE ?",
+                    Integer.class, padrao) == 0);
+            jdbc.update("DELETE FROM event_publication WHERE serialized_event LIKE ?", padrao);
+            jdbc.update("DELETE FROM metrica_quiz WHERE sessao_id = ?", sessao);
+            jdbc.update("DELETE FROM resultado_quiz WHERE sessao_id = ?", sessao);
+            jdbc.update("DELETE FROM evento_sessao WHERE sessao_id = ?", sessao);
+            jdbc.update("DELETE FROM sessao WHERE id = ?", sessao);
+            redis.delete("sessao:" + sessao + ":estado");
+        }
+        if (turma != null) {
+            jdbc.update("DELETE FROM turma WHERE id = ?", turma);
+        }
+        LimpezaSemGatilhos.apagar(jdbc, transacao, banco -> {
+            if (cenarioId != null) {
+                LimpezaSemGatilhos.apagarCenarios(banco, cenarioId);
+            }
+            LimpezaSemGatilhos.apagarUsuarios(banco, usuarios.toArray(Long[]::new));
+        });
+        if (!habilidadeJaExistia) {
+            LimpezaSemGatilhos.apagarHabilidadeSemUso(jdbc, HABILIDADE);
+        }
+        assertThat(jdbc.queryForObject("""
+                SELECT (SELECT count(*) FROM sessao WHERE id = ?) + (SELECT count(*) FROM cenario WHERE id = ?)
+                     + (SELECT count(*) FROM cenario_versao WHERE cenario_id = ?) + (SELECT count(*) FROM usuario WHERE id = ANY (?))
+                     + (SELECT count(*) FROM metrica_quiz WHERE sessao_id = ?)""",
+                Integer.class, sessao, cenarioId, cenarioId, usuarios.toArray(Long[]::new), sessao))
+                .as("nada do que o teste criou fica no banco").isZero();
     }
 
     @Test
     void backfillSomaOQuizComoOEvento() {
+        habilidadeJaExistia = LimpezaSemGatilhos.habilidadeExiste(jdbc, HABILIDADE);
         var dados = new DadosDeSessao(jdbc);
         String professora = dados.usuario("PROFESSOR");
+        long autora = dados.idDe(dados.usuario("PROFESSOR"));
+        long curadora = dados.idDe(dados.usuario("CURADOR"));
+        usuarios.addAll(List.of(dados.idDe(professora), autora, curadora));
         // Com um buraco na ordem gravada: a posição da questão não é a coluna ordem.
-        VersaoNoBanco cenario = dados.cenarioAprovadoComQuiz(
-                dados.idDe(dados.usuario("PROFESSOR")), dados.idDe(dados.usuario("CURADOR")), 1, 2, 4);
+        VersaoNoBanco cenario = dados.cenarioAprovadoComQuiz(autora, curadora, 1, 2, 4);
+        cenarioId = cenario.cenarioId();
+        turma = dados.turma();
         SecurityContextHolder.getContext()
                 .setAuthentication(new TestingAuthenticationToken(professora, null, "ROLE_PROFESSOR"));
-        long sessao = inicio.iniciar(dados.turma(), cenario.cenarioId()).id();
+        sessao = inicio.iniciar(turma, cenario.cenarioId()).id();
+        long sessao = this.sessao;
         aplicacao.registrar(sessao, new ResultadoDoQuiz(30, List.of(respostas(1, 12, 8, 5, 3), respostas(3, 20, 4, 2, 2))));
         aplicacao.registrar(sessao, new ResultadoDoQuiz(
                 29, List.of(respostas(1, 11, 8, 5, 3), respostas(2, 1, 2, 3, 4), respostas(3, 9, 4, 2, 0))));

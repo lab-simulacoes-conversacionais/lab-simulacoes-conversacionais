@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
 import br.ufg.inf.labsimulacoes.InfraestruturaDeTeste;
+import br.ufg.inf.labsimulacoes.LimpezaSemGatilhos;
 import br.ufg.inf.labsimulacoes.auditoria.aplicacao.RegistroDeSinalizacao;
 import br.ufg.inf.labsimulacoes.auditoria.aplicacao.TriagemDeSinalizacoes;
 import br.ufg.inf.labsimulacoes.auditoria.dominio.GravidadeFinal;
@@ -51,7 +52,7 @@ import org.springframework.transaction.support.TransactionTemplate;
  * de novo, devolve os mesmos indicadores.
  *
  * <p>Sem {@code @Transactional}, porque os ouvintes só recebem os eventos depois da confirmação; a turma é só deste
- * teste, e a consulta é filtrada por ela. Ao terminar, o teste apaga o que o banco deixa apagar ({@link #limpar()}).
+ * teste, e a consulta é filtrada por ela. Ao terminar, o teste apaga tudo o que criou ({@link #limpar()}).
  */
 @SpringBootTest
 @Import(InfraestruturaDeTeste.class)
@@ -90,61 +91,80 @@ class MetricasDeUmaAulaTest {
     private StringRedisTemplate redis;
 
     /** O que o teste criou, para a limpeza; nulos até serem criados, se o teste parar antes. */
+    private Long professoraId;
+    private Long curadoraId;
     private Long cenarioId;
     private Long versaoId;
     private Long turma;
     private Long sessao;
     private Long meta;
     private Long sinalizacao;
+    /** A habilidade dos dados de teste; só sai se o teste a pôs no catálogo. */
+    private static final String HABILIDADE = "EF08HI03";
+    private boolean habilidadeJaExistia = true;
 
     /**
-     * Apaga o que o teste confirmou no banco compartilhado, depois de os ouvintes terminarem: um ouvinte atrasado
-     * gravaria de novo, ou falharia na chave estrangeira. Fica o que o banco não deixa apagar:
-     *
-     * <ul>
-     *   <li>o cenário, a versão aprovada e o quiz dela: a versão aprovada e o quiz são imutáveis (RN-08, os gatilhos
-     *       tg_cenario_versao_imutavel, tg_questao_imutavel e tg_alternativa_imutavel), e o cenário é referido pela
-     *       versão. O cenário continua suspenso pela triagem grave, com a sinalização guardada por Cenários
-     *       (sinalizacao_do_cenario), coerente com o log;
-     *   <li>o log de auditoria da triagem e da suspensão, que não pode ser apagado (RN-35, tg_log_auditoria_imutavel);
-     *   <li>as duas usuárias e os perfis delas, referidas pelo cenário, pela versão e pelo log.
-     * </ul>
+     * Apaga tudo o que o teste confirmou no banco compartilhado, depois de os ouvintes terminarem: um ouvinte atrasado
+     * gravaria de novo, ou falharia na chave estrangeira. O que os gatilhos de imutabilidade não deixam apagar (a
+     * versão aprovada e o quiz dela, RN-08; o log de auditoria da triagem e da suspensão, RN-35) sai pela
+     * {@link LimpezaSemGatilhos}, junto com o cenário, a cópia da sinalização em Cenários e as duas usuárias. A
+     * habilidade do catálogo fica, sem a ligação com a versão.
      */
     @AfterEach
     void limpar() {
         SecurityContextHolder.clearContext();
-        if (sessao == null) {
-            return;
+        if (sessao != null) {
+            await().atMost(ESPERA).until(this::ouvintesTerminaram);
+            jdbc.update("DELETE FROM metrica_quiz WHERE sessao_id = ?", sessao);
+            jdbc.update("DELETE FROM metrica_sessao WHERE sessao_id = ?", sessao);
+            jdbc.update("DELETE FROM resultado_quiz WHERE sessao_id = ?", sessao);
+            jdbc.update("DELETE FROM evento_sessao WHERE sessao_id = ?", sessao);
+            jdbc.update("DELETE FROM mensagem WHERE sessao_id = ?", sessao);
+            if (sinalizacao != null) {
+                jdbc.update("DELETE FROM metrica_sinalizacao WHERE sinalizacao_id = ?", sinalizacao);
+                jdbc.update("DELETE FROM sinalizacao WHERE id = ?", sinalizacao);
+            }
+            jdbc.update("DELETE FROM sessao WHERE id = ?", sessao);
+            if (meta != null) {
+                jdbc.update("DELETE FROM resposta_ia_meta WHERE id = ?", meta);
+            }
+            // As publicações deste teste, no registro do Spring Modulith.
+            jdbc.update("DELETE FROM event_publication WHERE " + DESTE_TESTE, padroes());
+            redis.delete("sessao:" + sessao + ":estado");
         }
-        await().atMost(ESPERA).until(this::ouvintesTerminaram);
-        jdbc.update("DELETE FROM metrica_quiz WHERE sessao_id = ?", sessao);
-        jdbc.update("DELETE FROM metrica_sessao WHERE sessao_id = ?", sessao);
-        jdbc.update("DELETE FROM metrica_versao WHERE versao_id = ?", versaoId);
-        jdbc.update("DELETE FROM resultado_quiz WHERE sessao_id = ?", sessao);
-        jdbc.update("DELETE FROM evento_sessao WHERE sessao_id = ?", sessao);
-        jdbc.update("DELETE FROM mensagem WHERE sessao_id = ?", sessao);
-        if (sinalizacao != null) {
-            jdbc.update("DELETE FROM metrica_sinalizacao WHERE sinalizacao_id = ?", sinalizacao);
-            jdbc.update("DELETE FROM sinalizacao WHERE id = ?", sinalizacao);
+        if (turma != null) {
+            jdbc.update("DELETE FROM turma WHERE id = ?", turma);
         }
-        jdbc.update("DELETE FROM sessao WHERE id = ?", sessao);
-        if (meta != null) {
-            jdbc.update("DELETE FROM resposta_ia_meta WHERE id = ?", meta);
+        if (versaoId != null) {
+            jdbc.update("DELETE FROM metrica_versao WHERE versao_id = ?", versaoId);
         }
-        jdbc.update("DELETE FROM turma WHERE id = ?", turma);
-        // As publicações já entregues deste teste, no registro do Spring Modulith.
-        jdbc.update("DELETE FROM event_publication WHERE completion_date IS NOT NULL AND (" + DESTE_TESTE + ")",
-                padroes());
-        redis.delete("sessao:" + sessao + ":estado");
+        LimpezaSemGatilhos.apagar(jdbc, transacao, banco -> {
+            if (cenarioId != null) {
+                LimpezaSemGatilhos.apagarCenarios(banco, cenarioId);
+            }
+            LimpezaSemGatilhos.apagarUsuarios(banco, professoraId, curadoraId);
+        });
+        if (!habilidadeJaExistia) {
+            LimpezaSemGatilhos.apagarHabilidadeSemUso(jdbc, HABILIDADE);
+        }
 
         assertThat(jdbc.queryForObject("""
                 SELECT (SELECT count(*) FROM sessao WHERE id = ?) + (SELECT count(*) FROM turma WHERE id = ?)
                      + (SELECT count(*) FROM sinalizacao WHERE id = ?) + (SELECT count(*) FROM metrica_sessao WHERE sessao_id = ?)
                      + (SELECT count(*) FROM metrica_quiz WHERE sessao_id = ?)
                      + (SELECT count(*) FROM metrica_sinalizacao WHERE sinalizacao_id = ?)
-                     + (SELECT count(*) FROM metrica_versao WHERE versao_id = ?)""",
-                Integer.class, sessao, turma, sinalizacao, sessao, sessao, sinalizacao, versaoId))
-                .as("o que o teste criou e pode ser apagado").isZero();
+                     + (SELECT count(*) FROM metrica_versao WHERE versao_id = ?)
+                     + (SELECT count(*) FROM cenario WHERE id = ?) + (SELECT count(*) FROM cenario_versao WHERE cenario_id = ?)
+                     + (SELECT count(*) FROM versao_habilidade WHERE cenario_versao_id = ?)
+                     + (SELECT count(*) FROM questao WHERE cenario_versao_id = ?)
+                     + (SELECT count(*) FROM sinalizacao_do_cenario WHERE cenario_id = ?)
+                     + (SELECT count(*) FROM usuario WHERE id IN (?, ?))
+                     + (SELECT count(*) FROM log_auditoria WHERE usuario_id IN (?, ?))""",
+                Integer.class, sessao, turma, sinalizacao, sessao, sessao, sinalizacao, versaoId, cenarioId, cenarioId,
+                versaoId, versaoId, cenarioId, professoraId, curadoraId, professoraId, curadoraId))
+                .as("nada do que o teste criou fica no banco").isZero();
+        assertThat(habilidadeJaExistia || !LimpezaSemGatilhos.habilidadeExiste(jdbc, HABILIDADE))
+                .as("a habilidade que o teste pôs no catálogo").isTrue();
     }
 
     /** Os eventos deste teste: os da sessão, os da sinalização e a suspensão do cenário que a triagem causou. */
@@ -181,10 +201,13 @@ class MetricasDeUmaAulaTest {
 
     @Test
     void aulaChegaAsMetricasEATaxaSobreviveAExclusaoDasConversas() {
+        habilidadeJaExistia = LimpezaSemGatilhos.habilidadeExiste(jdbc, HABILIDADE);
         var dados = new DadosDeSessao(jdbc);
         String professora = dados.usuario("PROFESSOR");
         String curadora = dados.usuario("CURADOR");
-        VersaoNoBanco cenario = dados.cenarioAprovadoComQuiz(dados.idDe(professora), dados.idDe(curadora));
+        professoraId = dados.idDe(professora);
+        curadoraId = dados.idDe(curadora);
+        VersaoNoBanco cenario = dados.cenarioAprovadoComQuiz(professoraId, curadoraId);
         cenarioId = cenario.cenarioId();
         versaoId = cenario.versaoId();
         // A versão foi aprovada direto no banco, sem o CenarioAprovado: entra nas métricas como o backfill a poria.

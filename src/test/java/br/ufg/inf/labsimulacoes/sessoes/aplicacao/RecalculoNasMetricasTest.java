@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
 import br.ufg.inf.labsimulacoes.InfraestruturaDeTeste;
+import br.ufg.inf.labsimulacoes.LimpezaSemGatilhos;
 import br.ufg.inf.labsimulacoes.eventos.RegistroDaSessaoAtualizado;
 import br.ufg.inf.labsimulacoes.sessoes.DadosDeSessao;
 import java.sql.Timestamp;
@@ -13,6 +14,7 @@ import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -45,21 +47,63 @@ class RecalculoNasMetricasTest {
     private JdbcTemplate jdbc;
 
     private long sessao;
+    private long professora;
+    private long curadora;
+    private long cenario;
+    private long turma;
+    /** A habilidade dos dados de teste; só sai se o teste a pôs no catálogo. */
+    private static final String HABILIDADE = "EF08HI03";
+    private boolean habilidadeJaExistia = true;
 
     /** Encerrada há 30 dias, como antes do RF-29: sem nota nem contadores, com duas perguntas da turma. */
     @BeforeEach
     void sessaoAntigaSemContadores() {
+        habilidadeJaExistia = LimpezaSemGatilhos.habilidadeExiste(jdbc, HABILIDADE);
         var dados = new DadosDeSessao(jdbc);
-        long professora = dados.idDe(dados.usuario("PROFESSOR"));
-        long versao = dados.cenarioAprovado(professora, dados.idDe(dados.usuario("CURADOR"))).versaoId();
+        professora = dados.idDe(dados.usuario("PROFESSOR"));
+        curadora = dados.idDe(dados.usuario("CURADOR"));
+        var aprovado = dados.cenarioAprovado(professora, curadora);
+        cenario = aprovado.cenarioId();
+        turma = dados.turma();
         sessao = jdbc.queryForObject("""
                 INSERT INTO sessao (professor_id, turma_id, cenario_versao_id, limite_perguntas, status, iniciada_em,
                                     encerrada_em)
                 VALUES (?, ?, ?, 40, 'ENCERRADA', ?, ?) RETURNING id""",
-                Long.class, professora, dados.turma(), versao, INICIO.atOffset(ZoneOffset.UTC),
+                Long.class, professora, turma, aprovado.versaoId(), INICIO.atOffset(ZoneOffset.UTC),
                 FIM.atOffset(ZoneOffset.UTC));
         dados.mensagem(sessao, "TURMA", "Quem inventou o avião?", INICIO.plusSeconds(60));
         dados.mensagem(sessao, "TURMA", "E depois?", INICIO.plusSeconds(120));
+    }
+
+    /**
+     * Apaga tudo o que o teste confirmou, depois de as entregas terminarem. A versão aprovada é imutável (RN-08) e
+     * sai pela {@link LimpezaSemGatilhos}, com o cenário e as usuárias.
+     */
+    @AfterEach
+    void limpar() {
+        String padrao = "%\"sessaoId\":" + sessao + ",%";
+        await().atMost(Duration.ofSeconds(20)).until(() -> jdbc.queryForObject(
+                "SELECT count(*) FROM event_publication WHERE completion_date IS NULL AND serialized_event LIKE ?",
+                Integer.class, padrao) == 0);
+        jdbc.update("DELETE FROM event_publication WHERE serialized_event LIKE ?", padrao);
+        jdbc.update("DELETE FROM metrica_sessao WHERE sessao_id = ?", sessao);
+        jdbc.update("DELETE FROM mensagem WHERE sessao_id = ?", sessao);
+        jdbc.update("DELETE FROM evento_sessao WHERE sessao_id = ?", sessao);
+        jdbc.update("DELETE FROM sessao WHERE id = ?", sessao);
+        jdbc.update("DELETE FROM turma WHERE id = ?", turma);
+        LimpezaSemGatilhos.apagar(jdbc, transacao, banco -> {
+            LimpezaSemGatilhos.apagarCenarios(banco, cenario);
+            LimpezaSemGatilhos.apagarUsuarios(banco, professora, curadora);
+        });
+        if (!habilidadeJaExistia) {
+            LimpezaSemGatilhos.apagarHabilidadeSemUso(jdbc, HABILIDADE);
+        }
+        assertThat(jdbc.queryForObject("""
+                SELECT (SELECT count(*) FROM sessao WHERE id = ?) + (SELECT count(*) FROM cenario WHERE id = ?)
+                     + (SELECT count(*) FROM cenario_versao WHERE cenario_id = ?) + (SELECT count(*) FROM usuario WHERE id IN (?, ?))
+                     + (SELECT count(*) FROM metrica_sessao WHERE sessao_id = ?)""",
+                Integer.class, sessao, cenario, cenario, professora, curadora, sessao))
+                .as("nada do que o teste criou fica no banco").isZero();
     }
 
     /** (c) O recálculo da retenção cria a linha da sessão antiga nas métricas, sem a nota. */
