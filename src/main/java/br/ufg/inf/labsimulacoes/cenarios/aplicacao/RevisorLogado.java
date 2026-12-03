@@ -10,7 +10,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * Quem está decidindo sobre o cenário, com o perfil que a requisição tem. Os perfis vêm do Spring
- * Security, que os confere no banco a cada requisição (README, Perfis e autorização).
+ * Security, que os confere no banco a cada requisição (docs/visao-geral.md, Autenticação e autorização).
  */
 @Component
 class RevisorLogado {
