@@ -90,8 +90,8 @@ class TetoDeTokensNaRequisicaoTest {
 
     /**
      * RNF-13: o Spring AI também conta os tokens, em {@code gen_ai.client.token.usage}, por modelo e tipo.
-     * O lab.ia.tokens repete essa contagem com a finalidade, que o Spring AI não conhece (README,
-     * Observabilidade).
+     * O lab.ia.tokens repete essa contagem com a finalidade, que o Spring AI não conhece (docs/visao-geral.md,
+     * Métricas e custo).
      */
     @Test
     void springAiTambemContaOsTokens() {
