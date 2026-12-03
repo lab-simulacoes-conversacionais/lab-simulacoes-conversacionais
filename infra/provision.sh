@@ -172,8 +172,8 @@ preparar_ambiente() {
 
     # O deploy atualiza estes arquivos depois, com a versão da tag implantada.
     cp "$REPO/infra/docker-compose.yml" "$dir/infra/"
-    cp -r "$REPO/scripts" "$dir/"
-    chown -R "$USUARIO_DEPLOY:$USUARIO_DEPLOY" "$dir/infra" "$dir/scripts"
+    cp -r "$REPO/scripts" "$REPO/infra/prometheus" "$dir/"
+    chown -R "$USUARIO_DEPLOY:$USUARIO_DEPLOY" "$dir/infra" "$dir/scripts" "$dir/prometheus"
 
     docker network inspect "poc23-borda-$ambiente" &>/dev/null || docker network create "poc23-borda-$ambiente" >/dev/null
     systemctl enable --now "poc23-backup@$ambiente.timer"
