@@ -125,18 +125,7 @@ class RevisaoDaConversaController {
         // Como no protótipo, a gravidade começa em Moderada; o tipo, o professor escolhe.
         modelo.addAttribute("gravidadeEscolhida", GravidadePercebida.MODERADA.name());
         try {
-            NaAula naAula = revisoes.naAula(id);
-            if (naAula.aguardandoResposta()) {
-                modelo.addAttribute("situacao", AGUARDANDO_RESPOSTA);
-                return NA_AULA;
-            }
-            naAula.ultimaResposta().ifPresentOrElse(
-                    item -> {
-                        modelo.addAttribute("mensagemId", item.mensagem().id());
-                        modelo.addAttribute("resposta", item.mensagem().texto());
-                        modelo.addAttribute("situacao", item.situacao().name());
-                    },
-                    () -> modelo.addAttribute("situacao", SEM_RESPOSTA));
+            ultimaResposta(revisoes.naAula(id), modelo);
         } catch (ConversaNaoEncontrada erro) {
             modelo.addAttribute("situacao", Situacao.FORA_DO_PRAZO.name());
             modelo.addAttribute("aviso", "Sessão não encontrada.");
@@ -157,19 +146,42 @@ class RevisaoDaConversaController {
         if (mensagemId == null) {
             modelo.addAttribute("situacao", Situacao.FORA_DO_PRAZO.name());
             modelo.addAttribute("aviso", "Resposta não encontrada.");
-            return NA_AULA;
-        }
-        registrar(id, mensagemId, tipo, gravidade, justificativa, modelo);
-        // Depois de uma recusa, o formulário volta com a resposta que está sendo sinalizada.
-        if (Situacao.PODE_SINALIZAR.name().equals(modelo.getAttribute("situacao"))) {
-            try {
-                revisoes.resposta(id, mensagemId)
-                        .ifPresent(item -> modelo.addAttribute("resposta", item.mensagem().texto()));
-            } catch (ConversaNaoEncontrada erro) {
-                modelo.addAttribute("situacao", Situacao.FORA_DO_PRAZO.name());
-            }
+        } else {
+            registrar(id, mensagemId, tipo, gravidade, justificativa, modelo);
+            respostaDaRecusa(id, mensagemId, modelo);
         }
         return NA_AULA;
+    }
+
+    /**
+     * A última resposta do personagem para o formulário do modal, ou o motivo de não haver o que sinalizar:
+     * a sessão ainda sem resposta ou a resposta à última pergunta ainda chegando.
+     */
+    private static void ultimaResposta(NaAula naAula, Model modelo) {
+        if (naAula.aguardandoResposta()) {
+            modelo.addAttribute("situacao", AGUARDANDO_RESPOSTA);
+        } else {
+            naAula.ultimaResposta().ifPresentOrElse(
+                    item -> {
+                        modelo.addAttribute("mensagemId", item.mensagem().id());
+                        modelo.addAttribute("resposta", item.mensagem().texto());
+                        modelo.addAttribute("situacao", item.situacao().name());
+                    },
+                    () -> modelo.addAttribute("situacao", SEM_RESPOSTA));
+        }
+    }
+
+    /** Depois de uma recusa, o formulário volta com a resposta que está sendo sinalizada. */
+    private void respostaDaRecusa(long id, long mensagemId, Model modelo) {
+        if (!Situacao.PODE_SINALIZAR.name().equals(modelo.getAttribute("situacao"))) {
+            return;
+        }
+        try {
+            revisoes.resposta(id, mensagemId)
+                    .ifPresent(item -> modelo.addAttribute("resposta", item.mensagem().texto()));
+        } catch (ConversaNaoEncontrada erro) {
+            modelo.addAttribute("situacao", Situacao.FORA_DO_PRAZO.name());
+        }
     }
 
     // --------------------------------------------------------------------------------------------
