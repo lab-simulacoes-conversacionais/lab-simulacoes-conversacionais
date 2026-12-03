@@ -88,12 +88,20 @@ O deploy copia `infra/docker-compose.yml` e `scripts/` para a VM na versão da t
 | Domínios e e-mail da Let's Encrypt | `/opt/poc23/borda/.env`, só na VM |
 | Chave SSH de deploy, host e `known_hosts` | Secrets dos Environments `homologacao` e `piloto` no GitHub |
 | Role, região e security group da AWS | Secrets dos Environments `homologacao` e `piloto` no GitHub |
-| Cópia da chave da OpenAI e da senha do PostgreSQL | Secrets dos Environments `homologacao` e `piloto` no GitHub, só para não perder os valores |
 | Token do SonarCloud | Secret do repositório |
 
 O repositório só tem os modelos [infra/.env.example](../../infra/.env.example) e [infra/.env.borda.example](../../infra/.env.borda.example), sem valores reais. Gere as senhas com `openssl rand -hex 24`. Senhas só com letras e números evitam problemas com o `$`, que o Compose interpreta.
 
-A pipeline não lê `OPENAI_API_KEY` nem `DB_PASSWORD` dos secrets: quem vale é o `.env` da VM. Ao trocar a chave da OpenAI, atualize os dois lugares. Não troque a senha do banco só no `.env` ou no secret: o PostgreSQL grava a senha no volume na primeira subida, e um valor novo no `.env` impede a aplicação de conectar.
+### O `.env` da instância
+
+O `.env` de cada ambiente é a única fonte de verdade da chave da OpenAI e da senha do banco. Esses valores não ficam nos secrets do GitHub, e a pipeline nunca os lê nem escreve.
+
+- **Fora do git:** o arquivo fica em `/opt/poc23/<ambiente>/.env`, fora do clone, e o `.gitignore` ignora qualquer `.env`. O repositório só tem o modelo vazio.
+- **Permissão 600, dono `deploy`:** só o usuário que roda o Docker Compose lê o arquivo. O `provision.sh` aplica isso toda vez que roda, mesmo em um `.env` que já existia. Para conferir: `ls -l /opt/poc23/*/.env` deve mostrar `-rw------- deploy deploy`.
+- **Edição:** como administrador, com `sudoedit /opt/poc23/<ambiente>/.env`, que mantém o dono e a permissão.
+- **Backup dos valores:** no gerenciador de senhas da equipe, uma entrada por ambiente. Nunca no repositório, em issue, PR ou chat. Se a instância for perdida, o `.env` é recriado a partir de lá.
+- **Senha do banco:** o PostgreSQL grava a senha no volume na primeira subida. Trocar só o `.env` impede a aplicação de conectar: troque primeiro no banco (`ALTER USER`), depois no `.env` e no gerenciador de senhas.
+- **Chave da OpenAI:** troque no `.env` e no gerenciador de senhas, e rode o `deploy.sh` com a tag atual para a aplicação reler o valor.
 
 Nenhuma chave de acesso da AWS fica no GitHub. A pipeline assume uma role por OIDC, e essa role só pode abrir e fechar regras no security group da instância.
 
@@ -184,7 +192,7 @@ Estes passos não podem ser feitos pelo repositório. Siga na ordem.
 - [ ] **Criar na AWS** o security group, a instância, o Elastic IP, o provedor OIDC e a role (passos 1 a 6 de [Criar a instância na AWS](#criar-a-instância-na-aws)).
 - [ ] **Escolher os domínios** do sslip.io com o Elastic IP (passo 4). Com domínio próprio, crie registros DNS `A` apontando para o Elastic IP. A Let's Encrypt só emite o certificado depois que o DNS responde.
 - [ ] **Gerar a chave SSH de deploy** (passo 1 acima).
-- [ ] **Rodar o `provision.sh`**, preencher os `.env` e rodar de novo (passos 2 a 4).
+- [ ] **Rodar o `provision.sh`**, preencher os `.env` e rodar de novo (passos 2 a 4). Guarde os valores dos `.env` no gerenciador de senhas da equipe (veja [O `.env` da instância](#o-env-da-instância)).
 - [ ] **Tornar público o pacote no GHCR:** em *Packages* da organização, abra `lab-simulacoes-conversacionais`, depois *Package settings* e *Change visibility*, e escolha *Public*. Assim a VM baixa a imagem sem token. Se a organização bloquear pacotes públicos, libere em *Settings*, *Packages*.
 - [ ] **Criar o Environment `homologacao`** em *Settings*, *Environments*, com *Deployment branches and tags* restrito à branch `main`.
 - [ ] **Criar o Environment `piloto`** com:
@@ -198,7 +206,6 @@ Estes passos não podem ser feitos pelo repositório. Siga na ordem.
   - `AWS_ROLE_ARN`: ARN da role `poc23-deploy`.
   - `AWS_REGION`: região da instância, por exemplo `us-east-1`.
   - `AWS_SECURITY_GROUP_ID`: ID do security group `poc23`.
-  - `OPENAI_API_KEY` e `DB_PASSWORD`: os mesmos valores do `.env` do ambiente, só como cópia (veja [Segredos](#segredos)).
 - [ ] **Apagar a chave privada `deploy` da sua máquina** depois de cadastrá-la.
 - [ ] **Criar a variável de repositório `DEPLOY_HABILITADO=true`** em *Settings*, *Secrets and variables*, *Actions*, *Variables*. Sem ela, o CI pula os deploys, para a main não ficar vermelha enquanto a VM não existe.
 - [ ] **Fazer o primeiro deploy na homologação:** ele acontece no próximo merge na main. Para não esperar, rode na VM o deploy com a tag `sha-` do último commit da main:
