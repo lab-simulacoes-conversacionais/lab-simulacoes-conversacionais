@@ -188,7 +188,7 @@ Pré-requisitos:
    sudo infra/provision.sh homologacao piloto
    ```
 
-   Com a borda preenchida, o Caddy sobe e pede os certificados. Rodar de novo nunca sobrescreve `.env`, backups nem histórico, e não tira o site do ar. O `--chave-deploy` só é obrigatório enquanto o usuário `deploy` não tem nenhuma chave autorizada, e informá-lo de novo acrescenta a chave sem apagar as outras.
+   Com a borda preenchida, o Caddy sobe e pede os certificados. Rodar de novo nunca sobrescreve `.env`, backups nem histórico, e não tira o site do ar: o Docker só é instalado numa VM que ainda não o tem, porque atualizá-lo reinicia todos os containers. O `--chave-deploy` só é obrigatório enquanto o usuário `deploy` não tem nenhuma chave autorizada, e informá-lo de novo acrescenta a chave sem apagar as outras.
 
 Com duas VMs, rode o script em cada uma só com o ambiente dela, por exemplo `... --chave-deploy ~/deploy.pub piloto`, e deixe vazio o domínio do outro ambiente na borda.
 

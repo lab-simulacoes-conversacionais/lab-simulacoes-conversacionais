@@ -42,8 +42,15 @@ conferir_requisitos() {
     [[ -s "$chaves" ]] || falhar "$admin precisa ter uma chave em $chaves antes de desativar o login por senha."
 }
 
+# Só instala numa VM sem Docker. Atualizar o docker-ce reinicia o dockerd, o que derrubaria a aplicação, o
+# PostgreSQL e o Caddy de todos os ambientes; atualizar o Docker de uma VM no ar é uma tarefa à parte.
 instalar_docker() {
     log "Docker Engine e plugin Compose"
+    if command -v docker &>/dev/null && docker compose version &>/dev/null; then
+        printf 'Já instalados; o Docker não é atualizado aqui.\n'
+        systemctl enable --now docker
+        return 0
+    fi
     apt-get update -qq
     apt-get install -y -qq ca-certificates curl
 
