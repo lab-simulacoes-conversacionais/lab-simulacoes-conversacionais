@@ -4,7 +4,7 @@
 <body>
 <div th:replace="~{fragmentos/base :: topo(${email}, ${perfis})}"></div>
 
-<main id="conteudo" class="page admin-page">
+<main id="conteudo" tabindex="-1" class="page admin-page">
   <div th:replace="~{fragmentos/base :: painelAdmin('parametros')}"></div>
 
   <!-- O protótipo diz que as alterações vão para o log de auditoria, mas a troca de parâmetros ainda

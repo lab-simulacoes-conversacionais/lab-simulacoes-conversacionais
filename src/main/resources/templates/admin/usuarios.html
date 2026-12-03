@@ -4,7 +4,7 @@
 <body>
 <div th:replace="~{fragmentos/base :: topo(${email}, ${perfis})}"></div>
 
-<main id="conteudo" class="page admin-page">
+<main id="conteudo" tabindex="-1" class="page admin-page">
   <div th:replace="~{fragmentos/base :: painelAdmin('usuarios')}"></div>
 
   <div class="admin-section-head">

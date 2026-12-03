@@ -42,13 +42,14 @@ button, input, select, textarea { font: inherit; }
 button { cursor: pointer; }
 button:disabled, .btn[aria-disabled="true"] { cursor: not-allowed; opacity: .45; }
 :focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; border-radius: 6px; }
-/* No fundo azul, o contorno azul some: lá ele é amarelo. */
-.section-title :focus-visible { outline-color: var(--yellow); }
+/* No fundo azul, o contorno azul some (1:1): lá ele é amarelo (4,31:1). */
+.section-title :focus-visible, .projection-header :focus-visible, .quiz-head :focus-visible { outline-color: var(--yellow); }
 .skip-link { position: absolute; left: 12px; top: -60px; z-index: 100; background: var(--ink); color: white; padding: 10px 16px; border-radius: 0 0 10px 10px; font-weight: 800; text-decoration: none; }
 .skip-link:focus { top: 0; }
 /* O cabeçalho e o selo de privacidade ficam fixos: a rolagem até o conteúdo ou até o foco deixa folga para eles não
    cobrirem o que ganhou o foco. */
 html { scroll-padding-top: 130px; scroll-padding-bottom: 80px; }
+#conteudo:focus { outline: none; }
 .skip-link:focus-visible { outline: 3px solid var(--yellow); outline-offset: 0; }
 h1, h2, h3, p { margin-top: 0; }
 h1, h2, h3, strong { font-weight: 800; }
@@ -128,7 +129,7 @@ header:has(> .header) { position: sticky; top: 0; z-index: 20; background: rgba(
 .demo-label { font-size: 12px; color: var(--muted); font-weight: 700; }
 select, input, textarea { border: 1.5px solid var(--borda-controle); border-radius: var(--radius-sm); background: white; color: var(--ink); min-height: 46px; padding: 10px 14px; transition: border-color var(--rapido) var(--ease), box-shadow var(--rapido) var(--ease), background-color var(--rapido) var(--ease); }
 select:hover:not(:disabled), input:hover:not(:disabled):not([type="range"]), textarea:hover:not(:disabled) { border-color: var(--borda-controle-hover); }
-select:focus, input:focus:not([type="range"]), textarea:focus { outline: none; border-color: var(--blue); box-shadow: var(--ring); }
+select:focus, input:focus:not([type="range"]), textarea:focus { outline: 2px solid transparent; border-color: var(--blue); box-shadow: var(--ring); }
 input:disabled, select:disabled, textarea:disabled { background: #f4f6fb; color: #8a90a0; cursor: not-allowed; }
 ::placeholder { color: var(--placeholder); opacity: 1; }
 .header select { border-radius: 999px; font-weight: 700; padding-right: 34px; }
@@ -280,7 +281,7 @@ tbody tr:hover { background: #f8f9ff; }
 /* O olho só aparece depois que a pessoa começa a digitar a senha (campo sem o placeholder à mostra). */
 .campo-olho { transition: background-color var(--rapido) var(--ease), color var(--rapido) var(--ease), opacity var(--medio) var(--ease), scale var(--medio) var(--ease), visibility var(--medio); }
 .campo input:placeholder-shown ~ .campo-olho { opacity: 0; scale: .6; visibility: hidden; }
-.campo-olho:focus-visible { outline: none; box-shadow: var(--ring); }
+.campo-olho:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
 .campo-olho svg { width: 1.25em; height: 1.25em; grid-area: 1 / 1; transition: opacity var(--rapido) var(--ease), scale var(--medio) var(--ease); }
 .campo-olho .olho-fechado, .campo-olho[aria-pressed="true"] .olho-aberto { opacity: 0; scale: .6; }
 .campo-olho[aria-pressed="true"] .olho-fechado { opacity: 1; scale: 1; }
@@ -612,13 +613,13 @@ a.btn { text-decoration: none; }
    de verdade continua no formulário, só fica invisível; o foco do teclado aparece no cartão. */
 .checklist-section .section-title { margin-top: 40px; }
 .review-checklist { border-radius: 0 0 var(--radius) var(--radius); display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.review-checklist label { position: relative; border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 13px; margin: 0; display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 700; cursor: pointer; transition: border-color var(--rapido) var(--ease), background-color var(--rapido) var(--ease); }
+.review-checklist label { position: relative; border: 1px solid var(--borda-controle); border-radius: var(--radius-sm); padding: 13px; margin: 0; display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 700; cursor: pointer; transition: border-color var(--rapido) var(--ease), background-color var(--rapido) var(--ease); }
 .review-checklist label:hover { border-color: var(--borda-controle-hover); }
 .review-checklist input { position: absolute; opacity: 0; width: 1px; height: 1px; min-height: 0; margin: 0; }
-.review-checklist label > span { width: 24px; height: 24px; flex: 0 0 auto; border: 2px solid var(--line); border-radius: 6px; color: transparent; display: grid; place-items: center; font-size: 13px; transition: background-color var(--rapido) var(--ease), border-color var(--rapido) var(--ease); }
+.review-checklist label > span { width: 24px; height: 24px; flex: 0 0 auto; border: 2px solid var(--borda-controle); border-radius: 6px; color: transparent; display: grid; place-items: center; font-size: 13px; transition: background-color var(--rapido) var(--ease), border-color var(--rapido) var(--ease); }
 .review-checklist label:has(input:checked) { border-color: var(--blue); background: #f8f9ff; }
 .review-checklist input:checked + span { background: var(--blue); border-color: var(--blue); color: white; }
-.review-checklist label:has(input:focus-visible) { box-shadow: var(--ring); border-color: var(--blue); }
+.review-checklist label:has(input:focus-visible) { outline: 3px solid var(--blue); outline-offset: 2px; border-color: var(--blue); }
 
 /* Histórico de versões (RF-11), como no protótipo: a lista à esquerda e a comparação à direita, com o
    que saiu em vermelho e riscado e o que entrou em verde e sublinhado. */
@@ -830,7 +831,7 @@ kbd { font-family: inherit; font-size: 10px; border-radius: 4px; padding: 2px 5p
 .disparadoras ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .disparadora { width: 100%; text-align: left; font: inherit; font-size: 13px; font-weight: 600; line-height: 1.4; color: var(--ink); background: var(--surface); border: 1px solid transparent; border-radius: var(--radius-sm); padding: 10px 12px; cursor: pointer; transition: border-color var(--rapido) var(--ease), background var(--rapido) var(--ease); }
 .disparadora:hover:not(:disabled) { border-color: var(--blue); background: white; }
-.disparadora:focus-visible { outline: none; border-color: var(--blue); box-shadow: var(--ring); }
+.disparadora:focus-visible { outline: 2px solid transparent; border-color: var(--blue); box-shadow: var(--ring); }
 .disparadora:disabled { cursor: not-allowed; color: var(--muted); opacity: .7; }
 @media (prefers-reduced-motion: reduce) { .disparadora { transition: none; } }
 

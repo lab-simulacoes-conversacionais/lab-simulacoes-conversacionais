@@ -13,7 +13,7 @@
   Usa do modelo: linhas (LinhaDoLog), usuarios, acoes, de, ate, usuarioEscolhido, acaoEscolhida, filtrado,
   continuacao, erro e, se houver mais, proximaAntesDe e proximaAntesDeId.
 -->
-<main id="conteudo" class="page admin-page">
+<main id="conteudo" tabindex="-1" class="page admin-page">
   <th:block th:if="${administrador}"><div th:replace="~{fragmentos/base :: painelAdmin('log')}"></div></th:block>
   <th:block th:unless="${administrador}">
     <a class="back-link" th:href="@{/curadoria/sinalizacoes}">Voltar à fila do curador</a>
