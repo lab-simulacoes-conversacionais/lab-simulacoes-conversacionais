@@ -97,7 +97,7 @@ O repositório só tem os modelos [infra/.env.example](../../infra/.env.example)
 O `.env` de cada ambiente é a única fonte de verdade da chave da OpenAI e da senha do banco. Esses valores não ficam nos secrets do GitHub, e a pipeline nunca os lê nem escreve.
 
 - **Fora do git:** o arquivo fica em `/opt/poc23/<ambiente>/.env`, fora do clone, e o `.gitignore` ignora qualquer `.env`. O repositório só tem o modelo vazio.
-- **Permissão 600, dono `deploy`:** só o usuário que roda o Docker Compose lê o arquivo. O `provision.sh` aplica isso toda vez que roda, mesmo em um `.env` que já existia. Para conferir: `ls -l /opt/poc23/*/.env` deve mostrar `-rw------- deploy deploy`.
+- **Permissão 600, dono `deploy`:** só o usuário que roda o Docker Compose lê o arquivo. O `provision.sh` aplica isso toda vez que roda, mesmo em um `.env` que já existia. Para conferir: `sudo sh -c 'ls -l /opt/poc23/*/.env'` deve mostrar `-rw------- deploy deploy` nas três linhas. Sem o `sudo sh -c`, o administrador não enxerga dentro das pastas, que são do `deploy` com permissão 750.
 - **Edição:** como administrador, com `sudoedit /opt/poc23/<ambiente>/.env`, que mantém o dono e a permissão.
 - **Backup dos valores:** no gerenciador de senhas da equipe, uma entrada por ambiente. Nunca no repositório, em issue, PR ou chat. Se a instância for perdida, o `.env` é recriado a partir de lá.
 - **Senha do banco:** o PostgreSQL grava a senha no volume na primeira subida. Trocar só o `.env` impede a aplicação de conectar: troque primeiro no banco (`ALTER USER`), depois no `.env` e no gerenciador de senhas.
