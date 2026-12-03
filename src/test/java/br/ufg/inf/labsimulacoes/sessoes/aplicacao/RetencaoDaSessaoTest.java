@@ -11,6 +11,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import br.ufg.inf.labsimulacoes.eventos.RegistroDaSessaoAtualizado;
 import br.ufg.inf.labsimulacoes.eventos.SessaoEncerrada;
 import br.ufg.inf.labsimulacoes.sessoes.aplicacao.RetencaoDaSessao.Desfecho;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.EstadoDaSessao;
@@ -73,19 +74,40 @@ class RetencaoDaSessaoTest {
         verifyNoInteractions(estados, eventos);
     }
 
-    /** Os contadores vêm das mensagens e dos eventos, então são gravados antes de as mensagens serem apagadas. */
+    /**
+     * Os contadores vêm das mensagens e dos eventos, então são gravados antes de as mensagens serem apagadas. RF-31:
+     * por último, o retrato vai às métricas, com os valores lidos da linha que acabou de ganhar os contadores.
+     */
     @Test
     void calculaOsContadoresQueFaltamAntesDeApagar() {
-        dadaASessao(encerrada(), conversa(RESPOSTA));
-        when(sessoes.registroDoEncerramento(ID)).thenReturn(Optional.empty());
+        Sessao encerrada = encerrada();
+        dadaASessao(encerrada, conversa(RESPOSTA));
+        when(sessoes.buscar(ID)).thenReturn(Optional.of(encerrada));
+        when(sessoes.registroDoEncerramento(ID)).thenReturn(Optional.empty()).thenReturn(Optional.of(GRAVADO));
         when(sessoes.contarRespostasDaIa(ID)).thenReturn(1);
         when(exclusao.completarContadores(anyLong(), any())).thenReturn(true);
         when(exclusao.apagarMensagens(ID)).thenReturn(2);
 
         assertThat(retencao.conferir(ID, DEPOIS_DO_PRAZO)).isEqualTo(new Desfecho(false, true, 2));
-        InOrder ordem = inOrder(exclusao);
+        InOrder ordem = inOrder(exclusao, eventos);
         ordem.verify(exclusao).completarContadores(ID, new RegistroDoEncerramento(null, 1, 1, 1200, 0));
         ordem.verify(exclusao).apagarMensagens(ID);
+        ArgumentCaptor<RegistroDaSessaoAtualizado> publicado = ArgumentCaptor.forClass(RegistroDaSessaoAtualizado.class);
+        ordem.verify(eventos).publishEvent(publicado.capture());
+        assertThat(publicado.getValue()).isEqualTo(new RegistroDaSessaoAtualizado(
+                ID, encerrada.versaoId(), encerrada.turmaId(), SessaoEncerrada.Tipo.SIMULACAO, null, 1, 1, 1200, 0,
+                INICIO, ENCERRAMENTO, DEPOIS_DO_PRAZO));
+    }
+
+    /** A sessão que já tinha os contadores não muda, e nada vai às métricas. */
+    @Test
+    void sessaoComContadoresNaoPublicaAtualizacao() {
+        dadaASessao(encerrada(), conversa(RESPOSTA));
+        when(sessoes.registroDoEncerramento(ID)).thenReturn(Optional.of(GRAVADO));
+
+        retencao.conferir(ID, DEPOIS_DO_PRAZO);
+
+        verify(eventos, never()).publishEvent(any(Object.class));
     }
 
     /** Uma resposta ainda pode chegar à sessão encerrada há pouco: a conversa fica até a execução seguinte. */

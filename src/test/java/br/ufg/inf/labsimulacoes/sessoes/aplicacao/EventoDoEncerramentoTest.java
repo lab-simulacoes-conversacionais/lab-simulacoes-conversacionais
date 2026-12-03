@@ -30,10 +30,11 @@ import org.springframework.transaction.support.TransactionTemplate;
  * RF-29: o evento {@link SessaoEncerrada} sai na transação do encerramento, pelo registro de publicação do Spring
  * Modulith, com os valores gravados na sessão.
  *
- * <p>Nenhum módulo escuta o evento ainda, e o registro só guarda a publicação para um ouvinte transacional. Por
- * isso este teste registra um ouvinte vazio, só dele ({@link OuvinteDeTeste}): com ele, a linha em
- * {@code event_publication} é gravada dentro da transação do encerramento e some junto num rollback, o que prova
- * a atomicidade. Por causa do ouvinte, o teste tem um contexto só dele.
+ * <p>O registro guarda uma publicação por ouvinte transacional. Para não depender de quem escuta em outros
+ * módulos (Métricas escuta desde o RF-31), este teste registra um ouvinte vazio, só dele ({@link OuvinteDeTeste}),
+ * e confere só as publicações para ele: a linha em {@code event_publication} é gravada dentro da transação do
+ * encerramento e some junto num rollback, o que prova a atomicidade. Por causa do ouvinte, o teste tem um contexto
+ * só dele.
  */
 @SpringBootTest(properties = "lab.teste.contexto=evento-do-encerramento")
 @Import({InfraestruturaDeTeste.class, EventoDoEncerramentoTest.OuvinteDeTeste.class})
@@ -171,10 +172,11 @@ class EventoDoEncerramentoTest {
         return linhasDaPublicacao(sessaoId).stream().map(this::lerEvento).toList();
     }
 
+    /** As publicações para o ouvinte deste teste; as de outros módulos ficam de fora. */
     private List<String> linhasDaPublicacao(long sessaoId) {
         return jdbc.queryForList("""
                 SELECT serialized_event FROM event_publication
-                WHERE event_type = ? AND serialized_event LIKE ?""",
+                WHERE event_type = ? AND listener_id LIKE '%OuvinteDeTeste%' AND serialized_event LIKE ?""",
                 String.class, SessaoEncerrada.class.getName(), "%\"sessaoId\":" + sessaoId + ",%");
     }
 
