@@ -62,6 +62,8 @@ class ConfiguracaoDeSeguranca {
                         .requestMatchers("/sessoes/**").hasRole("PROFESSOR")
                         // O log de ações críticas é consultado pelo curador e pelo administrador (RF-26).
                         .requestMatchers("/auditoria/**").hasAnyRole("CURADOR", "ADMINISTRADOR")
+                        // O painel de métricas e a exportação são do professor e do curador (RF-31, RF-32).
+                        .requestMatchers("/metricas/**").hasAnyRole("PROFESSOR", "CURADOR")
                         .anyRequest().authenticated())
                 .formLogin(login -> login
                         .loginPage("/login")
