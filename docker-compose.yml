@@ -21,6 +21,9 @@ services:
       ADMIN_INICIAL_SENHA: ${ADMIN_INICIAL_SENHA:-}
       DADOS_EXEMPLO: ${DADOS_EXEMPLO:-true}
       DADOS_EXEMPLO_SENHA: ${DADOS_EXEMPLO_SENHA:-lab-local-2026}
+      # A chave da OpenAI vem do terminal (export OPENAI_API_KEY=...), nunca de um arquivo do repositório. Sem ela, a
+      # aplicação sobe, mas as chamadas à IA falham, como no perfil local fora do Docker.
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-sem-chave-local}
     ports:
       - "127.0.0.1:${APP_PORT:-8080}:8080"
     depends_on:
@@ -52,6 +55,29 @@ services:
       timeout: 3s
       retries: 10
 
+  # Métricas da aplicação (issue #120). Lê a porta de gerenciamento (8081) pela rede do compose; a interface fica só
+  # em 127.0.0.1. Os dados ficam 15 dias, no máximo 1 GB.
+  prometheus:
+    image: prom/prometheus:v3.13.3
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=15d
+      - --storage.tsdb.retention.size=1GB
+    ports:
+      - "127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"
+    volumes:
+      - ./infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-dados:/prometheus
+    depends_on:
+      app:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:9090/-/healthy"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+
   # Sem persistência em disco: tudo no Redis pode ser reconstruído do PostgreSQL (Stack, seção 5).
   redis:
     image: redis:7-alpine
@@ -66,3 +92,4 @@ services:
 
 volumes:
   postgres-dados:
+  prometheus-dados:
