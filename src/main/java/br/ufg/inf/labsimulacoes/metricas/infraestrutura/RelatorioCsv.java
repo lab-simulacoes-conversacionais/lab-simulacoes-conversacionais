@@ -28,6 +28,8 @@ class RelatorioCsv implements GeradorDoRelatorio {
 
     private static final char MARCA_DE_ORDEM_DE_BYTES = '﻿';
 
+    private static final String INICIO_DE_FORMULA = "=+-@\t\r";
+
     private static final CSVFormat FORMATO = CSVFormat.RFC4180.builder().setHeader(CABECALHO).get();
 
     @Override
@@ -42,7 +44,8 @@ class RelatorioCsv implements GeradorDoRelatorio {
             escritor.write(MARCA_DE_ORDEM_DE_BYTES);
             try (var csv = new CSVPrinter(escritor, FORMATO)) {
                 for (LinhaDoRelatorio linha : relatorio.linhas()) {
-                    csv.printRecord(linha.secao(), linha.grupo(), linha.tipo(), linha.indicador(), valor(linha.valor()));
+                    csv.printRecord(texto(linha.secao()), texto(linha.grupo()), texto(linha.tipo()),
+                            texto(linha.indicador()), valor(linha.valor()));
                 }
             }
         } catch (IOException e) {
@@ -51,11 +54,21 @@ class RelatorioCsv implements GeradorDoRelatorio {
         return bytes.toByteArray();
     }
 
-    private static String valor(Object valor) {
+    /** Os números saem como estão; só o texto pode virar fórmula na planilha. */
+    static String valor(Object valor) {
         return switch (valor) {
             case null -> "";
             case BigDecimal decimal -> decimal.toPlainString();
-            default -> valor.toString();
+            case Long inteiro -> inteiro.toString();
+            default -> texto(valor.toString());
         };
+    }
+
+    /**
+     * O texto que começa como uma fórmula de planilha ganha um apóstrofo na frente, para o Excel e o LibreOffice o
+     * mostrarem como texto e não o executarem (injeção de fórmula em CSV).
+     */
+    static String texto(String texto) {
+        return !texto.isEmpty() && INICIO_DE_FORMULA.indexOf(texto.charAt(0)) >= 0 ? "'" + texto : texto;
     }
 }

@@ -6,6 +6,7 @@ import br.ufg.inf.labsimulacoes.metricas.dominio.FormatoDoRelatorio;
 import br.ufg.inf.labsimulacoes.metricas.dominio.Relatorio;
 import java.io.IOException;
 import java.io.StringReader;
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.List;
@@ -59,6 +60,27 @@ class RelatorioCsvTest {
         assertThat(new String(bytes, StandardCharsets.UTF_8))
                 .contains("\"Sinalizações confirmadas, moderadas e graves\"");
         assertThat(ler(bytes)).allSatisfy(registro -> assertThat(registro.size()).isEqualTo(5));
+    }
+
+    /** Texto que começa como fórmula ganha um apóstrofo, para a planilha não o executar. */
+    @Test
+    void textoQueComecaComoFormulaNaoViraFormula() {
+        assertThat(RelatorioCsv.texto("=HYPERLINK(\"http://x\")")).isEqualTo("'=HYPERLINK(\"http://x\")");
+        assertThat(RelatorioCsv.texto("+1")).isEqualTo("'+1");
+        assertThat(RelatorioCsv.texto("-1")).isEqualTo("'-1");
+        assertThat(RelatorioCsv.texto("@SUM(A1)")).isEqualTo("'@SUM(A1)");
+        assertThat(RelatorioCsv.texto("\tx")).isEqualTo("'\tx");
+        assertThat(RelatorioCsv.texto("\rx")).isEqualTo("'\rx");
+        assertThat(RelatorioCsv.valor("=1+1")).isEqualTo("'=1+1");
+    }
+
+    @Test
+    void textoComumENumerosFicamComoEstao() {
+        assertThat(RelatorioCsv.texto("Versão 7 · 8º ano")).isEqualTo("Versão 7 · 8º ano");
+        assertThat(RelatorioCsv.texto("")).isEmpty();
+        assertThat(RelatorioCsv.valor(-3L)).isEqualTo("-3");
+        assertThat(RelatorioCsv.valor(new BigDecimal("-0.5000"))).isEqualTo("-0.5000");
+        assertThat(RelatorioCsv.valor(null)).isEmpty();
     }
 
     private static List<CSVRecord> ler(byte[] bytes) throws IOException {
