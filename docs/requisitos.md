@@ -2,7 +2,7 @@
 
 **Documento de Requisitos e Regras de Negócio**
 
-Versão 2.0 · 9 de outubro de 2026
+Versão 3.0 · 3 de dezembro de 2026
 
 Universidade Federal de Goiás · Instituto de Informática
 Engenharia de Software · Manutenção de Software · 2026-2
@@ -17,9 +17,9 @@ Engenharia de Software · Manutenção de Software · 2026-2
 4. Requisitos funcionais — 4.1 Acesso e cadastros · 4.2 Cenários e curadoria · 4.3 Sessão em sala · 4.4 Segurança de conteúdo e auditoria · 4.5 Avaliação e métricas
 5. Regras de negócio — 5.1 Cenários e curadoria · 5.2 Sessão em sala · 5.3 Segurança de conteúdo e auditoria · 5.4 Avaliação e métricas · 5.5 Dados, privacidade e acesso
 6. Requisitos não funcionais
-7. Plano de entregas — 7.1 Cronograma de 4 semanas · 7.2 Backlog evolutivo pós-POC
+7. Plano de entregas — 7.1 Cronograma de 4 semanas · 7.2 Backlog evolutivo pós-POC · 7.3 Situação dos requisitos
 8. Rastreabilidade
-9. Histórico e glossário — 9.1 O que mudou da versão 1.0 · 9.2 Glossário
+9. Histórico e glossário — 9.1 Histórico de mudanças · 9.2 Glossário
 
 ## 1. Introdução
 
@@ -31,7 +31,9 @@ A proposta não é substituir o professor nem a aula expositiva. A simulação �
 
 A POC testa a hipótese de que **simulações conversacionais aumentam o engajamento e a compreensão conceitual** em relação à aula apenas expositiva. Por isso o sistema registra, de forma agregada e sem identificar estudantes, o engajamento observado, o desempenho em avaliações conceituais e a taxa de erros factuais. O desenho segue as orientações do documento **"Inteligência Artificial na Educação Básica"** (MEC, 2026), da LGPD e do ECA Digital.
 
-Esta é a **versão 2.0** do documento. Ela reescreve a versão 1.0 incorporando as decisões tomadas com o professor Jacson Rodrigues e o PO Israel Elias Trindade (seção 2), acrescenta as regras de negócio (seção 5) e organiza o desenvolvimento em quatro entregas semanais dentro do prazo de um mês (seção 7).
+Esta é a **versão 3.0** do documento. Ela registra as decisões tomadas pelo grupo durante a implementação (seção 2.1), a situação de cada requisito na `main` (seção 7.3), o RNF-03 medido e os requisitos de implantação e observabilidade acrescentados (RNF-17 a RNF-19, seção 6), sem renumerar nem reescrever os requisitos da versão 2.0. As mudanças estão na seção 9.1.
+
+A **versão 2.0** reescreveu a versão 1.0 incorporando as decisões tomadas com o professor Jacson Rodrigues e o PO Israel Elias Trindade (seção 2), acrescentou as regras de negócio (seção 5) e organizou o desenvolvimento em quatro entregas semanais dentro do prazo de um mês (seção 7).
 
 ### 1.2 Princípios orientadores
 
@@ -74,13 +76,25 @@ As perguntas abaixo foram levadas ao professor da disciplina. Cada decisão apar
 | Relação com Manutenção de Software | Entregar uma versão inicial rapidamente e evoluir o sistema a cada iteração. | Seção 7, RNF-11, RNF-12 |
 | Papel da IA | Complementar a aula expositiva com uma parte interativa, sem substituir o professor. | Seção 1.2, RN-12, RN-15 |
 
+**Decisões tomadas pelo grupo durante a implementação.** Acrescentadas na versão 3.0. Cada uma traz a alternativa descartada, o motivo e a issue ou o PR de onde vem; o detalhe técnico fica em `docs/stack.md`.
+
+| Tema | Decisão | Alternativa descartada e motivo | Onde aparece | Fonte |
+| --- | --- | --- | --- | --- |
+| Provedor de IA | OpenAI, com o modelo escolhido no spike da E1. | O outro provedor com moderação integrada ao Spring AI. Motivo registrado da escolha: a OpenAI tem modelo de moderação integrado ao Spring AI, o que permite usar a mesma conta para gerar as falas e para o filtro de conteúdo (RF-22), e atende ao RN-34, porque os dados enviados pela API não são usados para treinar modelos. O grupo solicitou a retenção zero de dados (Zero Data Retention); até a aprovação, vale a retenção padrão de até 30 dias para monitoramento de abuso. | RNF-02, RF-22, RN-34 | `docs/stack.md` (provedor de IA); spike do modelo, PR #73 |
+| Moderação da resposta | Frase a frase: os trechos são agrupados por frase, cada frase é moderada antes de ir para a tela, e a exibição começa quando a primeira é aprovada. | Moderar a resposta inteira antes de exibir, com o aviso "personagem pensando". Ficou como plano B, caso o critério do RNF-03 não fosse atingido, e não foi preciso: a configuração final passou com 96,7% e 100% (`docs/spikes/primeira-frase-aprovada`, relatórios 08 e 09). | RF-22, RN-20, RNF-03 | `docs/stack.md` (fluxo da conversa, passo 7); PR #79; spike, PR #81 |
+| Sinalização × retenção | A sinalização copia a pergunta e a resposta sinalizadas, o início e o professor da sessão (só para a auditoria), a versão do cenário e os metadados da resposta. | Depender só das referências à mensagem e à sessão: a exclusão das conversas (RN-33) apagaria a evidência usada na triagem. As referências ficam opcionais (`ON DELETE SET NULL`). | RF-23, RF-24, RN-33 | `docs/stack.md` (decisões sobre retenção); PR #108 |
+| Métricas × retenção | Ao encerrar, a sessão grava os contadores de perguntas da turma, respostas da IA, duração efetiva e tempo em pausa; a retenção calcula os que faltarem antes de apagar as mensagens. | Contar as mensagens na hora da métrica: depois da exclusão das conversas (RN-33), a taxa de erros (RN-29) ficaria errada. | RF-29, RN-29, RN-33, RNF-15 | `docs/stack.md` (decisões sobre retenção); PRs #130 e #133 |
+| Hospedagem | VM Linux com Docker Compose e Caddy (HTTPS automático) na AWS (EC2, nível gratuito). O workflow de implantação na VM está na `main` (PR #140), mas ainda não rodou: nele, a porta 22 fica liberada só para o grupo, e o IP do runner entra apenas durante o job. Ele também sobe o Prometheus depois da aplicação (PR #150). A homologação está no ar com HTTPS, atrás do Caddy, conferida em 03/12/2026; o piloto ainda não está implantado (RNF-17). | Não registrada. | RNF-09, RNF-12, RNF-16, RNF-17, RNF-18 | Issue #126; `docs/operacao/hospedagem.md`; PRs #63, #140 e #150 |
+| Perfis do painel de métricas | **Provisória, a confirmar pelo grupo.** O Curador vê todos os indicadores, com os filtros e os recortes por cenário, turma, sessão e período. O Professor vê só os agregados da escola (o total, os recortes por versão e por cenário e a comparação com a aula expositiva), sem filtrar nem recortar por turma ou por sessão; um conjunto com menos de 3 sessões (valor configurável) em alguma parte aparece sem números (seção 5.4). Quem tem os dois perfis vê como Curador. O Administrador não vê o painel. A exportação (RF-32) segue as mesmas regras. | Mostrar ao Professor só as próprias turmas: o módulo de Métricas não sabe quem é o professor de cada sessão (RN-31). | RF-31, RF-32, RN-31 | PRs #136 e #146 |
+| Leitura do RN-28 | **Provisória, a confirmar pelo grupo.** A sessão encerrada sem o registro da participação fica fora de todos os indicadores, que mostram à parte quantas sessões ficaram de fora e quantas sinalizações confirmadas, moderadas e graves, elas tinham. | Não registrada. | RF-31, RN-28 | PR #136 |
+
 ### 2.2 Premissas
 
 Além das decisões acima, o grupo assumiu as seguintes premissas. Se alguma se mostrar falsa, os requisitos afetados devem ser revistos.
 
 - O piloto ocorre em **uma escola**, com poucas turmas, durante o mês da POC.
 - A escola indica ao menos **um curador pedagógico** (pode ser um professor com esse perfil adicional).
-- O catálogo de habilidades da BNCC é carregado a partir da base pública oficial do MEC.
+- O catálogo de habilidades da BNCC é carregado a partir da base pública oficial do MEC. **Na versão 3.0:** os dados vêm do dataset bncc.dev, publicado pela Profy sob a licença CC BY 4.0 e derivado das planilhas oficiais do MEC, e só o Ensino Fundamental é carregado; o Ensino Médio ainda não entra no catálogo.
 - O sistema é usado em **português** e o provedor de IA escolhido atende bem o idioma.
 - Os custos de uso da IA durante a POC são cobertos pelo projeto e monitorados (RNF-13).
 
@@ -137,6 +151,8 @@ Os requisitos estão agrupados por módulo. A coluna **Regras** aponta as regras
 | RF-03 | Gestão de usuários | O administrador cadastra, ativa, desativa usuários e atribui perfis. | RN-37 | Essencial | E1 |
 | RF-04 | Cadastro de turmas | Cadastrar turmas apenas com escola, ano/série, turno e rótulo (ex.: "8º A"), sem lista de estudantes. | RN-32 | Essencial | E1 |
 | RF-05 | Catálogo da BNCC | Oferecer catálogo pesquisável das habilidades da BNCC (código, descrição, etapa, ano e componente) para vincular aos cenários. | RN-02 | Essencial | E1 |
+
+> **Nota da versão 3.0 sobre o RF-05.** O catálogo traz só as habilidades do Ensino Fundamental (premissa da seção 2.2), então só elas podem ser vinculadas aos cenários.
 
 ### 4.2 Cenários e curadoria
 
@@ -247,7 +263,7 @@ As regras de negócio definem **como o sistema deve se comportar** em situaçõe
 **Decisões provisórias do grupo sobre o painel de métricas (RF-31), a confirmar:**
 
 - **Perfis do painel:** o Curador vê tudo, inclusive os indicadores de cada sessão e de cada turma; o Professor vê os indicadores agregados da escola (por versão, por cenário e o total do período) e a comparação com a aula expositiva, sem os de cada sessão e sem recortar nem filtrar por turma; o Administrador não vê o painel. Tirar a turma do professor é um desvio do RF-31, que pede os indicadores por turma, para o professor não ver os números das turmas de colegas; a RN-31 (indicadores agregados por turma) continua valendo para o Curador.
-- **Mínimo de sessões na visão do professor:** cada parte de cada resultado mostrado ao professor precisa de ao menos 3 sessões, configurável: em cada tipo (simulação e aula expositiva), as sessões com o registro da participação e as com o quiz registrado; e cada lado da comparação com a aula expositiva. Abaixo disso, ele vê "dados insuficientes", sem nenhum número. Poucas aulas expositivas num conjunto de muitas simulações o deixam insuficiente. Na comparação, isso vai além da RN-30, que pede uma sessão de cada tipo para a comparação existir: o grupo aparece, mas os números só com o mínimo em cada lado.
+- **Mínimo de sessões na visão do professor:** cada parte de cada resultado mostrado ao professor precisa de ao menos 3 sessões, configurável: em cada tipo (simulação e aula expositiva), as sessões com o registro da participação e as com o quiz registrado; e cada lado da comparação com a aula expositiva. Abaixo disso, ele vê o aviso "Sessões de menos para mostrar os números", sem nenhum número. Poucas aulas expositivas num conjunto de muitas simulações o deixam insuficiente. Na comparação, isso vai além da RN-30, que pede uma sessão de cada tipo para a comparação existir: o grupo aparece, mas os números só com o mínimo em cada lado.
 - **Riscos aceitos:** o mínimo não impede que a diferença entre duas consultas, como dois períodos que diferem por um dia, revele os números de poucas sessões; o resultado insuficiente ainda mostra a versão ou o cenário do grupo e, na comparação, a série, só no nível da escola; e as sinalizações mostradas à parte (as que perderam a sessão e as de sessões ainda não encerradas, inclusive as abandonadas) não passam pelo mínimo, porque tratam dos erros da IA, e não da turma.
 - **Leitura do RN-28:** a sessão encerrada sem o registro da participação fica fora de todos os indicadores (engajamento, uso, quiz, taxa de erros e comparação), e os indicadores trazem à parte quantas sessões ficaram de fora e quantas sinalizações confirmadas, moderadas e graves, elas tinham. Também à parte vêm as sinalizações confirmadas, moderadas e graves, de sessões que ainda não chegaram às métricas (em andamento ou com o encerramento ainda não processado), que entram na taxa de erros quando a sessão chegar.
 
@@ -284,6 +300,21 @@ As metas foram dimensionadas para o piloto de um mês, considerando o cenário i
 | RNF-14 | Interoperabilidade | Relatórios exportados em formatos abertos: CSV (UTF-8) e PDF. | E4 |
 | RNF-15 | Retenção e descarte | Exclusão automática dos dados conforme RN-33, com registro de cada execução. | E4 |
 | RNF-16 | Disponibilidade | Disponibilidade ≥ 98% nos horários letivos da escola piloto durante a POC. | E1 |
+| RNF-17 | Implantação | Sistema implantado na AWS, numa VM EC2 com Docker Compose e Caddy, com HTTPS, pelo pipeline do RNF-12. | Acréscimo da 3.0 |
+| RNF-18 | Observabilidade | Métricas da aplicação expostas para o Prometheus, com no mínimo o tempo até a primeira frase aprovada na tela (RNF-03) e a contagem de erros da IA. | Acréscimo da 3.0 |
+| RNF-19 | Observabilidade | Painel no Grafana com as métricas do RNF-18. | Acréscimo da 3.0 |
+
+> **Nota da versão 3.0 sobre o RNF-17 ao RNF-19.** Os três vêm da disciplina Implantação e Entrega de Software e foram acrescentados ao fim da tabela, sem renumerar os anteriores. Situação na versão 3.0:
+>
+> - RNF-17: parcial. A pipeline de implantação e o provisionamento da VM estão na `main` (#126; PRs #140 e #150), e a homologação está no ar na AWS com HTTPS, conferida em 03/12/2026. O piloto ainda não está implantado, e a implantação pela pipeline ainda não foi executada (o workflow Deploy não tem execuções).
+> - RNF-18: implementado (#120; PR #142).
+> - RNF-19: em andamento (#121); não há painel do Grafana na `main`.
+
+> **Nota da versão 3.0 sobre o RNF-13.** A aplicação registra no Micrometer a latência das chamadas à IA, por etapa, e contadores de custo, tokens e falhas. Desde o PR #142, o Actuator expõe essas métricas ao Prometheus na porta de gerenciamento, que não é publicada (RNF-18); o painel é o RNF-19.
+
+> **Nota da versão 3.0 sobre o RNF-08.** As telas dos profissionais foram revisadas contra os critérios do nível AA no PR #149 (#55). Os testes automáticos conferem, no HTML que o servidor entrega, o idioma, o título, o link para pular o cabeçalho, o rótulo de cada campo e o nome de cada botão em 19 telas dos três perfis, e calculam pela fórmula da WCAG o contraste das cores do `app.css`. Não foram testados: leitor de tela, modo de alto contraste do sistema operacional, zoom e reflow. Por isso o RNF-08 fica parcial, e este documento não afirma conformidade.
+
+> **Nota da versão 3.0 sobre o RNF-11.** Além dos seis módulos, há o módulo técnico **Eventos**, que guarda só os tipos dos eventos de domínio trocados entre os módulos, sem regras de negócio e sem depender de nenhum outro módulo. Ele existe porque, se cada evento ficasse no módulo que o publica, módulos que publicam e escutam eventos um do outro, como Cenários e Auditoria, formariam um ciclo de dependência.
 
 ## 7. Plano de entregas
 
@@ -312,6 +343,92 @@ O que fica fora do mês não é descartado: vira backlog, organizado pelas categ
 | Aditiva | Uso individual supervisionado, voz para o personagem, conversa com vários personagens, banco de cenários compartilhado entre escolas e integração com sistemas da rede. |
 | Perfectiva | Melhorar usabilidade e relatórios a partir do retorno dos professores; opção de o professor revisar a resposta antes de exibi-la. |
 
+### 7.3 Situação dos requisitos
+
+Acrescentada na versão 3.0. Mostra o que está na branch `main` do repositório quando esta versão foi publicada.
+
+Situação em 3 de dezembro de 2026.
+
+**Legenda:**
+
+- **Implementado:** está na `main`, com o PR e o código ou o teste que o sustentam.
+- **Parcial:** parte está na `main`; a coluna Evidência diz o que falta.
+- **Em andamento:** há issue ou PR aberto, mas nada dele está na `main`.
+- **Não iniciado:** não há issue em andamento nem código na `main`.
+
+**Entregue em** é a primeira release que contém o merge do PR (`git tag --contains`): `v0.1.0` é a E1, `v0.2.0` é a E2 e `v0.3.0` é a E3. O que entrou na `main` depois da `v0.3.0` conta como E4, ainda sem release. A coluna Entrega das seções 4 e 6 continua com o planejado; quando o real difere dele, a Evidência diz.
+
+| Requisito | Situação | Entregue em | Evidência |
+| --- | --- | --- | --- |
+| RF-01 | Implementado | E1 | PR #59; tela de login no PR #74 |
+| RF-02 | Implementado | E1 | PR #62; telas no PR #77 |
+| RF-03 | Implementado | E1 | PR #62; telas no PR #77 |
+| RF-04 | Implementado | E1 | PR #64; telas no PR #77 |
+| RF-05 | Implementado | E1 | PR #67; busca na tela no PR #82. Só o Ensino Fundamental (nota na seção 4.1) |
+| RF-06 | Implementado | E1 | PR #68; tela no PR #82 |
+| RF-07 | Implementado | E2 | PR #89; tela no PR #101. Desde o PR #132 (E4), a proposta sai com o quiz; se a sugestão do quiz falhar, o rascunho é salvo sem ele e o autor o pede pelo editor |
+| RF-08 | Implementado | E1 | PR #70; tela no PR #85 |
+| RF-09 | Implementado | E2 | PR #94; tela no PR #101 |
+| RF-10 | Implementado | E2 | PR #96; tela no PR #102 |
+| RF-11 | Implementado | E2 | PR #93; tela no PR #102 |
+| RF-12 | Implementado | E1 / E2 | Lista no PR #71 (E1); busca e filtros no PR #92 (E2); telas nos PRs #85 e #102 |
+| RF-13 | Implementado | E2 | PR #91; tela no PR #102 |
+| RF-14 | Implementado | E1 | PR #72; tela no PR #87 |
+| RF-15 | Implementado | E1 | PR #87 |
+| RF-16 | Implementado | E1 | PR #78; tela no PR #87 |
+| RF-17 | Implementado | E1 | PR #72; tela no PR #87 |
+| RF-18 | Implementado | E2 | PR #99 |
+| RF-19 | Implementado | E3 | PR #105 |
+| RF-20 | Implementado | E3 | PR #106 |
+| RF-21 | Implementado | E3 | PR #107 |
+| RF-22 | Implementado | E1 | PR #79, com moderação frase a frase (seção 2.1) |
+| RF-23 | Parcial | E3 | PR #108, com as telas depois da aula; tela durante a aula no PR #110. O caso de uso já aceita o curador (`RegistroDeSinalizacaoTest`), mas falta a tela para o curador sem o perfil de professor: as telas de sinalização ficam em `/sessoes`, que é só do Professor |
+| RF-24 | Implementado | E3 | PR #109; tela no PR #111 |
+| RF-25 | Implementado | E3 | PR #112 |
+| RF-26 | Implementado | E1 / E3 | Registro no PR #65 (E1); consulta no PR #69 (E3); tela no PR #111 |
+| RF-27 | Implementado | E4 | Quiz no cenário e aprovação no PR #128; sugestão pela IA no PR #132; formulário do quiz no editor e migration que dá aos cenários já aprovados uma versão nova em rascunho para receber o quiz no PR #137 (#53; `QuizSugeridoPelaTelaTest`, `QuizNosCenariosAprovadosMigrationTest`). A exigência do quiz vem ligada (`cenarios.quiz.obrigatorio`) |
+| RF-28 | Implementado | E4 | Caso de uso `AplicacaoDoQuiz` no PR #131 (`AplicacaoDoQuizTest`); projeção do quiz e formulário das contagens no PR #137 (#53; `QuizPelaTelaTest`) |
+| RF-29 | Implementado | E4 | PR #130 (`EventoDoEncerramentoTest`). Os indicadores calculados a partir do registro são do RF-31 |
+| RF-30 | Implementado | E4 | Início e encerramento da sessão de controle no PR #135 (`SessaoDeControleEmSalaTest`); aplicação do quiz na sessão de controle no PR #137 (#53; `QuizPelaTelaTest`) |
+| RF-31 | Parcial | E4 | Cálculo dos indicadores no PR #136; painel, filtros e gráficos no PR #146 (#54; `ConsultaDasMetricasTest`, `PainelPelaTelaTest`). O Curador vê por sessão, cenário, turma e período. O Professor vê só os agregados da escola, sem filtro nem recorte por turma ou por sessão, e um conjunto com menos de 3 sessões em alguma parte aparece sem números (decisão provisória, seções 2.1 e 5.4). Falta, na visão do Professor, o recorte por turma e por sessão que o requisito pede |
+| RF-32 | Implementado | E4 | PR #141; botões de exportação no painel no PR #146 (#54; `RelatorioPelaTelaTest`, `ExportacaoNoLogTest`). Segue as regras de perfil do RF-31, e cada exportação vai para o log (RN-35) |
+| RNF-01 | Implementado | E1 / E3 | Turmas sem lista de estudantes (PR #64); bloqueio de dados pessoais antes do envio, no RF-21 (PR #107, E3) |
+| RNF-02 | Implementado | E1 | Adaptador de IA no PR #75; nenhuma classe fora do módulo `ia` usa o Spring AI, sem regra automática que o garanta |
+| RNF-03 | Implementado e medido | E2 | PR #90. Planejado para a E1. Medido como primeira frase aprovada na tela em até 3 s (nota abaixo) |
+| RNF-04 | Implementado | E1 / E3 | Estado da sessão a cada interação no PR #72 (E1); retomada após falha no PR #106 (E3). Planejado para a E3 |
+| RNF-05 | Parcial | E1 | Controles por clique e atalhos de teclado no PR #87. Não verificado: o tutorial de até 15 minutos e a condução da primeira sessão por um professor sem formação técnica |
+| RNF-06 | Parcial | E1 | Texto da conversa com no mínimo 28 px no modo projeção (PR #87). Não verificado: o contraste mínimo |
+| RNF-07 | Parcial | — | Aplicação web, sem instalação. Não verificado: os navegadores e as resoluções do requisito |
+| RNF-08 | Parcial | E4 | Revisado contra os critérios do nível AA no PR #149 (#55): foco visível, contraste de texto, de bordas e do foco, link para pular o cabeçalho, rótulo em cada campo e foco na mensagem de erro (`AcessibilidadeDasTelasTest`, `ContrasteDasCoresTest`; nota na seção 6). Não testado: leitor de tela, modo de alto contraste do sistema operacional, zoom e reflow |
+| RNF-09 | Parcial | E1 a E3 | Argon2 e sessão que expira por inatividade (PR #59); testes de quebra de personagem (PR #97, E3). O HTTPS está configurado no Caddy (PR #63) e conferido na homologação em 03/12/2026, com HSTS; o piloto ainda não está implantado (RNF-17) |
+| RNF-10 | Implementado | E1 | Metadados de cada resposta gravados pelo adaptador (PR #75) |
+| RNF-11 | Implementado | E1 | Módulos verificados pelo Spring Modulith (`ArquiteturaModulosTest`), com o módulo técnico Eventos (nota na seção 6); prompts versionados (PR #76); cobertura mínima de 80% e análise estática no pipeline (PR #60). Refatorações nos PRs #143 (issue #117), #144 e #145; leitura de código e dívida técnica em `docs/ies/leitura-de-codigo.md` (PR #139, issue #115) |
+| RNF-12 | Parcial | E1 | Pipeline com testes, imagem, implantação e reversão (PRs #60 e #63); workflow de implantação na AWS no PR #140, com a porta 22 liberada só para o grupo e para o runner durante o job. O workflow existe na `main`, mas ainda não rodou (o workflow Deploy não tem execuções); a homologação foi conferida no ar em 03/12/2026 (#126); o piloto ainda não está implantado e a reversão em até 15 minutos não foi medida |
+| RNF-13 | Implementado | E2 | PR #95. Desde o PR #142, as métricas são expostas ao Prometheus (nota na seção 6, RNF-18) |
+| RNF-14 | Implementado | E4 | Com o RF-32 (PR #141): CSV em UTF-8 e PDF (`RelatorioCsvTest`, `RelatorioPdfTest`) |
+| RNF-15 | Implementado | E4 | PR #133 |
+| RNF-16 | Parcial | — | Não medido, depende do ambiente da #126 |
+| RNF-17 | Parcial | E4 | Acréscimo da 3.0; #126. Workflow de implantação na AWS no PR #140; `provision.sh` que pode rodar de novo e Prometheus na VM no PR #150. Homologação no ar com HTTPS e HSTS, atrás do Caddy, conferida em 03/12/2026 (`/actuator/health` com 200 UP). O piloto ainda não está implantado, e a implantação pela pipeline ainda não foi executada (o workflow Deploy não tem execuções) |
+| RNF-18 | Implementado | E4 | Acréscimo da 3.0; #120, PR #142. Métricas na porta de gerenciamento 8081, que não é publicada: histograma do tempo até a primeira frase aprovada na tela (`simulacao.primeira.frase`) e contador de erros da IA por operação e motivo (`simulacao.ia.erros`) (`ExposicaoDasMetricasTest`, `ChamadasAoProvedorTest`). Prometheus na VM no PR #150 |
+| RNF-19 | Em andamento | — | Acréscimo da 3.0; #121. Não há painel do Grafana na `main` |
+
+**Fora da matriz:**
+
+- **Catálogo da BNCC do Ensino Médio:** Não iniciado. O catálogo ainda não traz o Ensino Médio (seção 2.2). O grupo ainda não decidiu se ele entra na POC.
+
+**Regras de negócio.** Cada RN segue a situação do RF que a cita na coluna Regras. As exceções são estas:
+
+- **RN-29, RN-30 e RN-31:** implementadas, embora o RF-31 esteja parcial. A taxa de erros e a comparação com a aula expositiva são calculadas no PR #136 e mostradas no painel do PR #146; nada é agrupado, filtrado nem ordenado por professor (`ProfessorForaDasMetricasTest`). O que falta no RF-31 é só o recorte por turma e por sessão na visão do Professor.
+- **RN-33:** entregue com o RNF-15, no PR #133.
+
+**RNF-03 medido.** O texto do RNF-03 fala em primeiro trecho. A medição usou o critério da #80: a primeira frase aprovada na tela, depois da moderação frase a frase, em até 3 s em 95% de 30 perguntas de referência. Os relatórios estão em `docs/spikes/primeira-frase-aprovada`.
+
+- **Relatório 01:** 93,3%, abaixo da meta (#19, PR #81).
+- **Relatórios 02 a 04:** repetiram a mesma configuração e ficaram entre 56,7% e 73,3%. Isso levou aos ajustes da #80.
+- **Relatórios 08 e 09:** com a configuração final (PR #90), deram 96,7% e 100%. O README do spike exige 95% em mais de uma execução.
+- **Resposta completa:** em todos esses relatórios, 30 de 30 respostas completas saíram em até 10 s.
+- **Onde foi medido:** na máquina do grupo, sem a rede da escola nem a VM de produção.
+
 ## 8. Rastreabilidade
 
 A matriz liga cada elemento da descrição da POC (Ficha, seção 1.3) e das decisões do projeto aos requisitos e regras que os atendem. Ela deve ser atualizada a cada mudança, permitindo a **rastreabilidade bidirecional**: de um elemento do problema chega-se aos requisitos, e de um requisito chega-se ao motivo de sua existência.
@@ -328,15 +445,34 @@ A matriz liga cada elemento da descrição da POC (Ficha, seção 1.3) e das dec
 | Classificação de risco moderado | RF-02, RF-22, RF-25, RF-26 | RN-20, RN-23, RN-35 | RNF-01, RNF-09 |
 | Objetivos vinculados à BNCC | RF-05, RF-27 | RN-02, RN-26 | — |
 | IA complementa o professor | RF-15 a RF-17 | RN-12, RN-14, RN-15, RN-31 | RNF-05 |
+| Implantação e observabilidade (disciplina Implantação e Entrega de Software; hospedagem na seção 2.1) | — | — | RNF-12, RNF-13, RNF-16 a RNF-19 |
 
 ## 9. Histórico e glossário
 
-### 9.1 O que mudou da versão 1.0
+### 9.1 Histórico de mudanças
 
 | Versão | Data | Descrição |
 | --- | --- | --- |
 | 1.0 | 25/09/2026 | Versão inicial: 14 requisitos funcionais e 14 não funcionais. |
 | 2.0 | 09/10/2026 | Reescrita com as decisões do professor, 32 requisitos funcionais, 37 regras de negócio, 16 requisitos não funcionais e plano de entregas de 1 mês. |
+| 3.0 | 03/12/2026 | Situação de cada requisito, decisões da implementação, RNF-03 medido, escopo da BNCC, módulo técnico Eventos, RNF-17 a RNF-19 e nota ao RNF-08: 32 requisitos funcionais, 37 regras de negócio e 19 requisitos não funcionais. |
+
+#### Da versão 2.0 para a 3.0
+
+Nenhum requisito ou regra foi renumerado nem teve o texto reescrito; as mudanças são acréscimos e notas.
+
+| Aspecto | Mudança | Motivo | Fonte |
+| --- | --- | --- | --- |
+| Situação dos requisitos | Nova seção 7.3: situação de cada RF e RNF (Implementado, Parcial, Em andamento ou Não iniciado), a release em que entrou e a evidência. | Mostrar o que o sistema entregue cumpre, depois das entregas E1 a E4 (a E4 ainda sem release). | #127 |
+| Decisões da implementação | Nova tabela na seção 2.1: provedor de IA, moderação frase a frase, cópia do trecho na sinalização, contadores gravados ao encerrar e hospedagem. | Registrar no documento de requisitos as decisões que estavam só em `docs/stack.md` e nas issues. | PRs #73, #79, #108, #130, #133; issue #126 |
+| Decisões provisórias do painel | Na mesma tabela: perfis do painel de métricas (o que o Curador, o Professor e o Administrador veem, e o mínimo de sessões na visão do Professor) e leitura do RN-28, **a confirmar pelo grupo**. | Decisões tomadas para implementar o RF-31 e o RF-32, ainda sem confirmação. | PRs #136 e #146 |
+| RNF-03 medido | Resultado na seção 7.3, pelo critério da #80 (primeira frase aprovada na tela em até 3 s): 93,3% no primeiro teste; 96,7% e 100% com a configuração final. O texto do requisito não mudou. | Registrar o resultado medido e os ajustes que ele exigiu. | #19, #80; PRs #81 e #90 |
+| Módulo técnico Eventos | Nota ao RNF-11 na seção 6. | Os tipos dos eventos ficam num módulo próprio para evitar ciclos entre os módulos. | `ArquiteturaModulosTest` |
+| Escopo da BNCC | Premissa da seção 2.2, nota ao RF-05 e glossário: catálogo do dataset bncc.dev, só com o Ensino Fundamental. O Ensino Médio fica como não iniciado na seção 7.3. | O catálogo carregado tem só o Ensino Fundamental. | PR #67 |
+| Implantação e observabilidade | RNF-17 (AWS, parcial), RNF-18 (Prometheus, implementado) e RNF-19 (Grafana, em andamento), com uma linha na rastreabilidade e uma nota ao RNF-13. | Acréscimo da disciplina Implantação e Entrega de Software. | #126, #120, #121; PRs #140, #142 e #150 |
+| Acessibilidade | Nota ao RNF-08 na seção 6: o que foi revisado contra os critérios do nível AA e o que não foi testado. O texto do requisito não mudou. | Registrar o alcance da revisão sem afirmar conformidade. | #55; PR #149 |
+
+#### Da versão 1.0 para a 2.0
 
 | Aspecto | Mudança |
 | --- | --- |
@@ -351,7 +487,7 @@ A matriz liga cada elemento da descrição da POC (Ficha, seção 1.3) e das dec
 
 | Termo | Significado |
 | --- | --- |
-| BNCC | Base Nacional Comum Curricular; define as habilidades esperadas por etapa, ano e componente, identificadas por códigos (ex.: EF08HI03). |
+| BNCC | Base Nacional Comum Curricular; define as habilidades esperadas por etapa, ano e componente, identificadas por códigos (ex.: EF08HI03). No sistema, o catálogo traz só as habilidades do Ensino Fundamental (seção 2.2). |
 | Cenário | Roteiro de simulação: personagem, contexto, objetivos, limites, fontes e quiz. Cada alteração gera uma versão. |
 | Curadoria | Revisão humana que testa e aprova (ou devolve) um cenário antes do uso em sala. |
 | Modo projeção | Tela exibida no projetor durante a sessão, com a conversa e o painel do professor. |

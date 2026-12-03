@@ -197,9 +197,9 @@ Com duas VMs, rode o script em cada uma só com o ambiente dela, por exemplo `..
 Estes passos não podem ser feitos pelo repositório. Siga na ordem.
 
 - [ ] **Criar na AWS** o security group, a instância, o Elastic IP e o usuário IAM da pipeline (passos 1 a 5 de [Criar a instância na AWS](#criar-a-instância-na-aws)).
-- [ ] **Escolher os domínios** do sslip.io com o Elastic IP (passo 4). Com domínio próprio, crie registros DNS `A` apontando para o Elastic IP. A Let's Encrypt só emite o certificado depois que o DNS responde.
+- [x] **Escolher os domínios** do sslip.io com o Elastic IP (passo 4). Com domínio próprio, crie registros DNS `A` apontando para o Elastic IP. A Let's Encrypt só emite o certificado depois que o DNS responde.
 - [ ] **Gerar a chave SSH de deploy** (passo 1 acima).
-- [ ] **Rodar o `provision.sh`**, preencher os `.env` e rodar de novo (passos 2 a 4). Guarde os valores dos `.env` no gerenciador de senhas da equipe (veja [O `.env` da instância](#o-env-da-instância)).
+- [x] **Rodar o `provision.sh`**, preencher os `.env` e rodar de novo (passos 2 a 4). Guarde os valores dos `.env` no gerenciador de senhas da equipe (veja [O `.env` da instância](#o-env-da-instância)).
 - [ ] **Tornar público o pacote no GHCR:** em *Packages* da organização, abra `lab-simulacoes-conversacionais`, depois *Package settings* e *Change visibility*, e escolha *Public*. Assim a VM baixa a imagem sem token. Se a organização bloquear pacotes públicos, libere em *Settings*, *Packages*.
 - [ ] **Criar o Environment `homologacao`** em *Settings*, *Environments*, com *Deployment branches and tags* restrito à branch `main`.
 - [ ] **Criar o Environment `piloto`** com:
