@@ -1,0 +1,15 @@
+# Fonte de dados do Grafana (issue #121): o Prometheus do mesmo compose, pela rede interna. O uid fixo é o que o
+# dashboard em ../dashboards/ referencia, para ele subir já ligado à fonte, sem configuração manual.
+apiVersion: 1
+
+datasources:
+  - name: Prometheus
+    uid: prometheus
+    type: prometheus
+    access: proxy
+    url: http://prometheus:9090
+    isDefault: true
+    editable: false
+    jsonData:
+      # Igual ao scrape_interval do infra/prometheus/prometheus.yml.
+      timeInterval: 15s
