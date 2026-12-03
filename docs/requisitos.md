@@ -92,7 +92,7 @@ Além das decisões acima, o grupo assumiu as seguintes premissas. Se alguma se 
 
 - O piloto ocorre em **uma escola**, com poucas turmas, durante o mês da POC.
 - A escola indica ao menos **um curador pedagógico** (pode ser um professor com esse perfil adicional).
-- O catálogo de habilidades da BNCC é carregado a partir da base pública oficial do MEC.
+- O catálogo de habilidades da BNCC é carregado a partir da base pública oficial do MEC. **Na versão 3.0:** os dados vêm do dataset bncc.dev, publicado pela Profy sob a licença CC BY 4.0 e derivado das planilhas oficiais do MEC, e só o Ensino Fundamental é carregado; o Ensino Médio ainda não entra no catálogo.
 - O sistema é usado em **português** e o provedor de IA escolhido atende bem o idioma.
 - Os custos de uso da IA durante a POC são cobertos pelo projeto e monitorados (RNF-13).
 
@@ -149,6 +149,8 @@ Os requisitos estão agrupados por módulo. A coluna **Regras** aponta as regras
 | RF-03 | Gestão de usuários | O administrador cadastra, ativa, desativa usuários e atribui perfis. | RN-37 | Essencial | E1 |
 | RF-04 | Cadastro de turmas | Cadastrar turmas apenas com escola, ano/série, turno e rótulo (ex.: "8º A"), sem lista de estudantes. | RN-32 | Essencial | E1 |
 | RF-05 | Catálogo da BNCC | Oferecer catálogo pesquisável das habilidades da BNCC (código, descrição, etapa, ano e componente) para vincular aos cenários. | RN-02 | Essencial | E1 |
+
+> **Nota da versão 3.0 sobre o RF-05.** O catálogo traz só as habilidades do Ensino Fundamental (premissa da seção 2.2), então só elas podem ser vinculadas aos cenários.
 
 ### 4.2 Cenários e curadoria
 
@@ -290,6 +292,8 @@ As metas foram dimensionadas para o piloto de um mês, considerando o cenário i
 | RNF-15 | Retenção e descarte | Exclusão automática dos dados conforme RN-33, com registro de cada execução. | E4 |
 | RNF-16 | Disponibilidade | Disponibilidade ≥ 98% nos horários letivos da escola piloto durante a POC. | E1 |
 
+> **Nota da versão 3.0 sobre o RNF-11.** Além dos seis módulos, há o módulo técnico **Eventos**, que guarda só os tipos dos eventos de domínio trocados entre os módulos, sem regras de negócio e sem depender de nenhum outro módulo. Ele existe porque, se cada evento ficasse no módulo que o publica, módulos que publicam e escutam eventos um do outro, como Cenários e Auditoria, formariam um ciclo de dependência.
+
 ## 7. Plano de entregas
 
 Em vez de entregar tudo no fim do mês, o sistema vai para a sala de aula **já na primeira semana**, com o mínimo necessário para uma simulação segura, e evolui a cada semana. Essa é a lógica de **manutenção evolutiva com entrega contínua**: cada incremento passa pelo pipeline de testes, é implantado no piloto e o retorno dos professores orienta a próxima entrega.
@@ -356,7 +360,7 @@ A matriz liga cada elemento da descrição da POC (Ficha, seção 1.3) e das dec
 
 | Termo | Significado |
 | --- | --- |
-| BNCC | Base Nacional Comum Curricular; define as habilidades esperadas por etapa, ano e componente, identificadas por códigos (ex.: EF08HI03). |
+| BNCC | Base Nacional Comum Curricular; define as habilidades esperadas por etapa, ano e componente, identificadas por códigos (ex.: EF08HI03). No sistema, o catálogo traz só as habilidades do Ensino Fundamental (seção 2.2). |
 | Cenário | Roteiro de simulação: personagem, contexto, objetivos, limites, fontes e quiz. Cada alteração gera uma versão. |
 | Curadoria | Revisão humana que testa e aprova (ou devolve) um cenário antes do uso em sala. |
 | Modo projeção | Tela exibida no projetor durante a sessão, com a conversa e o painel do professor. |
