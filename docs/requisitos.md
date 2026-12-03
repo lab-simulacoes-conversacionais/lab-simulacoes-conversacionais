@@ -82,7 +82,7 @@ As perguntas abaixo foram levadas ao professor da disciplina. Cada decisão apar
 | Moderação da resposta | Frase a frase: os trechos são agrupados por frase, cada frase é moderada antes de ir para a tela, e a exibição começa quando a primeira é aprovada. | Moderar a resposta inteira antes de exibir, com o aviso "personagem pensando". Ficou como plano B, caso o critério do RNF-03 não fosse atingido, e não foi preciso: a configuração final passou com 96,7% e 100% (`docs/spikes/primeira-frase-aprovada`, relatórios 08 e 09). | RF-22, RN-20, RNF-03 | `docs/stack.md` (fluxo da conversa, passo 7); PR #79; spike, PR #81 |
 | Sinalização × retenção | A sinalização copia a pergunta e a resposta sinalizadas, o início e o professor da sessão (só para a auditoria), a versão do cenário e os metadados da resposta. | Depender só das referências à mensagem e à sessão: a exclusão das conversas (RN-33) apagaria a evidência usada na triagem. As referências ficam opcionais (`ON DELETE SET NULL`). | RF-23, RF-24, RN-33 | `docs/stack.md` (decisões sobre retenção); PR #108 |
 | Métricas × retenção | Ao encerrar, a sessão grava os contadores de perguntas da turma, respostas da IA, duração efetiva e tempo em pausa; a retenção calcula os que faltarem antes de apagar as mensagens. | Contar as mensagens na hora da métrica: depois da exclusão das conversas (RN-33), a taxa de erros (RN-29) ficaria errada. | RF-29, RN-29, RN-33, RNF-15 | `docs/stack.md` (decisões sobre retenção); PRs #130 e #133 |
-| Hospedagem | VM Linux com Docker Compose e Caddy (HTTPS automático) na AWS (EC2, nível gratuito). A decisão está tomada, mas o sistema ainda não está implantado: a implantação está em andamento (#126). | Não registrada. | RNF-09, RNF-12, RNF-16 | Issue #126; `docs/operacao/hospedagem.md`, PR #63 |
+| Hospedagem | VM Linux com Docker Compose e Caddy (HTTPS automático) na AWS (EC2, nível gratuito). A decisão está tomada, mas o sistema ainda não está implantado: a implantação está em andamento (#126). | Não registrada. | RNF-09, RNF-12, RNF-16, RNF-17 | Issue #126; `docs/operacao/hospedagem.md`, PR #63 |
 | Perfis do painel de métricas | **Provisória, a confirmar pelo grupo.** O Curador vê todos os indicadores, inclusive os de cada sessão; o Professor vê os agregados e a comparação com a aula expositiva, sem os de cada sessão; o Administrador não vê o painel. | Não registrada. | RF-31, RN-31 | PR #136 |
 | Leitura do RN-28 | **Provisória, a confirmar pelo grupo.** A sessão encerrada sem o registro da participação fica fora de todos os indicadores, que mostram à parte quantas sessões ficaram de fora e quantas sinalizações confirmadas, moderadas e graves, elas tinham. | Não registrada. | RF-31, RN-28 | PR #136 |
 
@@ -291,6 +291,17 @@ As metas foram dimensionadas para o piloto de um mês, considerando o cenário i
 | RNF-14 | Interoperabilidade | Relatórios exportados em formatos abertos: CSV (UTF-8) e PDF. | E4 |
 | RNF-15 | Retenção e descarte | Exclusão automática dos dados conforme RN-33, com registro de cada execução. | E4 |
 | RNF-16 | Disponibilidade | Disponibilidade ≥ 98% nos horários letivos da escola piloto durante a POC. | E1 |
+| RNF-17 | Implantação | Sistema implantado na AWS, numa VM EC2 com Docker Compose e Caddy, com HTTPS, pelo pipeline do RNF-12. | Acréscimo da 3.0 |
+| RNF-18 | Observabilidade | Métricas da aplicação expostas para o Prometheus, com no mínimo o tempo até a primeira frase aprovada na tela (RNF-03) e a contagem de erros da IA. | Acréscimo da 3.0 |
+| RNF-19 | Observabilidade | Painel no Grafana com as métricas do RNF-18. | Acréscimo da 3.0 |
+
+> **Nota da versão 3.0 sobre o RNF-17 ao RNF-19.** Os três vêm da disciplina Implantação e Entrega de Software e foram acrescentados ao fim da tabela, sem renumerar os anteriores. Situação na versão 3.0:
+>
+> - RNF-17: em andamento (#126).
+> - RNF-18: em andamento (#120).
+> - RNF-19: em andamento (#121).
+
+> **Nota da versão 3.0 sobre o RNF-13.** A aplicação já registra no Micrometer a latência das chamadas à IA, por etapa, e contadores de custo, tokens e falhas. O Actuator, porém, expõe só o `health`, e nenhum coletor lê essas métricas; a exposição e o painel são o RNF-18 e o RNF-19.
 
 > **Nota da versão 3.0 sobre o RNF-11.** Além dos seis módulos, há o módulo técnico **Eventos**, que guarda só os tipos dos eventos de domínio trocados entre os módulos, sem regras de negócio e sem depender de nenhum outro módulo. Ele existe porque, se cada evento ficasse no módulo que o publica, módulos que publicam e escutam eventos um do outro, como Cenários e Auditoria, formariam um ciclo de dependência.
 
@@ -337,6 +348,7 @@ A matriz liga cada elemento da descrição da POC (Ficha, seção 1.3) e das dec
 | Classificação de risco moderado | RF-02, RF-22, RF-25, RF-26 | RN-20, RN-23, RN-35 | RNF-01, RNF-09 |
 | Objetivos vinculados à BNCC | RF-05, RF-27 | RN-02, RN-26 | — |
 | IA complementa o professor | RF-15 a RF-17 | RN-12, RN-14, RN-15, RN-31 | RNF-05 |
+| Implantação e observabilidade (disciplina Implantação e Entrega de Software; hospedagem na seção 2.1) | — | — | RNF-12, RNF-13, RNF-16 a RNF-19 |
 
 ## 9. Histórico e glossário
 
