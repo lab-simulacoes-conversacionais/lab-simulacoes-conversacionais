@@ -27,7 +27,7 @@ flowchart LR
         caddy -- "rede poc23-borda-piloto" --> appP
     end
 
-    gha["GitHub Actions"] -. "OIDC: abre a 22 para o IP do runner" .-> sg[["Security group"]]
+    gha["GitHub Actions"] -. "usuário IAM: abre a 22 para o IP do runner" .-> sg[["Security group"]]
     gha -. "SSH como deploy" .-> vm
     gha -. "imagem" .-> ghcr[("GHCR")]
     ghcr -. "docker pull" .-> vm
@@ -40,7 +40,7 @@ flowchart LR
 | Scripts | [scripts/](../../scripts/) | Deploy, reversão, backup e restauração. Rodam na VM. |
 | Provisionamento | [infra/provision.sh](../../infra/provision.sh) | Prepara uma VM do zero e pode rodar de novo a qualquer momento. |
 | Pipeline | [.github/workflows/](../../.github/workflows/) | Testes, imagem, deploy e reversão. |
-| Políticas da AWS | [infra/aws/](../../infra/aws/) | Role que a pipeline assume para abrir e fechar a 22 no security group. |
+| Políticas da AWS | [infra/aws/](../../infra/aws/) | Permissão do usuário IAM que a pipeline usa para abrir e fechar a 22 no security group. |
 
 ### Portas e redes
 
@@ -87,7 +87,7 @@ O deploy copia `infra/docker-compose.yml` e `scripts/` para a VM na versão da t
 | Senhas do PostgreSQL e do Redis, chave da OpenAI | `/opt/poc23/<ambiente>/.env`, só na VM |
 | Domínios e e-mail da Let's Encrypt | `/opt/poc23/borda/.env`, só na VM |
 | Chave SSH de deploy, host e `known_hosts` | Secrets dos Environments `homologacao` e `piloto` no GitHub |
-| Role, região e security group da AWS | Secrets dos Environments `homologacao` e `piloto` no GitHub |
+| Chave do usuário IAM `poc23-deploy`, região e security group da AWS | Secrets dos Environments `homologacao` e `piloto` no GitHub |
 | Token do SonarCloud | Secret do repositório |
 
 O repositório só tem os modelos [infra/.env.example](../../infra/.env.example) e [infra/.env.borda.example](../../infra/.env.borda.example), sem valores reais. Gere as senhas com `openssl rand -hex 24`. Senhas só com letras e números evitam problemas com o `$`, que o Compose interpreta.
@@ -103,7 +103,7 @@ O `.env` de cada ambiente é a única fonte de verdade da chave da OpenAI e da s
 - **Senha do banco:** o PostgreSQL grava a senha no volume na primeira subida. Trocar só o `.env` impede a aplicação de conectar: troque primeiro no banco (`ALTER USER`), depois no `.env` e no gerenciador de senhas.
 - **Chave da OpenAI:** troque no `.env` e no gerenciador de senhas, e rode o `deploy.sh` com a tag atual para a aplicação reler o valor.
 
-Nenhuma chave de acesso da AWS fica no GitHub. A pipeline assume uma role por OIDC, e essa role só pode abrir e fechar regras no security group da instância.
+A única chave da AWS no GitHub é a do usuário IAM `poc23-deploy`, que só pode abrir e fechar regras no security group da instância. Com ela, ninguém liga, desliga ou cria instâncias, nem lê dados. O ideal seria uma role assumida por OIDC, sem chave guardada, mas o plano gratuito da AWS bloqueia os provedores de identidade do IAM até a conta ativar os recursos avançados. Se a conta sair do plano gratuito, vale trocar. Se a chave vazar, desative-a no console (*IAM*, *Usuários*, `poc23-deploy`, *Credenciais de segurança*) e crie outra.
 
 O usuário `deploy` não tem sudo, mas está no grupo `docker`, e quem controla o Docker controla a VM. Por isso a chave de deploy fica só nos secrets do GitHub e não é reaproveitada para mais nada.
 
@@ -136,20 +136,16 @@ Faça no console da AWS, na mesma região do começo ao fim (por exemplo `us-eas
 
    Confira com `dig +short piloto.3-91-10-20.sslip.io`. Se a Let's Encrypt recusar o certificado por limite de emissões do sslip.io, troque para o nip.io (`piloto.3-91-10-20.nip.io`) ou para um domínio próprio.
 
-5. **Provedor OIDC do GitHub** (*IAM*, *Identity providers*, *Add provider*): tipo *OpenID Connect*, URL `https://token.actions.githubusercontent.com` e audience `sts.amazonaws.com`. Uma vez por conta.
+5. **Usuário IAM da pipeline** (*IAM*, *Usuários do IAM*, *Criar usuário*), chamado `poc23-deploy`, sem acesso ao console e sem nenhuma política anexada na criação. Depois, abra o usuário:
+   - *Adicionar permissões*, *Criar política em linha*, *JSON*: cole [infra/aws/permissao-deploy.json](../../infra/aws/permissao-deploy.json), trocando `REGIAO`, `ID_DA_CONTA` (número de 12 dígitos no menu da conta, no canto superior direito) e `ID_DO_SG`. Ela só permite abrir e fechar regras nesse security group. Dê o nome `poc23-abrir-ssh`;
+   - *Credenciais de segurança*, *Criar chave de acesso*, caso de uso *Aplicação em execução fora da AWS*. Copie o *ID da chave de acesso* e a *Chave de acesso secreta* direto para os secrets dos Environments (checklist abaixo). A chave secreta só aparece uma vez: não salve em arquivo nem cole em chat.
 
-6. **Role da pipeline** (*IAM*, *Roles*, *Create role*, *Custom trust policy*), chamada `poc23-deploy`:
-   - trust policy: [infra/aws/confianca-github-oidc.json](../../infra/aws/confianca-github-oidc.json), trocando `ID_DA_CONTA`. Só os jobs dos Environments `homologacao` e `piloto` deste repositório assumem a role;
-   - política inline: [infra/aws/permissao-deploy.json](../../infra/aws/permissao-deploy.json), trocando `REGIAO`, `ID_DA_CONTA` e `ID_DO_SG`. Ela só permite abrir e fechar regras nesse security group.
-
-   Anote o ARN da role.
-
-7. **Provisione** como em [Provisionar uma VM do zero](#provisionar-uma-vm-do-zero), entrando como `ubuntu@ELASTIC_IP`. O `ubuntu` já está no grupo `sudo` e tem a sua chave, como o script exige.
+6. **Provisione** como em [Provisionar uma VM do zero](#provisionar-uma-vm-do-zero), entrando como `ubuntu@ELASTIC_IP`. O `ubuntu` já está no grupo `sudo` e tem a sua chave, como o script exige.
 
 ### Como a pipeline entra pela 22
 
 O `deploy.yml` e o `rollback.yml` fazem, nesta ordem:
-1. assumem a role `poc23-deploy` por OIDC;
+1. entram na AWS com a chave do usuário `poc23-deploy`;
 2. descobrem o IP público do runner e criam no security group uma regra da 22 só para ele, com a descrição `github-actions-run-<id da execução>`;
 3. entram por SSH como `deploy` e rodam o script;
 4. removem a regra, mesmo se algum passo falhar.
@@ -189,7 +185,7 @@ Com duas VMs, rode o script em cada uma só com o ambiente dela, por exemplo `..
 
 Estes passos não podem ser feitos pelo repositório. Siga na ordem.
 
-- [ ] **Criar na AWS** o security group, a instância, o Elastic IP, o provedor OIDC e a role (passos 1 a 6 de [Criar a instância na AWS](#criar-a-instância-na-aws)).
+- [ ] **Criar na AWS** o security group, a instância, o Elastic IP e o usuário IAM da pipeline (passos 1 a 5 de [Criar a instância na AWS](#criar-a-instância-na-aws)).
 - [ ] **Escolher os domínios** do sslip.io com o Elastic IP (passo 4). Com domínio próprio, crie registros DNS `A` apontando para o Elastic IP. A Let's Encrypt só emite o certificado depois que o DNS responde.
 - [ ] **Gerar a chave SSH de deploy** (passo 1 acima).
 - [ ] **Rodar o `provision.sh`**, preencher os `.env` e rodar de novo (passos 2 a 4). Guarde os valores dos `.env` no gerenciador de senhas da equipe (veja [O `.env` da instância](#o-env-da-instância)).
@@ -203,7 +199,7 @@ Estes passos não podem ser feitos pelo repositório. Siga na ordem.
   - `DEPLOY_HOST`: IP ou nome da VM.
   - `DEPLOY_SSH_KEY`: conteúdo do arquivo `deploy` (a chave privada).
   - `DEPLOY_KNOWN_HOSTS`: saída de `ssh-keyscan -t ed25519 IP_DA_VM`. Antes, confira que a impressão digital bate com a do console da VM: `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`.
-  - `AWS_ROLE_ARN`: ARN da role `poc23-deploy`.
+  - `AWS_ACCESS_KEY_ID` e `AWS_SECRET_ACCESS_KEY`: a chave de acesso do usuário `poc23-deploy`.
   - `AWS_REGION`: região da instância, por exemplo `us-east-1`.
   - `AWS_SECURITY_GROUP_ID`: ID do security group `poc23`.
 - [ ] **Apagar a chave privada `deploy` da sua máquina** depois de cadastrá-la.
