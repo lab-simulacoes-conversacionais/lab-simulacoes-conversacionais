@@ -35,7 +35,7 @@ class RelatorioPdfTest {
         assertThat(texto).contains(
                 RelatorioPdf.TITULO,
                 "Gerado em",
-                "2026-12-03T14:30-03:00",
+                "2026-12-03T14:30:00-03:00",
                 "Engajamento médio (1 a 5)",
                 "Simulação",
                 "Aula expositiva",

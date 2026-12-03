@@ -1,7 +1,7 @@
 package br.ufg.inf.labsimulacoes.metricas.dominio;
 
 import java.time.OffsetDateTime;
-import java.time.temporal.ChronoUnit;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -30,6 +30,9 @@ public record Relatorio(
     static final String SECAO_DO_RELATORIO = "Relatório";
     static final String SECAO_DO_TOTAL = "Total";
     static final String SECAO_DA_COMPARACAO = "Comparação com a aula expositiva";
+
+    /** Sempre com os segundos, mesmo quando são zero, para outro programa ler com um padrão só. */
+    private static final DateTimeFormatter MOMENTO = DateTimeFormatter.ofPattern("uuuu-MM-dd'T'HH:mm:ssXXX");
 
     private static final Map<Recorte, String> NOME_DO_GRUPO =
             Map.of(Recorte.VERSAO, "Versão", Recorte.CENARIO, "Cenário", Recorte.TURMA, "Turma");
@@ -73,7 +76,7 @@ public record Relatorio(
     private void cabecalho(List<LinhaDoRelatorio> linhas) {
         FiltroDasMetricas filtro = pedido.filtro();
         linhas.add(new LinhaDoRelatorio(SECAO_DO_RELATORIO, "", "", "Gerado em",
-                geradoEm.truncatedTo(ChronoUnit.SECONDS).toString()));
+                MOMENTO.format(geradoEm)));
         filtro(linhas, "Filtro: cenário", filtro.cenarioId());
         filtro(linhas, "Filtro: versão", filtro.versaoId());
         filtro(linhas, "Filtro: turma", filtro.turmaId());

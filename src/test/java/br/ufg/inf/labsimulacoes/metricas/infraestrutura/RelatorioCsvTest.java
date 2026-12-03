@@ -39,7 +39,7 @@ class RelatorioCsvTest {
 
         assertThat(registros).hasSize(relatorio.linhas().size());
         assertThat(registros.getFirst().toList()).containsExactly(
-                "Relatório", "", "", "Gerado em", "2026-12-03T14:30-03:00");
+                "Relatório", "", "", "Gerado em", "2026-12-03T14:30:00-03:00");
         assertThat(registros).extracting(CSVRecord::toList).contains(
                 List.of("Total", "", "Simulação", "Engajamento médio (1 a 5)", "3.0000"),
                 List.of("Total", "", "Simulação", "Duração efetiva média (s)", "1350.0000"),

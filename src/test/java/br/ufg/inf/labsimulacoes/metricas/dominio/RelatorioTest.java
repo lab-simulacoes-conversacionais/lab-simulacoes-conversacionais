@@ -47,6 +47,19 @@ class RelatorioTest {
                         tuple("Recorte", "Turma"));
     }
 
+    /** OffsetDateTime.toString() omitiria os segundos zerados; o relatório mantém sempre o mesmo padrão. */
+    @Test
+    void momentoTemSegundosMesmoQuandoSaoZero() {
+        var naHoraCheia = new Relatorio(
+                new PedidoDoRelatorio(FormatoDoRelatorio.CSV, FiltroDasMetricas.nenhum(), null),
+                OffsetDateTime.of(2026, 12, 3, 14, 30, 0, 0, ZoneOffset.ofHours(-3)),
+                DISPONIVEL,
+                List.of(),
+                List.of());
+
+        assertThat(naHoraCheia.linhas().getFirst().valor()).isEqualTo("2026-12-03T14:30:00-03:00");
+    }
+
     @Test
     void semFiltroNemRecorteOCabecalhoDizNenhum() {
         assertThat(relatorio(FiltroDasMetricas.nenhum(), null, DISPONIVEL, List.of(), List.of()).linhas())
