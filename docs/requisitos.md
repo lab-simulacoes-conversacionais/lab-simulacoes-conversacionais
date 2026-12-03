@@ -332,6 +332,91 @@ O que fica fora do mês não é descartado: vira backlog, organizado pelas categ
 | Aditiva | Uso individual supervisionado, voz para o personagem, conversa com vários personagens, banco de cenários compartilhado entre escolas e integração com sistemas da rede. |
 | Perfectiva | Melhorar usabilidade e relatórios a partir do retorno dos professores; opção de o professor revisar a resposta antes de exibi-la. |
 
+### 7.3 Situação dos requisitos
+
+Acrescentada na versão 3.0. Mostra o que está na branch `main` do repositório quando esta versão foi publicada.
+
+**Legenda:**
+
+- **Implementado:** está na `main`, com o PR e o código ou o teste que o sustentam.
+- **Parcial:** parte está na `main`; a coluna Evidência diz o que falta.
+- **Em andamento:** há issue ou PR aberto, mas nada dele está na `main`.
+- **Não iniciado:** não há issue em andamento nem código na `main`.
+
+**Entregue em** é a primeira release que contém o merge do PR (`git tag --contains`): `v0.1.0` é a E1, `v0.2.0` é a E2 e `v0.3.0` é a E3. O que entrou na `main` depois da `v0.3.0` conta como E4, ainda sem release. A coluna Entrega das seções 4 e 6 continua com o planejado; quando o real difere dele, a Evidência diz.
+
+| Requisito | Situação | Entregue em | Evidência |
+| --- | --- | --- | --- |
+| RF-01 | Implementado | E1 | PR #59; tela de login no PR #74 |
+| RF-02 | Implementado | E1 | PR #62; telas no PR #77 |
+| RF-03 | Implementado | E1 | PR #62; telas no PR #77 |
+| RF-04 | Implementado | E1 | PR #64; telas no PR #77 |
+| RF-05 | Implementado | E1 | PR #67; busca na tela no PR #82. Só o Ensino Fundamental (nota na seção 4.1) |
+| RF-06 | Implementado | E1 | PR #68; tela no PR #82 |
+| RF-07 | Implementado | E2 | PR #89; tela no PR #101. A proposta não traz o quiz: ele é sugerido à parte, no RF-27 (PR #132, E4) |
+| RF-08 | Implementado | E1 | PR #70; tela no PR #85 |
+| RF-09 | Implementado | E2 | PR #94; tela no PR #101 |
+| RF-10 | Implementado | E2 | PR #96; tela no PR #102 |
+| RF-11 | Implementado | E2 | PR #93; tela no PR #102 |
+| RF-12 | Implementado | E1 / E2 | Lista no PR #71 (E1); busca e filtros no PR #92 (E2); telas nos PRs #85 e #102 |
+| RF-13 | Implementado | E2 | PR #91; tela no PR #102 |
+| RF-14 | Implementado | E1 | PR #72; tela no PR #87 |
+| RF-15 | Implementado | E1 | PR #87 |
+| RF-16 | Implementado | E1 | PR #78; tela no PR #87 |
+| RF-17 | Implementado | E1 | PR #72; tela no PR #87 |
+| RF-18 | Implementado | E2 | PR #99 |
+| RF-19 | Implementado | E3 | PR #105 |
+| RF-20 | Implementado | E3 | PR #106 |
+| RF-21 | Implementado | E3 | PR #107 |
+| RF-22 | Implementado | E1 | PR #79, com moderação frase a frase (seção 2.1) |
+| RF-23 | Parcial | E3 | PR #108, com as telas depois da aula; tela durante a aula no PR #110. Falta a tela para o curador sem o perfil de professor: as telas de sinalização ficam em `/sessoes`, que é só do Professor |
+| RF-24 | Implementado | E3 | PR #109; tela no PR #111 |
+| RF-25 | Implementado | E3 | PR #112 |
+| RF-26 | Implementado | E1 / E3 | Registro no PR #65 (E1); consulta no PR #69 (E3); tela no PR #111 |
+| RF-27 | Parcial | E4 | Quiz no cenário e aprovação no PR #128; sugestão pela IA no PR #132. Faltam o formulário do quiz no editor e a migration que dá quiz aos cenários já aprovados (#53); até lá, a exigência do quiz fica desligada (`cenarios.quiz.obrigatorio`) |
+| RF-28 | Parcial | E4 | Caso de uso `AplicacaoDoQuiz` no PR #131 (`AplicacaoDoQuizTest`). Faltam a projeção do quiz e o formulário das contagens (#53) |
+| RF-29 | Implementado | E4 | PR #130 (`EventoDoEncerramentoTest`). Os indicadores calculados a partir do registro são do RF-31 |
+| RF-30 | Parcial | E4 | Início e encerramento da sessão de controle no PR #135 (`SessaoDeControleEmSalaTest`). A aplicação do quiz na sessão depende da tela do RF-28 (#53) |
+| RF-31 | Em andamento | — | PR #136, aberto |
+| RF-32 | Não iniciado | — | A #54 prevê os botões de exportação |
+| RNF-01 | Implementado | E1 / E3 | Turmas sem lista de estudantes (PR #64); bloqueio de dados pessoais antes do envio, no RF-21 (PR #107, E3) |
+| RNF-02 | Implementado | E1 | Adaptador de IA no PR #75; nenhuma classe fora do módulo `ia` usa o Spring AI, sem regra automática que o garanta |
+| RNF-03 | Implementado e medido | E2 | PR #90. Planejado para a E1. Medido como primeira frase aprovada na tela em até 3 s (nota abaixo) |
+| RNF-04 | Implementado | E1 / E3 | Estado da sessão a cada interação no PR #72 (E1); retomada após falha no PR #106 (E3). Planejado para a E3 |
+| RNF-05 | Parcial | E1 | Controles por clique e atalhos de teclado no PR #87. Não verificado: o tutorial de até 15 minutos e a condução da primeira sessão por um professor sem formação técnica |
+| RNF-06 | Parcial | E1 | Texto da conversa com no mínimo 28 px no modo projeção (PR #87). Não verificado: o contraste mínimo |
+| RNF-07 | Parcial | — | Aplicação web, sem instalação. Não verificado: os navegadores e as resoluções do requisito |
+| RNF-08 | Parcial | — | Atributos ARIA nas telas, conferidos em testes de tela. Não verificado: a conformidade às WCAG 2.1 AA |
+| RNF-09 | Parcial | E1 a E3 | Argon2 e sessão que expira por inatividade (PR #59); testes de quebra de personagem (PR #97, E3). O HTTPS está configurado no Caddy (PR #63), mas o sistema não está implantado (RNF-17) |
+| RNF-10 | Implementado | E1 | Metadados de cada resposta gravados pelo adaptador (PR #75) |
+| RNF-11 | Implementado | E1 | Módulos verificados pelo Spring Modulith (`ArquiteturaModulosTest`), com o módulo técnico Eventos (nota na seção 6); prompts versionados (PR #76); cobertura mínima de 80% e análise estática no pipeline (PR #60) |
+| RNF-12 | Parcial | E1 | Pipeline com testes, imagem, implantação e reversão (PRs #60 e #63). A implantação automática fica desligada até existir o ambiente (`DEPLOY_HABILITADO`, checklist de `docs/operacao/hospedagem.md` sem marcar; #126); a reversão em até 15 minutos não foi medida |
+| RNF-13 | Implementado | E2 | PR #95. As métricas não estão expostas a um coletor (nota na seção 6, RNF-18) |
+| RNF-14 | Não iniciado | — | Depende do RF-32 |
+| RNF-15 | Implementado | E4 | PR #133 |
+| RNF-16 | Parcial | — | Não medido, depende do ambiente da #126 |
+| RNF-17 | Em andamento | — | Acréscimo da 3.0; #126 |
+| RNF-18 | Em andamento | — | Acréscimo da 3.0; #120 |
+| RNF-19 | Em andamento | — | Acréscimo da 3.0; #121 |
+
+**Fora da matriz:**
+
+- **Catálogo da BNCC do Ensino Médio:** Não iniciado. O catálogo ainda não traz o Ensino Médio (seção 2.2). O grupo ainda não decidiu se ele entra na POC.
+
+**Regras de negócio.** Cada RN segue a situação do RF que a cita na coluna Regras. As exceções são estas:
+
+- **RN-26:** depende da migration que dá quiz aos cenários já aprovados e do formulário do quiz (#53). Até lá, a exigência do quiz fica desligada.
+- **RN-28 e RN-29:** o registro (RF-29) e os contadores estão na `main`. Os indicadores e a taxa de erros entram com o RF-31 (PR #136).
+- **RN-33:** entregue com o RNF-15, no PR #133.
+
+**RNF-03 medido.** O texto do RNF-03 fala em primeiro trecho. A medição usou o critério da #80: a primeira frase aprovada na tela, depois da moderação frase a frase, em até 3 s em 95% de 30 perguntas de referência. Os relatórios estão em `docs/spikes/primeira-frase-aprovada`.
+
+- **Relatório 01:** 93,3%, abaixo da meta (#19, PR #81).
+- **Relatórios 02 a 04:** repetiram a mesma configuração e ficaram entre 56,7% e 73,3%. Isso levou aos ajustes da #80.
+- **Relatórios 08 e 09:** com a configuração final (PR #90), deram 96,7% e 100%. O README do spike exige 95% em mais de uma execução.
+- **Resposta completa:** em todos esses relatórios, 30 de 30 respostas completas saíram em até 10 s.
+- **Onde foi medido:** na máquina do grupo, sem a rede da escola nem a VM de produção.
+
 ## 8. Rastreabilidade
 
 A matriz liga cada elemento da descrição da POC (Ficha, seção 1.3) e das decisões do projeto aos requisitos e regras que os atendem. Ela deve ser atualizada a cada mudança, permitindo a **rastreabilidade bidirecional**: de um elemento do problema chega-se aos requisitos, e de um requisito chega-se ao motivo de sua existência.
