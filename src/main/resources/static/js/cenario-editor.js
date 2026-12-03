@@ -48,18 +48,7 @@ document.querySelectorAll("form[data-editor-cenario]").forEach((formulario) => {
       mostrar(Number(link.dataset.irPara), campo);
       return;
     }
-    const vincular = evento.target.closest("[data-vincular]");
-    if (vincular) {
-      adicionar(vincular.dataset.vincular, vincular.dataset.descricao);
-      vincular.textContent = "Vinculada";
-      vincular.disabled = true;
-      return;
-    }
-    const remover = evento.target.closest("[data-remover]");
-    if (remover) {
-      remover.closest("li").remove();
-      alterouHabilidades();
-    }
+    habilidades.tratarClique(evento);
   });
 
   // O navegador recusa o envio com o título vazio; leva o autor até a etapa do campo.
@@ -67,23 +56,6 @@ document.querySelectorAll("form[data-editor-cenario]").forEach((formulario) => {
     const etapa = evento.target.closest("[data-etapa]");
     if (etapa && etapa.hidden) mostrar(Number(etapa.dataset.etapa));
   }, true);
-
-  // Enter na busca da BNCC busca, em vez de enviar o formulário.
-  formulario.querySelector("#bncc-busca").addEventListener("keydown", (evento) => {
-    if (evento.key === "Enter") evento.preventDefault();
-  });
-
-  const adicionar = (codigo, descricao) => {
-    if (lista.querySelector(`[data-habilidade="${CSS.escape(codigo)}"]`)) return;
-    const item = modelo.content.firstElementChild.cloneNode(true);
-    item.dataset.habilidade = codigo;
-    item.querySelector("input").value = codigo;
-    item.querySelector("strong").textContent = codigo;
-    item.querySelector("span").textContent = descricao;
-    item.querySelector("[data-remover]").setAttribute("aria-label", `Remover ${codigo}`);
-    lista.append(item);
-    alterouHabilidades();
-  };
 
   // Campo oculto não dispara "change": avisa o formulário, para o HTMX atualizar o que falta. As habilidades
   // vinculadas também são as sugestões do campo de habilidade de cada questão do quiz.
@@ -98,6 +70,8 @@ document.querySelectorAll("form[data-editor-cenario]").forEach((formulario) => {
     }));
     formulario.dispatchEvent(new Event("change", { bubbles: true }));
   };
+  const habilidades = listaDeHabilidades(lista, modelo, alterouHabilidades);
+  habilidades.buscarSemEnviar(formulario.querySelector("#bncc-busca"));
 
   // Quiz (RF-27, RN-26): de 3 a 10 questões. Adicionar e remover renumera os campos indexados, que o servidor
   // lê como quiz[0].enunciado, quiz[0].alternativas[2] e quiz[0].correta.

@@ -35,41 +35,15 @@ document.querySelectorAll("dialog[data-sugestao]").forEach((dialogo) => {
       dialogo.close();
       return;
     }
-    const vincular = evento.target.closest("[data-vincular]");
-    if (vincular) {
-      adicionar(vincular.dataset.vincular, vincular.dataset.descricao);
-      vincular.textContent = "Vinculada";
-      vincular.disabled = true;
-      return;
-    }
-    const remover = evento.target.closest("[data-remover]");
-    if (remover) {
-      remover.closest("li").remove();
-      alterouHabilidades();
-    }
+    habilidades.tratarClique(evento);
   });
 
-  const adicionar = (codigo, descricao) => {
-    if (lista.querySelector(`[data-habilidade="${CSS.escape(codigo)}"]`)) return;
-    const item = modelo.content.firstElementChild.cloneNode(true);
-    item.dataset.habilidade = codigo;
-    item.querySelector("input").value = codigo;
-    item.querySelector("strong").textContent = codigo;
-    item.querySelector("span").textContent = descricao;
-    item.querySelector("[data-remover]").setAttribute("aria-label", `Remover ${codigo}`);
-    lista.append(item);
-    alterouHabilidades();
-  };
-
-  const alterouHabilidades = () => {
+  const habilidades = listaDeHabilidades(lista, modelo, () => {
     semHabilidade.hidden = lista.children.length > 0;
     semHabilidade.classList.remove("field-error");
-  };
-
-  // Enter na busca da BNCC busca, em vez de pedir a sugestão.
-  busca.addEventListener("keydown", (evento) => {
-    if (evento.key === "Enter") evento.preventDefault();
   });
+  // Enter na busca da BNCC busca, em vez de pedir a sugestão.
+  habilidades.buscarSemEnviar(busca);
 
   formulario.addEventListener("submit", (evento) => {
     // O servidor recusa sem habilidade; aqui o aviso chega antes de gastar a ida até lá.
