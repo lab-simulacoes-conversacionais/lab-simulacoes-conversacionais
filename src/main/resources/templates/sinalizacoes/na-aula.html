@@ -73,7 +73,7 @@
   </div>
   <div class="modal-footer">
     <th:block th:if="${situacao == 'PODE_SINALIZAR'}">
-      <button class="btn btn-ghost" type="button" data-fechar>Cancelar</button>
+      <button th:replace="~{fragmentos/base :: cancelarDialogo}"></button>
       <button class="btn btn-primary" type="submit">
         <svg th:replace="~{fragmentos/base :: iconeBandeira}"></svg> Enviar sinalização
       </button>

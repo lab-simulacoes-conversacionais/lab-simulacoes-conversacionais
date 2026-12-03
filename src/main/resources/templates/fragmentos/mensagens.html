@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!--/*
+  Mensagens de uma ação, que o controller põe no modelo ou no flash como 'sucesso' e 'erro'. Cada uma só aparece
+  quando existe. Uso: <p th:replace="~{fragmentos/mensagens :: sucesso}"></p> e
+  <p th:replace="~{fragmentos/mensagens :: erro}"></p>.
+*/-->
+
+<!--/* RNF-08 (4.1.3): o leitor de tela anuncia o sucesso sem tirar o foco de onde a pessoa está. */-->
+<p th:fragment="sucesso" th:if="${sucesso}" class="success-notice" role="status"><span aria-hidden="true">✓</span> <span th:text="${sucesso}">ok</span></p>
+
+<!--/* RNF-08 (3.3.1): o erro recebe o foco ao carregar a página, e o leitor de tela o lê. */-->
+<p th:fragment="erro" th:if="${erro}" class="field-error" role="alert" tabindex="-1" autofocus th:text="${erro}">erro</p>
+
+</body>
+</html>

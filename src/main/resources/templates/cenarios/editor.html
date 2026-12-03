@@ -30,8 +30,8 @@
     </a>
   </div>
 
-  <p th:if="${sucesso}" class="success-notice" role="status"><span aria-hidden="true">✓</span> <span th:text="${sucesso}">ok</span></p>
-  <p th:if="${erro}" class="field-error" role="alert" tabindex="-1" autofocus th:text="${erro}">erro</p>
+  <p th:replace="~{fragmentos/mensagens :: sucesso}"></p>
+  <p th:replace="~{fragmentos/mensagens :: erro}"></p>
   <div th:if="${devolucao}" class="danger-callout editor-callout" role="note">
     <span aria-hidden="true">!</span>
     <div>
@@ -122,24 +122,12 @@
 
           <h3 class="skills-title">Habilidades vinculadas</h3>
           <ul class="skill-list" data-habilidades>
-            <li class="skill-result" th:each="h : ${habilidadesEscolhidas}" th:attr="data-habilidade=${h.codigo}">
-              <input type="hidden" name="habilidades" th:value="${h.codigo}">
-              <strong th:text="${h.codigo}">EF08HI03</strong>
-              <span th:text="${h.descricao}">Descrição</span>
-              <button type="button" class="text-button" data-remover th:attr="aria-label=|Remover ${h.codigo}|">Remover</button>
-            </li>
+            <th:block th:each="h : ${habilidadesEscolhidas}"><li th:replace="~{cenarios/fragmentos :: habilidadeVinculada(${h})}"></li></th:block>
           </ul>
           <p class="field-description" data-sem-habilidade th:hidden="${!habilidadesEscolhidas.isEmpty()}">
             Nenhuma habilidade vinculada. Todo cenário precisa de ao menos uma para ir à curadoria.
           </p>
-          <template data-modelo-habilidade>
-            <li class="skill-result">
-              <input type="hidden" name="habilidades">
-              <strong></strong>
-              <span></span>
-              <button type="button" class="text-button" data-remover>Remover</button>
-            </li>
-          </template>
+          <template data-modelo-habilidade><li th:replace="~{cenarios/fragmentos :: habilidadeVinculada(null)}"></li></template>
         </div>
       </fieldset>
 
@@ -301,24 +289,12 @@
         <div id="sugestao-bncc-resultados" class="sugestao-bncc-resultados" aria-live="polite"></div>
 
         <ul class="skill-list" data-habilidades-da-sugestao>
-          <li class="skill-result" th:each="h : ${habilidadesDaSugestao}" th:attr="data-habilidade=${h.codigo}">
-            <input type="hidden" name="habilidades" th:value="${h.codigo}">
-            <strong th:text="${h.codigo}">EF08HI03</strong>
-            <span th:text="${h.descricao}">Descrição</span>
-            <button type="button" class="text-button" data-remover th:attr="aria-label=|Remover ${h.codigo}|">Remover</button>
-          </li>
+          <th:block th:each="h : ${habilidadesDaSugestao}"><li th:replace="~{cenarios/fragmentos :: habilidadeVinculada(${h})}"></li></th:block>
         </ul>
         <p class="field-description" data-sem-habilidade th:hidden="${!habilidadesDaSugestao.isEmpty()}">
           Vincule ao menos uma habilidade para a IA saber o que o cenário precisa trabalhar.
         </p>
-        <template data-modelo-habilidade>
-          <li class="skill-result">
-            <input type="hidden" name="habilidades">
-            <strong></strong>
-            <span></span>
-            <button type="button" class="text-button" data-remover>Remover</button>
-          </li>
-        </template>
+        <template data-modelo-habilidade><li th:replace="~{cenarios/fragmentos :: habilidadeVinculada(null)}"></li></template>
       </div>
       <div class="modal-footer">
         <p class="sugestao-gerando" data-gerando aria-live="polite" hidden>

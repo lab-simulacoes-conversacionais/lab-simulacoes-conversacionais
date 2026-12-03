@@ -15,7 +15,7 @@
     <span class="badge badge-pending"><span aria-hidden="true">•</span>Rascunho</span>
   </div>
 
-  <p th:if="${erro}" class="field-error" role="alert" tabindex="-1" autofocus th:text="${erro}">erro</p>
+  <p th:replace="~{fragmentos/mensagens :: erro}"></p>
 
   <form th:action="@{/admin/usuarios}" method="post" class="form-layout" data-resumo>
     <section class="card complete-form">

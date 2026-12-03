@@ -14,7 +14,7 @@
   continuacao e, se houver mais, proximaDepoisDe e proximaDepoisDeId. Depois de uma triagem: sucesso ou erro.
 -->
 <main id="conteudo" tabindex="-1" class="page curator-page">
-  <a class="back-link" th:href="@{/}">Voltar ao início</a>
+  <a th:replace="~{fragmentos/base :: voltarAoInicio}"></a>
   <div class="library-heading">
     <div>
       <p class="eyebrow">QUALIDADE PEDAGÓGICA</p>
@@ -40,11 +40,11 @@
     </div>
   </div>
 
-  <p th:if="${sucesso}" class="success-notice" role="status"><span aria-hidden="true">✓</span> <span th:text="${sucesso}">ok</span></p>
-  <p th:if="${erro}" class="field-error" role="alert" tabindex="-1" autofocus th:text="${erro}">erro</p>
+  <p th:replace="~{fragmentos/mensagens :: sucesso}"></p>
+  <p th:replace="~{fragmentos/mensagens :: erro}"></p>
 
   <div class="empty-state" th:if="${sinalizacoes.isEmpty()}">
-    <div class="empty-shapes" aria-hidden="true"><span></span><span></span></div>
+    <div th:replace="~{fragmentos/base :: formasDoVazio}"></div>
     <h2 th:text="${continuacao} ? 'Não há mais sinalizações nesta fila' : 'Nenhuma sinalização aguardando triagem'">Nenhuma sinalização aguardando triagem</h2>
     <p>Quando um professor ou curador sinalizar uma resposta do personagem, ela aparece aqui.</p>
     <a class="btn btn-secondary" th:if="${continuacao}" th:href="@{/curadoria/sinalizacoes}">Voltar ao início da fila</a>
@@ -99,7 +99,7 @@
       <form method="post" th:action="@{/curadoria/sinalizacoes/{id}/confirmar(id=${s.id()})}">
         <div class="modal-head">
           <h2 th:id="|confirmar-${s.id()}-titulo|">Confirmar sinalização</h2>
-          <button class="icon-button" type="button" data-fechar aria-label="Fechar">×</button>
+          <button th:replace="~{fragmentos/base :: fecharDialogo}"></button>
         </div>
         <div class="modal-body">
           <div th:replace="~{sinalizacoes/fila :: trecho(${s})}"></div>
@@ -113,7 +113,7 @@
           </fieldset>
         </div>
         <div class="modal-footer">
-          <button class="btn btn-ghost" type="button" data-fechar>Cancelar</button>
+          <button th:replace="~{fragmentos/base :: cancelarDialogo}"></button>
           <button class="btn btn-primary" type="submit">Confirmar sinalização</button>
         </div>
       </form>
@@ -124,14 +124,14 @@
       <form method="post" th:action="@{/curadoria/sinalizacoes/{id}/descartar(id=${s.id()})}">
         <div class="modal-head">
           <h2 th:id="|descartar-${s.id()}-titulo|">Descartar sinalização?</h2>
-          <button class="icon-button" type="button" data-fechar aria-label="Fechar">×</button>
+          <button th:replace="~{fragmentos/base :: fecharDialogo}"></button>
         </div>
         <div class="modal-body">
           <div th:replace="~{sinalizacoes/fila :: trecho(${s})}"></div>
           <p class="modal-intro">A sinalização sai da fila sem gravidade final e não entra na taxa de erros. A decisão fica registrada no log de auditoria.</p>
         </div>
         <div class="modal-footer">
-          <button class="btn btn-ghost" type="button" data-fechar>Cancelar</button>
+          <button th:replace="~{fragmentos/base :: cancelarDialogo}"></button>
           <button class="btn btn-primary" type="submit">Descartar sinalização</button>
         </div>
       </form>

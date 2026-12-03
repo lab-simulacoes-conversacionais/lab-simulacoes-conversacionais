@@ -63,7 +63,7 @@
   <dialog class="modal modal-sinalizacao" id="sinalizacao" aria-labelledby="sinalizacao-titulo" data-sinalizacao>
     <div class="modal-head">
       <h2 id="sinalizacao-titulo">Sinalizar erro na resposta</h2>
-      <button class="icon-button" type="button" data-fechar aria-label="Fechar">×</button>
+      <button th:replace="~{fragmentos/base :: fecharDialogo}"></button>
     </div>
     <div id="sinalizacao-conteudo">
       <div class="modal-body"><p class="modal-intro">Carregando a última resposta do personagem…</p></div>
@@ -73,7 +73,7 @@
   <dialog class="modal" id="encerramento" aria-labelledby="encerramento-titulo" data-encerramento>
     <div class="modal-head">
       <h2 id="encerramento-titulo">Encerrar esta sessão?</h2>
-      <button class="icon-button" type="button" data-fechar aria-label="Fechar">×</button>
+      <button th:replace="~{fragmentos/base :: fecharDialogo}"></button>
     </div>
     <p class="success-notice modal-aviso" role="status" th:if="${quizRegistrado}"><span aria-hidden="true">✓</span> Quiz registrado. Agora registre a participação da turma.</p>
     <!-- RF-29: a participação da turma (1 a 5) ou o encerramento sem registrá-la; único caminho que encerra. -->

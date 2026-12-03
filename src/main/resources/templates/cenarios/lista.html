@@ -10,7 +10,7 @@
   Os cartões seguem a biblioteca do protótipo.
 -->
 <main id="conteudo" tabindex="-1" class="page">
-  <a class="back-link" th:href="@{/}">Voltar ao início</a>
+  <a th:replace="~{fragmentos/base :: voltarAoInicio}"></a>
   <div class="library-heading">
     <div>
       <p class="eyebrow">CONTEÚDO PEDAGÓGICO</p>
@@ -20,8 +20,8 @@
     <a class="btn btn-primary" th:href="@{/cenarios/novo}"><svg th:replace="~{fragmentos/base :: iconeMais}"></svg> Criar cenário</a>
   </div>
 
-  <p th:if="${sucesso}" class="success-notice" role="status"><span aria-hidden="true">✓</span> <span th:text="${sucesso}">ok</span></p>
-  <p th:if="${erro}" class="field-error" role="alert" tabindex="-1" autofocus th:text="${erro}">erro</p>
+  <p th:replace="~{fragmentos/mensagens :: sucesso}"></p>
+  <p th:replace="~{fragmentos/mensagens :: erro}"></p>
 
   <div class="library-grid" th:unless="${cenarios.isEmpty()}">
     <section class="card" th:each="c : ${cenarios}">
@@ -42,10 +42,7 @@
         <span aria-hidden="true">!</span>
         <div><strong>Comentário da curadoria</strong><p th:text="${c.devolucao}">Comentário</p></div>
       </div>
-      <div class="meta">
-        <span th:if="${c.ano}" th:text="|${c.ano}º ano|">8º ano</span>
-        <span th:each="h : ${c.habilidades}" th:text="${h}">EF08HI03</span>
-      </div>
+      <div th:replace="~{cenarios/fragmentos :: anoEHabilidades(${c})}"></div>
       <div class="library-card-footer">
         <small th:text="${c.editavel} ? 'Rascunho editável' : 'Bloqueado para edição'">Rascunho editável</small>
         <span class="card-actions">
@@ -61,7 +58,7 @@
   </div>
 
   <div class="empty-state" th:if="${cenarios.isEmpty()}">
-    <div class="empty-shapes" aria-hidden="true"><span></span><span></span></div>
+    <div th:replace="~{fragmentos/base :: formasDoVazio}"></div>
     <h2 th:text="${pagina == 0} ? 'Você ainda não criou cenários' : 'Não há mais cenários'">Você ainda não criou cenários</h2>
     <p>Monte um cenário com personagem, objetivos e vínculo à BNCC.</p>
     <a class="btn btn-secondary" th:href="@{/cenarios/novo}">Criar cenário</a>

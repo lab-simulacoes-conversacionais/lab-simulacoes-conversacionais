@@ -10,7 +10,7 @@
   anos e habilidades que trazem algum cenário; a paginação mantém o que foi filtrado.
 -->
 <main id="conteudo" tabindex="-1" class="page">
-  <a class="back-link" th:href="@{/}">Voltar ao início</a>
+  <a th:replace="~{fragmentos/base :: voltarAoInicio}"></a>
   <div class="library-heading">
     <div>
       <p class="eyebrow">CONTEÚDO PEDAGÓGICO</p>
@@ -20,8 +20,8 @@
     <a class="btn btn-primary" th:href="@{/cenarios/novo}"><svg th:replace="~{fragmentos/base :: iconeMais}"></svg> Criar cenário</a>
   </div>
 
-  <p th:if="${sucesso}" class="success-notice" role="status"><span aria-hidden="true">✓</span> <span th:text="${sucesso}">ok</span></p>
-  <p th:if="${erro}" class="field-error" role="alert" tabindex="-1" autofocus th:text="${erro}">erro</p>
+  <p th:replace="~{fragmentos/mensagens :: sucesso}"></p>
+  <p th:replace="~{fragmentos/mensagens :: erro}"></p>
 
   <form class="card filter-card" method="get" th:action="@{/biblioteca}" role="search" aria-label="Filtrar cenários">
     <div class="search-field">
@@ -72,10 +72,7 @@
       </div>
       <h2 th:text="${c.titulo}">Título</h2>
       <p th:text="|${c.faixaEtaria} · ${c.duracaoPrevistaMin} minutos|">13 a 15 anos · 20 minutos</p>
-      <div class="meta">
-        <span th:if="${c.ano}" th:text="|${c.ano}º ano|">8º ano</span>
-        <span th:each="h : ${c.habilidades}" th:text="${h}">EF08HI03</span>
-      </div>
+      <div th:replace="~{cenarios/fragmentos :: anoEHabilidades(${c})}"></div>
       <div class="library-card-footer">
         <small th:text="|v${c.numeroDaVersao} · aprovado em ${item.aprovadoEm}|">v1 · aprovado em 13/11/2026</small>
         <span class="card-actions">
@@ -89,14 +86,14 @@
   </div>
 
   <div class="empty-state" th:if="${cenarios.isEmpty() and filtrando}">
-    <div class="empty-shapes" aria-hidden="true"><span></span><span></span></div>
+    <div th:replace="~{fragmentos/base :: formasDoVazio}"></div>
     <h2>Nenhum cenário encontrado</h2>
     <p>Tente remover filtros ou buscar outro termo.</p>
     <a class="btn btn-secondary" th:href="@{/biblioteca}">Limpar filtros</a>
   </div>
 
   <div class="empty-state" th:if="${cenarios.isEmpty() and !filtrando}">
-    <div class="empty-shapes" aria-hidden="true"><span></span><span></span></div>
+    <div th:replace="~{fragmentos/base :: formasDoVazio}"></div>
     <h2 th:text="${pagina == 0} ? 'Nenhum cenário aprovado ainda' : 'Não há mais cenários'">Nenhum cenário aprovado ainda</h2>
     <p>Os cenários aparecem aqui depois de aprovados pela curadoria.</p>
     <a class="btn btn-secondary" th:href="@{/cenarios/novo}">Criar cenário</a>

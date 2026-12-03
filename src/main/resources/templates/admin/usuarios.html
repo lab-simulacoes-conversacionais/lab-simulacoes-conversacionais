@@ -15,8 +15,8 @@
     <a class="btn btn-primary" th:href="@{/admin/usuarios/novo}">Adicionar usuário</a>
   </div>
 
-  <p th:if="${sucesso}" class="success-notice" role="status"><span aria-hidden="true">✓</span> <span th:text="${sucesso}">ok</span></p>
-  <p th:if="${erro}" class="field-error" role="alert" tabindex="-1" autofocus th:text="${erro}">erro</p>
+  <p th:replace="~{fragmentos/mensagens :: sucesso}"></p>
+  <p th:replace="~{fragmentos/mensagens :: erro}"></p>
 
   <section class="card table-card admin-users">
     <div class="table-wrap">
