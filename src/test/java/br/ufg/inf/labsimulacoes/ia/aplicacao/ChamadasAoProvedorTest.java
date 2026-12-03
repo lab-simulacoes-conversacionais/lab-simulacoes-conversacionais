@@ -293,6 +293,59 @@ class ChamadasAoProvedorTest {
         assertThat(observada("geracao").erro()).isSameAs(foraDoAr);
     }
 
+    /**
+     * Caracterização (issue #117): depois do primeiro trecho, a espera já parou sem erro, uma vez só; a falha do
+     * provedor no meio do stream fica só na geração.
+     */
+    @Test
+    void falhaDepoisDoPrimeiroTrechoNaoMarcaAEsperaComErro() {
+        var caiu = new FalhaNoProvedorDeIa("caiu no meio", null);
+        when(provedor.conversar(any(), any())).thenAnswer(chamada -> {
+            chamada.<Consumer<String>>getArgument(1).accept("Sou ");
+            throw caiu;
+        });
+
+        assertThatThrownBy(() -> chamadas.responder(PEDIDO, trecho -> {})).isSameAs(caiu);
+
+        assertThat(esperas()).singleElement().satisfies(espera -> assertThat(espera.erro()).isNull());
+        assertThat(observada("geracao").erro()).isSameAs(caiu);
+    }
+
+    /**
+     * Caracterização (issue #117): a espera para antes de o primeiro trecho seguir para quem chamou, então o erro de
+     * quem recebe esse trecho não a marca, e ela para uma vez só.
+     */
+    @Test
+    void erroDeQuemRecebeOPrimeiroTrechoNaoMarcaAEspera() {
+        var fechou = new IllegalStateException("a tela fechou");
+        when(provedor.conversar(any(), any())).thenAnswer(chamada -> {
+            chamada.<Consumer<String>>getArgument(1).accept("Sou ");
+            return null;
+        });
+
+        assertThatThrownBy(() -> chamadas.responder(PEDIDO, trecho -> {
+                    throw fechou;
+                })).isSameAs(fechou);
+
+        assertThat(esperas()).singleElement().satisfies(espera -> assertThat(espera.erro()).isNull());
+        assertThat(observada("geracao").erro()).isSameAs(fechou);
+    }
+
+    /** Caracterização (issue #117): sem nenhum trecho, a espera para uma vez só, com o erro. */
+    @Test
+    void esperaSemTrechoParaUmaVezSo() {
+        when(provedor.conversar(any(), any())).thenThrow(new FalhaNoProvedorDeIa("fora do ar", null));
+        assertThatThrownBy(() -> chamadas.responder(PEDIDO, trecho -> {})).isInstanceOf(FalhaNoProvedorDeIa.class);
+
+        assertThat(esperas()).singleElement().satisfies(espera -> assertThat(espera.erro()).isNotNull());
+    }
+
+    private List<Observada> esperas() {
+        return observacoes.paradas(ChamadasAoProvedor.OBSERVACAO).stream()
+                .filter(o -> "espera-do-primeiro-trecho".equals(o.valor(ChamadasAoProvedor.CHAVE)))
+                .toList();
+    }
+
     @Test
     void respostaSemTrechoParaAEsperaComErro() {
         when(provedor.conversar(any(), any())).thenReturn(new Geracao<>("", "m", Map.of(), null));
