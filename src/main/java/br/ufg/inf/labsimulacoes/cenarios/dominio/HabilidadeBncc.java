@@ -20,9 +20,10 @@ public record HabilidadeBncc(String codigo, String descricao, String etapa, List
         implements Serializable {
 
     /** Vale para as etapas da BNCC: EF08HI03, EF15LP01, EI03EO01, EM13LGG101. */
-    private static final Pattern CODIGO = Pattern.compile("[A-Z]{2}\\d{2}[A-Z]{2,4}\\d{2,3}");
+    private static final Pattern FORMATO_DO_CODIGO = Pattern.compile("[A-Z]{2}\\d{2}[A-Z]{2,4}\\d{2,3}");
 
-    static final Pattern ETAPA = Pattern.compile("[A-Z]{2}");
+    /** A sigla da etapa, como EF, que também abre o código. */
+    static final Pattern FORMATO_DA_ETAPA = Pattern.compile("[A-Z]{2}");
 
     static final int PRIMEIRO_ANO = 1;
     static final int ULTIMO_ANO = 9;
@@ -32,10 +33,10 @@ public record HabilidadeBncc(String codigo, String descricao, String etapa, List
         descricao = preenchido(descricao, "descrição");
         etapa = preenchido(etapa, "etapa");
         componente = preenchido(componente, "componente");
-        if (!ETAPA.matcher(etapa).matches()) {
+        if (!FORMATO_DA_ETAPA.matcher(etapa).matches()) {
             throw new IllegalArgumentException("A etapa " + etapa + " não é uma sigla da BNCC, como EF");
         }
-        if (!CODIGO.matcher(codigo).matches() || !codigo.startsWith(etapa)) {
+        if (!FORMATO_DO_CODIGO.matcher(codigo).matches() || !codigo.startsWith(etapa)) {
             throw new IllegalArgumentException(
                     "O código " + codigo + " não está no formato oficial da BNCC para a etapa " + etapa);
         }
