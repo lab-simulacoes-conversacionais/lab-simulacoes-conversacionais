@@ -46,9 +46,11 @@ aplicar_tag() {
 }
 
 # O Prometheus só observa a aplicação: se ele não subir, a versão nova continua no ar, e o erro fica no log.
+# O --force-recreate é necessário: o deploy troca o prometheus.yml por um arquivo novo, e o container,
+# montado no arquivo antigo, seguiria com a configuração antiga, porque a definição no compose não mudou.
 subir_prometheus() {
     log "Subindo o Prometheus"
-    compose up -d --no-deps prometheus || erro "O Prometheus não subiu. A aplicação continua no ar; veja docs/ies/observabilidade.md."
+    compose up -d --no-deps --force-recreate prometheus || erro "O Prometheus não subiu. A aplicação continua no ar; veja docs/ies/observabilidade.md."
 }
 
 # Troca para a tag pedida. Se ela não ficar saudável, volta sozinha para a tag que estava no ar.
