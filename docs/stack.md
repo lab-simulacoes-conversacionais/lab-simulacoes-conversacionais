@@ -141,7 +141,14 @@ O módulo Métricas guarda o que precisa em tabelas próprias (`metrica_*`, ver 
   - A sessão cuja versão ainda não está em `metrica_versao` (a aprovação ainda não chegou às métricas) fica no grupo `0` do recorte por cenário.
   - Duas triagens diferentes da mesma sinalização, que não deveriam acontecer: vale a de `triada_em` mais novo, e no empate fica a que chegou primeiro.
   - A sessão encerrada antes do RF-29, sem contadores, não tem nada estimado: aparece só como contagem no que ficou de fora, como sessão sem nota, porque também não tem nota. Quando a retenção calcula os contadores dela, eles chegam às métricas, mas ela continua fora por não ter nota.
-  - A tela do painel fica com a #54, e a exportação com o RF-32.
+  - A tela do painel fica com a #54.
+
+### Exportação de relatórios (RF-32)
+
+- **Rotas:** `GET /metricas/relatorio.csv` e `GET /metricas/relatorio.pdf`, com os filtros do painel na query string (`cenario`, `versao`, `turma`, `sessao`, `inicio` e `fim` em `AAAA-MM-DD`) e o `recorte` opcional (`VERSAO`, `CENARIO` ou `TURMA`). A resposta é um anexo com `Cache-Control: no-store`. `/metricas/**` só abre para o professor e o curador.
+- **Conteúdo:** o total do filtro, os grupos do recorte e a comparação com a aula expositiva, lidos da `ConsultaDasMetricas` numa transação só, com as mesmas regras do painel: o que o professor não pode filtrar ou recortar é recusado (403), e o conjunto abaixo do mínimo sai como "dados insuficientes", sem números. O relatório é agregado: o recorte por sessão é recusado (400; `PedidoDoRelatorio`, RN-31). O filtro por sessão continua sendo do curador, como no painel.
+- **Formato:** uma linha por indicador (seção, grupo, tipo, indicador, valor), igual nos dois arquivos. O CSV (Commons CSV) segue a RFC 4180, em UTF-8 com BOM, com ponto decimal; o PDF (OpenPDF 3.0, porque a 4.x exige o Java 25) é uma tabela em A4 paisagem, com os números no formato brasileiro. O indicador sem base fica vazio no CSV e com um travessão no PDF.
+- **Sem persistir (RNF-14):** o arquivo é gerado em memória a cada pedido. Só a exportação fica guardada, pelo evento `RelatorioExportado` (quem exportou, o formato e os filtros), que a Auditoria grava no log (RN-35). O evento é publicado depois que o arquivo foi gerado, na mesma transação da leitura.
 
 ### Adaptador de IA
 
