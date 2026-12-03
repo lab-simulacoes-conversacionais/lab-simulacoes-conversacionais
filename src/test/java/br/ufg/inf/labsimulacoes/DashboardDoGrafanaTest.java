@@ -85,7 +85,7 @@ class DashboardDoGrafanaTest {
 
     @Test
     void temErrosDaIaERespostasPorMinutoEAFracaoDentroDaMeta() {
-        assertThat(painel("Erros da IA por minuto").at("/targets/0/expr").asText()).contains("* 60");
+        assertThat(painel("Erros da IA por minuto").at("/targets/0/expr").asText()).contains("rate(", "[5m]", "* 60");
         assertThat(painel("Respostas por minuto (tráfego)").at("/targets/0/expr").asText()).contains("* 60");
         // O bucket de 3 s do RNF-03 (PrimeiraFraseNaTela.LIMITES), como o Prometheus o escreve.
         assertThat(painel("Primeiras frases em até 3 s").at("/targets/0/expr").asText()).contains("le=\"3.0\"");

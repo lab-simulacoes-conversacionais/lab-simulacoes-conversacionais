@@ -16,7 +16,7 @@
     "to": "now"
   },
   "schemaVersion": 41,
-  "version": 1,
+  "version": 4,
   "annotations": {
     "list": []
   },
@@ -383,7 +383,7 @@
       "id": 6,
       "type": "timeseries",
       "title": "Erros da IA por minuto",
-      "description": "Chamadas à IA que falharam, por operação (fala, moderação, sugestão, sugestão de quiz) e motivo, em erros por minuto.",
+      "description": "Taxa de chamadas à IA que falharam, em erros por minuto (média móvel de 5 minutos), por operação (fala, moderação, sugestão, sugestão de quiz) e motivo. O total exato do período está no número do topo. Só aparecem as combinações que tiveram algum erro no período.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -401,7 +401,7 @@
             "uid": "prometheus"
           },
           "refId": "A",
-          "expr": "sum by (operacao, motivo) (rate(simulacao_ia_erros_total[$__rate_interval])) * 60",
+          "expr": "sum by (operacao, motivo) (rate(simulacao_ia_erros_total[5m])) * 60\n  and on (operacao, motivo) sum by (operacao, motivo) (increase(simulacao_ia_erros_total[$__range])) > 0",
           "legendFormat": "{{operacao}} · {{motivo}}",
           "range": true,
           "instant": false
@@ -438,7 +438,8 @@
               }
             ]
           },
-          "decimals": 2
+          "decimals": 2,
+          "noValue": "Nenhum erro no período"
         },
         "overrides": []
       },
@@ -527,7 +528,8 @@
           "mode": "multi",
           "sort": "none"
         }
-      }
+      },
+      "interval": "1m"
     }
   ]
 }
