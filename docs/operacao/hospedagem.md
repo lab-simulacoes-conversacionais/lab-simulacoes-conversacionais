@@ -77,11 +77,12 @@ As duas VMs usam o perfil `prod` do Spring. A configuração dele está em `appl
 │   ├── historico-deploys.log cada deploy e reversão, com data e hora
 │   ├── backups/              dumps diários (permissão 700)
 │   ├── infra/                docker-compose.yml da versão implantada
+│   ├── prometheus/           prometheus.yml da versão implantada
 │   └── scripts/              scripts da versão implantada
 └── piloto/                   igual à homologação
 ```
 
-O deploy copia `infra/docker-compose.yml` e `scripts/` para a VM na versão da tag implantada. Mudanças no Caddyfile não vão pelo deploy, porque afetam os dois ambientes: para aplicá-las, atualize o clone na VM (`git pull` na main) e rode `sudo infra/provision.sh homologacao piloto`.
+O deploy copia `infra/docker-compose.yml`, `scripts/` e `infra/prometheus/` (para `prometheus/`) para a VM na versão da tag implantada, e sobe a aplicação e depois o Prometheus. Se o Prometheus não subir, a aplicação continua no ar, e o erro aparece no log do job. Mudanças no Caddyfile não vão pelo deploy, porque afetam os dois ambientes: para aplicá-las, atualize o clone na VM (`git pull` na main) e rode `sudo infra/provision.sh homologacao piloto`.
 
 ## Segredos
 
@@ -179,7 +180,7 @@ Pré-requisitos:
 
    O script instala o Docker pelo repositório oficial e cria o usuário `deploy`. Também deixa o SSH aceitando só chave, liga o ufw com 22, 80 e 443, ativa as atualizações de segurança automáticas, configura a rotação de logs do Docker, cria `/opt/poc23` e instala os timers de backup.
 
-3. Preencha os três `.env` com `sudoedit`: `/opt/poc23/homologacao/.env`, `/opt/poc23/piloto/.env` e `/opt/poc23/borda/.env`.
+3. Preencha os três `.env` com `sudoedit`: `/opt/poc23/homologacao/.env`, `/opt/poc23/piloto/.env` e `/opt/poc23/borda/.env`. Com os dois ambientes na mesma VM, defina `PROMETHEUS_PORT=9091` no `.env` do piloto; a homologação fica com o padrão, 9090.
 
 4. Rode o script de novo. A chave de deploy já está instalada, então o `--chave-deploy` pode ficar de fora:
 
