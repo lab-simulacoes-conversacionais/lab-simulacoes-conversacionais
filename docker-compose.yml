@@ -7,6 +7,8 @@ services:
     build: .
     environment:
       SPRING_PROFILES_ACTIVE: local
+      # Actuator na porta de gerenciamento, que não é publicada: só a rede do compose a alcança (issue #120).
+      MANAGEMENT_SERVER_PORT: 8081
       DB_HOST: postgres
       DB_PORT: 5432
       DB_NAME: ${DB_NAME:-lab_simulacoes}
@@ -26,8 +28,9 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+    # O Actuator atende na porta de gerenciamento (MANAGEMENT_SERVER_PORT, acima), que não é publicada.
     healthcheck:
-      test: ["CMD", "curl", "-fs", "http://localhost:8080/actuator/health"]
+      test: ["CMD", "curl", "-fs", "http://localhost:8081/actuator/health"]
       interval: 10s
       timeout: 3s
       retries: 6

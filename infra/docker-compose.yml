@@ -39,8 +39,9 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+    # O Actuator atende na porta de gerenciamento (perfil prod), que não é publicada (issue #120).
     healthcheck:
-      test: ["CMD", "curl", "-fs", "http://localhost:8080/actuator/health"]
+      test: ["CMD", "curl", "-fs", "http://localhost:8081/actuator/health"]
       interval: 10s
       timeout: 3s
       retries: 6
