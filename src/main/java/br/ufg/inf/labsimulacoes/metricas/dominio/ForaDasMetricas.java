@@ -11,8 +11,10 @@ package br.ufg.inf.labsimulacoes.metricas.dominio;
  * @param confirmadasDasSessoesSemContadores as sinalizações confirmadas, moderadas e graves, dessas sessões
  * @param sinalizacoesSemSessao as sinalizações confirmadas, moderadas e graves, cuja sessão não é mais conhecida
  * @param confirmadasDeSessoesAindaNaoMedidas as sinalizações confirmadas, moderadas e graves, de sessões que ainda não
- *     chegaram às métricas (em andamento ou com o encerramento ainda não processado); entram na taxa quando a sessão
- *     chegar
+ *     chegaram às métricas: sessões ainda não encerradas, em andamento ou abandonadas, ou com o encerramento ainda não
+ *     processado. A abandonada fica aberta até o professor encerrá-la ou até a retenção encerrá-la como esquecida, o
+ *     que só acontece depois do fim da POC e do prazo da RN-33; até lá, as sinalizações dela ficam aqui. Quando a
+ *     sessão chega às métricas, entram na taxa ou, se ela ficou sem nota, nas da sessão sem nota
  */
 public record ForaDasMetricas(
         int sessoesSemNota,

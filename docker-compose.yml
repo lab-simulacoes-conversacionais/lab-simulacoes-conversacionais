@@ -19,6 +19,8 @@ services:
       ADMIN_INICIAL_SENHA: ${ADMIN_INICIAL_SENHA:-}
       DADOS_EXEMPLO: ${DADOS_EXEMPLO:-true}
       DADOS_EXEMPLO_SENHA: ${DADOS_EXEMPLO_SENHA:-lab-local-2026}
+      # RF-31: mínimo de sessões de cada parte dos indicadores na visão do professor.
+      METRICAS_MINIMO_DE_SESSOES: ${METRICAS_MINIMO_DE_SESSOES:-3}
     ports:
       - "127.0.0.1:${APP_PORT:-8080}:8080"
     depends_on:
