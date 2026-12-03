@@ -46,6 +46,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Flux;
+import reactor.core.publisher.Signal;
 
 /**
  * Provedor de IA pelo Spring AI: ChatClient para as falas e as sugestões de cenário e de quiz, e o modelo
@@ -94,9 +95,9 @@ class ProvedorSpringAi implements ProvedorDeIa {
     }
 
     /**
-     * O streaming é lido na thread de quem chama. Um erro do provedor vem do iterador e vira
-     * {@link FalhaNoProvedorDeIa}; um erro de {@code aoReceberTrecho} sai do corpo do laço sem mudança,
-     * e fechar o stream cancela a requisição ao provedor.
+     * O streaming é lido na thread de quem chama. Um erro do provedor vira {@link FalhaNoProvedorDeIa}
+     * depois dos trechos que chegaram antes dele; um erro de {@code aoReceberTrecho} sai do corpo do laço
+     * sem mudança, e fechar o stream cancela a requisição ao provedor.
      */
     @Override
     public Geracao<String> conversar(PromptMontado prompt, Consumer<String> aoReceberTrecho) {
@@ -108,10 +109,20 @@ class ProvedorSpringAi implements ProvedorDeIa {
         StringBuilder texto = new StringBuilder();
         String modelo = null;
         UsoDoModelo uso = UsoDoModelo.desconhecido();
-        try (Stream<ChatResponse> respostas = doProvedor(() -> streaming.get().toStream())) {
-            Iterator<ChatResponse> iterador = respostas.iterator();
+        // O erro entra na fila como mais um sinal. Sem isso, o iterador do Reactor lança o erro assim que
+        // ele chega, descartando os trechos que ainda estavam na fila, porque o ChatClient entrega o
+        // streaming em outra thread.
+        try (Stream<Signal<ChatResponse>> sinais = doProvedor(() -> streaming.get().materialize().toStream())) {
+            Iterator<Signal<ChatResponse>> iterador = sinais.iterator();
             while (doProvedor(iterador::hasNext)) {
-                ChatResponse resposta = doProvedor(iterador::next);
+                Signal<ChatResponse> sinal = doProvedor(iterador::next);
+                if (sinal.isOnError()) {
+                    throw falhaDoProvedor(sinal.getThrowable());
+                }
+                if (!sinal.isOnNext()) {
+                    continue;
+                }
+                ChatResponse resposta = sinal.get();
                 String trecho = textoDe(resposta);
                 if (!trecho.isEmpty()) {
                     texto.append(trecho);
@@ -350,10 +361,16 @@ class ProvedorSpringAi implements ProvedorDeIa {
     private static <T> T doProvedor(Supplier<T> chamada) {
         try {
             return chamada.get();
-        } catch (FalhaNoProvedorDeIa e) {
-            throw e;
         } catch (RuntimeException e) {
-            throw new FalhaNoProvedorDeIa("O provedor de IA falhou: " + e.getClass().getSimpleName(), e);
+            throw falhaDoProvedor(e);
         }
+    }
+
+    /** A mensagem leva só o tipo do erro, nunca o texto, que pode trazer detalhes da requisição. */
+    private static FalhaNoProvedorDeIa falhaDoProvedor(Throwable erro) {
+        if (erro instanceof FalhaNoProvedorDeIa falha) {
+            return falha;
+        }
+        return new FalhaNoProvedorDeIa("O provedor de IA falhou: " + erro.getClass().getSimpleName(), erro);
     }
 }

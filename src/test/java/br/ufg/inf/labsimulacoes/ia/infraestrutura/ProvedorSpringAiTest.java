@@ -178,6 +178,22 @@ class ProvedorSpringAiTest {
     }
 
     @Test
+    void trechoQueChegouAntesDoErroDoProvedorNaoSePerde() {
+        // O ChatClient entrega o streaming em outra thread, então o erro pode chegar antes de o laço ler o
+        // trecho. Aqui não há troca de thread: os dois já estão na fila quando a leitura começa.
+        Flux<ChatResponse> trechoEErroJuntos = Flux.concat(
+                Flux.just(trecho("Sou ", null, null), trecho("Santos ", null, null)),
+                Flux.error(new IllegalStateException("HTTP 429 com detalhes")));
+        List<String> recebidos = new ArrayList<>();
+
+        assertThatThrownBy(() -> provedor.lerStreaming(() -> trechoEErroJuntos, recebidos::add))
+                .isInstanceOf(FalhaNoProvedorDeIa.class)
+                .hasCauseInstanceOf(IllegalStateException.class)
+                .hasMessageNotContaining("429");
+        assertThat(recebidos).containsExactly("Sou ", "Santos ");
+    }
+
+    @Test
     void erroAoIniciarOStreamingViraFalhaNoProvedor() {
         when(modelo.stream(any(Prompt.class))).thenThrow(new IllegalStateException("sem conexão"));
 
