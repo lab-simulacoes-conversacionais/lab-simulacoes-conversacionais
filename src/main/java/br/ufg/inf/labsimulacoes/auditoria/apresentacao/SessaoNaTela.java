@@ -16,14 +16,14 @@ public record SessaoNaTela(long id, String titulo, String turma, String data, St
 
     private static final ZoneId FUSO = ZoneId.of("America/Sao_Paulo");
     private static final Locale PORTUGUES = Locale.of("pt", "BR");
-    private static final DateTimeFormatter DATA =
+    private static final DateTimeFormatter DIA_DA_AULA =
             DateTimeFormatter.ofPattern("d 'de' MMMM 'de' yyyy", PORTUGUES).withZone(FUSO);
     private static final DateTimeFormatter MOMENTO =
             DateTimeFormatter.ofPattern("dd/MM/yyyy 'às' HH:mm", PORTUGUES).withZone(FUSO);
 
     static SessaoNaTela de(SessaoParaRevisao sessao, Instant limite) {
         return new SessaoNaTela(
-                sessao.id(), sessao.tituloDoCenario(), sessao.turma(), DATA.format(sessao.iniciadaEm()),
+                sessao.id(), sessao.tituloDoCenario(), sessao.turma(), DIA_DA_AULA.format(sessao.iniciadaEm()),
                 momento(limite), sessao.encerrada());
     }
 
