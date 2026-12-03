@@ -45,6 +45,7 @@ class ComparacaoComAulaExpositivaTest {
                 sessao(3, 20, 3L, TipoDaSessao.CONTROLE, 4, new QuizDaSessao(20, 1, 20, 10)));
 
         assertThat(ComparacaoComAulaExpositiva.disponiveis(soSimulacao, SERIES)).isEmpty();
+        assertThat(ComparacaoComAulaExpositiva.disponiveis(List.of(), SERIES)).isEmpty();
     }
 
     /** RN-28 e RF-28: sem nota ou sem quiz, a sessão não entra, e o lado pode sumir com ela. */
