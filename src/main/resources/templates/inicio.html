@@ -4,7 +4,7 @@
 <body th:hx-headers='|{"X-CSRF-TOKEN": "${_csrf.token}"}|'>
 <div th:replace="~{fragmentos/base :: topo(${email}, ${perfis})}"></div>
 
-<main class="page">
+<main id="conteudo" class="page">
   <div class="welcome-row">
     <div>
       <p class="eyebrow">LABORATÓRIO DE SIMULAÇÕES</p>

@@ -4,7 +4,7 @@
 <body>
 <div th:replace="~{fragmentos/base :: topo(${email}, ${perfis})}"></div>
 
-<main class="page form-page">
+<main id="conteudo" class="page form-page">
   <a class="back-link" th:href="@{/admin/turmas}">Voltar para configurações</a>
   <div class="library-heading">
     <div>
@@ -23,7 +23,7 @@
     </div>
   </div>
 
-  <p th:if="${erro}" class="field-error" role="alert" th:text="${erro}">erro</p>
+  <p th:if="${erro}" class="field-error" role="alert" tabindex="-1" autofocus th:text="${erro}">erro</p>
 
   <form method="post" class="form-layout" data-resumo
         th:action="${turma.editando} ? @{'/admin/turmas/' + ${turma.id}} : @{/admin/turmas}">

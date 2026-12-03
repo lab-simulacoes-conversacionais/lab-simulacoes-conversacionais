@@ -9,7 +9,7 @@
   autor volta ao rascunho e lê o comentário da devolução (RN-07), e abre o histórico de versões (RF-11).
   Os cartões seguem a biblioteca do protótipo.
 -->
-<main class="page">
+<main id="conteudo" class="page">
   <a class="back-link" th:href="@{/}">Voltar ao início</a>
   <div class="library-heading">
     <div>
@@ -21,7 +21,7 @@
   </div>
 
   <p th:if="${sucesso}" class="success-notice" role="status"><span aria-hidden="true">✓</span> <span th:text="${sucesso}">ok</span></p>
-  <p th:if="${erro}" class="field-error" role="alert" th:text="${erro}">erro</p>
+  <p th:if="${erro}" class="field-error" role="alert" tabindex="-1" autofocus th:text="${erro}">erro</p>
 
   <div class="library-grid" th:unless="${cenarios.isEmpty()}">
     <section class="card" th:each="c : ${cenarios}">
