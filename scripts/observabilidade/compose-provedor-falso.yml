@@ -1,0 +1,9 @@
+# Override do docker-compose.yml que liga a aplicação ao provedor-falso.py, rodando na máquina (issue #121). Uso:
+#   docker compose -f docker-compose.yml -f scripts/observabilidade/compose-provedor-falso.yml up -d app
+# Para voltar ao normal: docker compose up -d app
+services:
+  app:
+    environment:
+      SPRING_AI_OPENAI_BASE_URL: http://host.docker.internal:8099
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
