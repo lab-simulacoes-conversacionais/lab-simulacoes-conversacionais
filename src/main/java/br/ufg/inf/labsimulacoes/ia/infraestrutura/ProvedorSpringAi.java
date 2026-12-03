@@ -45,6 +45,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
+import reactor.core.publisher.Flux;
 
 /**
  * Provedor de IA pelo Spring AI: ChatClient para as falas e as sugestões de cenário e de quiz, e o modelo
@@ -99,13 +100,15 @@ class ProvedorSpringAi implements ProvedorDeIa {
      */
     @Override
     public Geracao<String> conversar(PromptMontado prompt, Consumer<String> aoReceberTrecho) {
+        return lerStreaming(() -> chat.prompt(paraPrompt(prompt)).stream().chatResponse(), aoReceberTrecho);
+    }
+
+    /** Lê o streaming do provedor; separado de {@link #conversar} para ser testado com qualquer fluxo. */
+    Geracao<String> lerStreaming(Supplier<Flux<ChatResponse>> streaming, Consumer<String> aoReceberTrecho) {
         StringBuilder texto = new StringBuilder();
         String modelo = null;
         UsoDoModelo uso = UsoDoModelo.desconhecido();
-        try (Stream<ChatResponse> respostas = doProvedor(() -> chat.prompt(paraPrompt(prompt))
-                .stream()
-                .chatResponse()
-                .toStream())) {
+        try (Stream<ChatResponse> respostas = doProvedor(() -> streaming.get().toStream())) {
             Iterator<ChatResponse> iterador = respostas.iterator();
             while (doProvedor(iterador::hasNext)) {
                 ChatResponse resposta = doProvedor(iterador::next);
