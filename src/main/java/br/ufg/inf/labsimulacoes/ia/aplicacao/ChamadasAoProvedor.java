@@ -216,29 +216,68 @@ public class ChamadasAoProvedor implements AdaptadorDeIa {
      * que deu certo.
      */
     private Geracao<String> gerar(PromptMontado prompt, Consumer<String> aoReceberTrecho) {
-        Observation espera = observacao(ESPERA_DO_PRIMEIRO_TRECHO).start();
-        boolean[] esperando = {true};
+        var espera = new EsperaDoPrimeiroTrecho(observacao(ESPERA_DO_PRIMEIRO_TRECHO).start());
         try {
             Geracao<String> geracao = medir(GERACAO, () -> provedor.conversar(prompt, trecho -> {
-                if (esperando[0]) {
-                    esperando[0] = false;
-                    espera.stop();
-                }
+                espera.chegouOPrimeiroTrecho();
                 aoReceberTrecho.accept(trecho);
             }));
-            if (esperando[0]) {
-                espera.error(new FalhaNoProvedorDeIa("O provedor terminou sem nenhum trecho", null));
-            }
+            espera.terminouSemTrecho();
             return geracao;
         } catch (RuntimeException e) {
-            if (esperando[0]) {
-                espera.error(e);
-            }
+            espera.falhouSemTrecho(e);
             throw e;
         } finally {
-            if (esperando[0]) {
-                espera.stop();
+            espera.fechar();
+        }
+    }
+
+    /**
+     * A observação da espera pelo primeiro trecho, parada uma vez só: sem erro, no primeiro trecho, ou com o erro, se
+     * a geração terminou ou falhou antes dele. Em qualquer outra saída, como um {@link Error}, {@link #fechar()} a
+     * para sem erro. Usada só na thread que lê o stream.
+     */
+    private static final class EsperaDoPrimeiroTrecho {
+
+        private final Observation observacao;
+        private boolean parada;
+
+        EsperaDoPrimeiroTrecho(Observation observacao) {
+            this.observacao = observacao;
+        }
+
+        void chegouOPrimeiroTrecho() {
+            if (!parada) {
+                parada = true;
+                observacao.stop();
             }
+        }
+
+        /** O provedor terminou sem mandar nenhum trecho: não conta como uma espera que deu certo. */
+        void terminouSemTrecho() {
+            if (!parada) {
+                pararComErro(new FalhaNoProvedorDeIa("O provedor terminou sem nenhum trecho", null));
+            }
+        }
+
+        void falhouSemTrecho(RuntimeException erro) {
+            if (!parada) {
+                pararComErro(erro);
+            }
+        }
+
+        /** Para a observação, sem erro, se nenhuma das saídas acima já a parou; chamado em qualquer saída. */
+        void fechar() {
+            if (!parada) {
+                parada = true;
+                observacao.stop();
+            }
+        }
+
+        private void pararComErro(Throwable erro) {
+            parada = true;
+            observacao.error(erro);
+            observacao.stop();
         }
     }
 
