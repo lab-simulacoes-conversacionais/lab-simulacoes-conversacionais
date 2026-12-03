@@ -5,7 +5,7 @@
 <div th:replace="~{fragmentos/base :: topo(${email}, ${perfis})}"></div>
 
 <!-- Preparação da sessão (RF-14), como no protótipo: a turma e um cenário aprovado (RN-01). -->
-<main class="page narrow-page">
+<main id="conteudo" tabindex="-1" class="page narrow-page">
   <a class="back-link" th:href="@{/}">Voltar ao início</a>
   <div class="step-heading">
     <div>
@@ -17,7 +17,7 @@
     <a class="btn btn-secondary" th:href="@{/sessoes/revisao}">Sessões recentes</a>
   </div>
 
-  <p th:if="${erro}" class="field-error" role="alert" th:text="${erro}">erro</p>
+  <p th:if="${erro}" class="field-error" role="alert" tabindex="-1" autofocus th:text="${erro}">erro</p>
 
   <form method="post" th:action="@{/sessoes}">
     <fieldset class="choice-fieldset">
@@ -55,12 +55,12 @@
       <legend class="section-title"><span class="section-title-main"><span>3</span><span class="legend-text">Escolha o tipo da aula</span></span></legend>
       <div class="choice-grid">
         <label class="choice-card">
-          <input type="radio" name="tipo" value="SIMULACAO" checked>
+          <input type="radio" name="tipo" value="SIMULACAO" th:checked="${!controle}">
           <span class="radio-ui" aria-hidden="true"></span>
           <span><strong>Simulação</strong><small>A turma conversa com o personagem simulado por IA.</small></span>
         </label>
         <label class="choice-card">
-          <input type="radio" name="tipo" value="CONTROLE">
+          <input type="radio" name="tipo" value="CONTROLE" th:checked="${controle}">
           <span class="radio-ui" aria-hidden="true"></span>
           <span><strong>Aula expositiva</strong><small>Sem conversa, com o mesmo quiz, para comparar com a simulação. O cenário precisa ter quiz.</small></span>
         </label>

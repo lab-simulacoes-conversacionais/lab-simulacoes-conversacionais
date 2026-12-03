@@ -1,10 +1,13 @@
 #!/usr/bin/env bash
 # Prepara uma VM Ubuntu 24.04 para os ambientes informados. Pode rodar de novo a qualquer momento: não
-# sobrescreve os .env nem os backups. Rode a partir de um clone do repositório, com sudo.
+# sobrescreve os .env, os backups nem os arquivos que o deploy mantém na versão da tag implantada. Rode a
+# partir de um clone do repositório, com sudo.
 #
-# Uso: sudo infra/provision.sh --chave-deploy <arquivo.pub> <ambiente> [ambiente...]
-# Exemplo, com os dois ambientes na mesma VM:
+# Uso: sudo infra/provision.sh [--chave-deploy <arquivo.pub>] <ambiente> [ambiente...]
+# A chave de deploy é obrigatória só no primeiro provisionamento. Exemplo, com os dois ambientes na mesma VM:
 #   sudo infra/provision.sh --chave-deploy deploy.pub homologacao piloto
+# Para rodar de novo depois, por exemplo para aplicar um Caddyfile novo:
+#   sudo infra/provision.sh homologacao piloto
 set -euo pipefail
 
 RAIZ=/opt/poc23
@@ -39,8 +42,15 @@ conferir_requisitos() {
     [[ -s "$chaves" ]] || falhar "$admin precisa ter uma chave em $chaves antes de desativar o login por senha."
 }
 
+# Só instala numa VM sem Docker. Atualizar o docker-ce reinicia o dockerd, o que derrubaria a aplicação, o
+# PostgreSQL e o Caddy de todos os ambientes; atualizar o Docker de uma VM no ar é uma tarefa à parte.
 instalar_docker() {
     log "Docker Engine e plugin Compose"
+    if command -v docker &>/dev/null && docker compose version &>/dev/null; then
+        printf 'Já instalados; o Docker não é atualizado aqui.\n'
+        systemctl enable --now docker
+        return 0
+    fi
     apt-get update -qq
     apt-get install -y -qq ca-certificates curl
 
@@ -85,6 +95,18 @@ EOF
     fi
 }
 
+# Exige uma linha de chave de fato: um arquivo só com comentários ou linhas em branco não deixa a pipeline entrar.
+# O tipo da chave pode vir depois de opções, como from="...", por isso não precisa estar no começo da linha.
+deploy_ja_tem_chave() {
+    local home
+    home=$(getent passwd "$USUARIO_DEPLOY" | cut -d: -f6) || return 1
+    [[ -n "$home" && -r "$home/.ssh/authorized_keys" ]] || return 1
+    # Um awk só, e não grep -v | grep -q: com pipefail, o grep -q sai cedo, o primeiro morre por SIGPIPE e a
+    # checagem falharia mesmo com chave.
+    awk '!/^[[:space:]]*#/ && /(^|[[:space:]])(ssh-|ecdsa-|sk-)[^[:space:]]+[[:space:]]+[A-Za-z0-9+\/=]+/ { achou = 1; exit }
+         END { exit !achou }' "$home/.ssh/authorized_keys"
+}
+
 criar_usuario_deploy() {
     local chave_publica=$1
     log "Usuário $USUARIO_DEPLOY"
@@ -96,7 +118,10 @@ criar_usuario_deploy() {
     dir_ssh="$(getent passwd "$USUARIO_DEPLOY" | cut -d: -f6)/.ssh"
     install -d -m 700 -o "$USUARIO_DEPLOY" -g "$USUARIO_DEPLOY" "$dir_ssh"
     touch "$dir_ssh/authorized_keys"
-    grep -qxF "$(cat "$chave_publica")" "$dir_ssh/authorized_keys" || cat "$chave_publica" >>"$dir_ssh/authorized_keys"
+    # Sem chave nova, mantém as que já estão autorizadas.
+    if [[ -n "$chave_publica" ]]; then
+        grep -qxF "$(cat "$chave_publica")" "$dir_ssh/authorized_keys" || cat "$chave_publica" >>"$dir_ssh/authorized_keys"
+    fi
     chown "$USUARIO_DEPLOY:$USUARIO_DEPLOY" "$dir_ssh/authorized_keys"
     chmod 600 "$dir_ssh/authorized_keys"
 }
@@ -142,6 +167,20 @@ EOF
 copiar_se_ausente() {
     local origem=$1 destino=$2
     [[ -e "$destino" ]] || install -m 600 -o "$USUARIO_DEPLOY" -g "$USUARIO_DEPLOY" "$origem" "$destino"
+    # Corrige também um .env que já existia: ele guarda segredos e só o usuário de deploy deve lê-lo.
+    chown "$USUARIO_DEPLOY:$USUARIO_DEPLOY" "$destino"
+    chmod 600 "$destino"
+}
+
+# Com os dois ambientes na mesma VM, os dois Prometheus não podem usar 127.0.0.1:9090. O piloto fica com 9091,
+# inclusive num .env antigo, sem a variável. Uma porta já trocada à mão para outro valor é mantida.
+ajustar_porta_do_prometheus_do_piloto() {
+    local env=$1
+    if grep -q '^PROMETHEUS_PORT=' "$env"; then
+        sed -i 's/^PROMETHEUS_PORT=9090$/PROMETHEUS_PORT=9091/' "$env"
+    else
+        printf '\nPROMETHEUS_PORT=9091\n' >>"$env"
+    fi
 }
 
 preparar_ambiente() {
@@ -155,11 +194,17 @@ preparar_ambiente() {
 
     copiar_se_ausente "$REPO/infra/.env.example" "$dir/.env"
     sed -i "s/^AMBIENTE=$/AMBIENTE=$ambiente/" "$dir/.env"
+    if [[ "$ambiente" == piloto ]]; then
+        ajustar_porta_do_prometheus_do_piloto "$dir/.env"
+    fi
 
-    # O deploy atualiza estes arquivos depois, com a versão da tag implantada.
-    cp "$REPO/infra/docker-compose.yml" "$dir/infra/"
-    cp -r "$REPO/scripts" "$dir/"
-    chown -R "$USUARIO_DEPLOY:$USUARIO_DEPLOY" "$dir/infra" "$dir/scripts"
+    # Só copia o que ainda não existe. Depois, o deploy mantém estes arquivos na versão da tag implantada, e
+    # copiar os da main por cima deixaria o backup, a restauração e a reversão com um compose e scripts que
+    # não batem com a versão no ar.
+    [[ -e "$dir/infra/docker-compose.yml" ]] || cp "$REPO/infra/docker-compose.yml" "$dir/infra/"
+    [[ -e "$dir/scripts" ]] || cp -r "$REPO/scripts" "$dir/"
+    [[ -e "$dir/prometheus" ]] || cp -r "$REPO/infra/prometheus" "$dir/"
+    chown -R "$USUARIO_DEPLOY:$USUARIO_DEPLOY" "$dir/infra" "$dir/scripts" "$dir/prometheus"
 
     docker network inspect "poc23-borda-$ambiente" &>/dev/null || docker network create "poc23-borda-$ambiente" >/dev/null
     systemctl enable --now "poc23-backup@$ambiente.timer"
@@ -181,9 +226,11 @@ preparar_borda() {
     done
 
     install -d -m 750 -o "$USUARIO_DEPLOY" -g "$USUARIO_DEPLOY" "$dir"
-    # A pasta é recriada para tirar o site de um ambiente que saiu desta VM.
-    rm -rf "$dir/sites"
+    # A pasta continua a mesma: o container do Caddy fica montado nela, e uma pasta recriada deixaria o
+    # container vendo a antiga, vazia, e o reload abaixo tiraria todos os sites do ar. Só os arquivos
+    # são trocados, o que também tira o site de um ambiente que saiu desta VM.
     install -d -m 750 -o "$USUARIO_DEPLOY" -g "$USUARIO_DEPLOY" "$dir/sites"
+    rm -f "$dir/sites/"*.caddy
     for nome in "$@"; do
         install -m 640 -o "$USUARIO_DEPLOY" -g "$USUARIO_DEPLOY" "$REPO/infra/sites/$nome.caddy" "$dir/sites/"
     done
@@ -206,9 +253,9 @@ main() {
     if [[ "${1:-}" == --chave-deploy ]]; then
         chave_publica=${2:-}
         shift 2 || true
+        [[ -r "$chave_publica" ]] || falhar "não consegui ler a chave de deploy '$chave_publica'."
     fi
-    [[ -r "$chave_publica" && $# -ge 1 ]] ||
-        falhar "uso: sudo $0 --chave-deploy <arquivo.pub> <ambiente> [ambiente...]"
+    [[ $# -ge 1 ]] || falhar "uso: sudo $0 [--chave-deploy <arquivo.pub>] <ambiente> [ambiente...]"
 
     local ambiente
     for ambiente in "$@"; do
@@ -219,6 +266,9 @@ main() {
     done
 
     conferir_requisitos
+    # Sem nenhuma chave, a pipeline não conseguiria entrar na VM.
+    [[ -n "$chave_publica" ]] || deploy_ja_tem_chave ||
+        falhar "o usuário $USUARIO_DEPLOY ainda não tem chave autorizada. No primeiro provisionamento, use --chave-deploy <arquivo.pub>."
     export DEBIAN_FRONTEND=noninteractive
     timedatectl set-timezone "$FUSO"
 

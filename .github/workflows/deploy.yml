@@ -49,6 +49,29 @@ jobs:
         with:
           ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.sha }}
 
+      # O security group só libera a 22 para o grupo. Durante o job, libera também o IP deste runner,
+      # que muda a cada execução, e o último passo remove a regra (docs/operacao/hospedagem.md).
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6
+        with:
+          # Chave do usuário IAM poc23-deploy, que só abre e fecha regras no security group. O plano
+          # gratuito da AWS não libera o provedor OIDC (docs/operacao/hospedagem.md).
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ secrets.AWS_REGION }}
+
+      - name: Open SSH for this runner
+        env:
+          AWS_SECURITY_GROUP_ID: ${{ secrets.AWS_SECURITY_GROUP_ID }}
+        run: |
+          ip=$(curl -fsS --retry 3 https://checkip.amazonaws.com)
+          [[ "$ip" =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]] || { echo "::error::IP do runner inválido: $ip"; exit 1; }
+          aws ec2 authorize-security-group-ingress --group-id "$AWS_SECURITY_GROUP_ID" \
+            --ip-permissions "IpProtocol=tcp,FromPort=22,ToPort=22,IpRanges=[{CidrIp=$ip/32,Description=github-actions-run-$GITHUB_RUN_ID}]" \
+            >/dev/null
+          # Só depois de a regra existir, para o passo final nunca remover a regra de outro job.
+          echo "IP_RUNNER=$ip" >> "$GITHUB_ENV"
+
       - name: Configure SSH
         env:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
@@ -69,8 +92,10 @@ jobs:
             '  StrictHostKeyChecking yes' \
             > ~/.ssh/config
 
+      # O compose usa /opt/poc23/<ambiente> como diretório do projeto, então a configuração do Prometheus vai
+      # para prometheus/ ali, e não para infra/prometheus/.
       - name: Copy scripts and compose to the VM
-        run: tar -czf - infra/docker-compose.yml scripts | ssh vm tar -xzf - -C /opt/poc23/"$AMBIENTE"
+        run: tar -czf - infra/docker-compose.yml scripts -C infra prometheus | ssh vm tar -xzf - -C /opt/poc23/"$AMBIENTE"
 
       - name: Back up the database
         if: env.AMBIENTE == 'piloto'
@@ -82,3 +107,11 @@ jobs:
         run: |
           # shellcheck disable=SC2029 # Expande no runner de propósito, com valores já validados.
           ssh vm /opt/poc23/"$AMBIENTE"/scripts/deploy.sh "$AMBIENTE" "$TAG"
+
+      - name: Close SSH for this runner
+        if: always() && env.IP_RUNNER != ''
+        env:
+          AWS_SECURITY_GROUP_ID: ${{ secrets.AWS_SECURITY_GROUP_ID }}
+        run: |
+          aws ec2 revoke-security-group-ingress --group-id "$AWS_SECURITY_GROUP_ID" \
+            --protocol tcp --port 22 --cidr "$IP_RUNNER/32" >/dev/null

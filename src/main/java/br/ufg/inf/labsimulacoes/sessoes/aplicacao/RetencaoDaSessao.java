@@ -72,7 +72,8 @@ class RetencaoDaSessao {
     /**
      * Encerra a sessão aberta que ficou esquecida ({@link Sessao#esquecida}) e calcula os contadores da encerrada que
      * está sem eles, a partir das mensagens e dos eventos. Então apaga as mensagens, se o domínio liberar
-     * ({@link Sessao#conversaPodeSerApagada}). A sessão aberta usada há pouco fica como está.
+     * ({@link Sessao#conversaPodeSerApagada}). A sessão aberta usada há pouco fica como está. Os contadores
+     * calculados vão às métricas pelo {@link br.ufg.inf.labsimulacoes.eventos.RegistroDaSessaoAtualizado}.
      *
      * @throws SessaoNaoEncontrada se a sessão não existir mais
      */
@@ -92,7 +93,13 @@ class RetencaoDaSessao {
             registro = RegistroDoEncerramento.refazer(historico, sessoes.contarRespostasDaIa(sessaoId));
             calculados = exclusao.completarContadores(sessaoId, registro);
         }
-        return new Desfecho(false, calculados, apagarSePuder(sessao, registro, estado, agora));
+        int apagadas = apagarSePuder(sessao, registro, estado, agora);
+        if (calculados) {
+            // RF-31: por último, como no encerramento da esquecida. A sessão antiga nunca publicou o SessaoEncerrada,
+            // e as métricas a recebem por este retrato, lido da linha que acabou de ganhar os contadores.
+            eventos.publishEvent(EventosDaSessao.atualizacao(sessoes, sessaoId, agora));
+        }
+        return new Desfecho(false, calculados, apagadas);
     }
 
     /**

@@ -24,6 +24,10 @@ import java.util.stream.Stream;
  * {@code quiz[0].enunciado}, {@code quiz[0].alternativas[2]} e {@code quiz[0].correta}. Uma questão toda em
  * branco é ignorada, para a tela poder mandar uma linha vazia para o autor preencher.
  *
+ * <p>{@code quizGravadoNaTela} vem de um campo oculto do editor e diz que ele abriu com um quiz gravado. Assim,
+ * o formulário sem nenhuma questão preenchida é o autor apagando o quiz, e não uma aba aberta antes de o quiz
+ * existir (como o sugerido pela IA depois), que não deve apagá-lo.
+ *
  * <p>A etapa é sempre EF: o catálogo carregado é o do Ensino Fundamental.
  */
 record FormularioDoCenario(
@@ -40,7 +44,8 @@ record FormularioDoCenario(
         String faixaEtaria,
         Integer duracaoPrevistaMin,
         String perguntasDisparadoras,
-        List<QuestaoDoFormulario> quiz) {
+        List<QuestaoDoFormulario> quiz,
+        Boolean quizGravadoNaTela) {
 
     static final String ETAPA = "EF";
 
@@ -56,11 +61,12 @@ record FormularioDoCenario(
         // Mutável de propósito: depois do construtor, o binder do Spring grava de novo cada campo indexado
         // (quiz[0].alternativas[1]) na lista, e uma lista imutável derrubaria a requisição.
         quiz = quiz == null ? new ArrayList<>() : new ArrayList<>(quiz.stream().filter(Objects::nonNull).toList());
+        quizGravadoNaTela = Boolean.TRUE.equals(quizGravadoNaTela);
     }
 
     static FormularioDoCenario vazio() {
         return new FormularioDoCenario(
-                "", "", "", "", "", "", null, List.of(), "", "", "", DURACAO_SUGERIDA_MIN, "", List.of());
+                "", "", "", "", "", "", null, List.of(), "", "", "", DURACAO_SUGERIDA_MIN, "", List.of(), false);
     }
 
     static FormularioDoCenario de(ConteudoDoCenario conteudo) {
@@ -80,7 +86,8 @@ record FormularioDoCenario(
                 conteudo.faixaEtaria(),
                 conteudo.duracaoPrevistaMin(),
                 linhas(roteiro.perguntasDisparadoras()),
-                conteudo.quiz().questoes().stream().map(QuestaoDoFormulario::de).toList());
+                conteudo.quiz().questoes().stream().map(QuestaoDoFormulario::de).toList(),
+                conteudo.quiz().temQuestoes());
     }
 
     /**
@@ -92,11 +99,34 @@ record FormularioDoCenario(
     }
 
     /**
-     * Se o formulário traz alguma questão do quiz. Até a tela do quiz (#53), o editor só devolve as questões
-     * que carregou, então o formulário sem nenhuma não apaga o quiz gravado.
+     * As questões que o editor mostra: as do formulário e, se forem menos que o mínimo do RN-26, questões em
+     * branco até ele, para o autor preencher mesmo sem JavaScript. Cada uma com as quatro alternativas.
      */
-    boolean trazQuiz() {
+    public List<QuestaoDoFormulario> questoesNaTela() {
+        var naTela = new ArrayList<QuestaoDoFormulario>(quiz.stream().map(QuestaoDoFormulario::comQuatroAlternativas).toList());
+        while (naTela.size() < QuizDoCenario.MINIMO_DE_QUESTOES) {
+            naTela.add(new QuestaoDoFormulario(null, null, null, null).comQuatroAlternativas());
+        }
+        return naTela;
+    }
+
+    /** Se o formulário traz alguma questão do quiz preenchida; a questão toda em branco é ignorada. */
+    public boolean trazQuiz() {
         return quiz.stream().anyMatch(questao -> !questao.emBranco());
+    }
+
+    /** Quantas questões estão preenchidas, sem contar as em branco que a tela mostra para o autor preencher. */
+    public long questoesPreenchidas() {
+        return quiz.stream().filter(questao -> !questao.emBranco()).count();
+    }
+
+    /**
+     * Se o quiz do formulário substitui o gravado: quando traz questões, ou quando o editor abriu com o quiz
+     * gravado e o autor apagou todas. Fora isso, o quiz gravado fica, como o que a IA sugeriu depois que a
+     * página abriu.
+     */
+    boolean substituiQuiz() {
+        return trazQuiz() || quizGravadoNaTela;
     }
 
     /**
@@ -209,6 +239,15 @@ record FormularioDoCenario(
         static QuestaoDoFormulario de(QuestaoDoQuiz questao) {
             return new QuestaoDoFormulario(
                     questao.enunciado(), questao.habilidade(), questao.alternativas(), questao.correta());
+        }
+
+        /** A mesma questão com as quatro alternativas, em branco as que faltarem, para a tela ter os campos. */
+        QuestaoDoFormulario comQuatroAlternativas() {
+            var quatro = new ArrayList<String>(alternativas);
+            while (quatro.size() < QuestaoDoQuiz.NUMERO_DE_ALTERNATIVAS) {
+                quatro.add("");
+            }
+            return new QuestaoDoFormulario(enunciado, habilidade, quatro, correta);
         }
 
         boolean emBranco() {

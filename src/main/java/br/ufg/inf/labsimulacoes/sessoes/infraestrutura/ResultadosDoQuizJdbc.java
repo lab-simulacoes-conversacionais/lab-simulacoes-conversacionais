@@ -74,6 +74,14 @@ class ResultadosDoQuizJdbc implements ResultadosDoQuiz {
         }
     }
 
+    /** Todas as contagens de um registro são gravadas com o mesmo momento. */
+    @Override
+    public Optional<Instant> registradoEm(long sessaoId) {
+        OffsetDateTime registradoEm = jdbc.queryForObject(
+                "SELECT max(registrado_em) FROM resultado_quiz WHERE sessao_id = ?", OffsetDateTime.class, sessaoId);
+        return Optional.ofNullable(registradoEm).map(OffsetDateTime::toInstant);
+    }
+
     @Override
     public Optional<ResultadoDoQuiz> buscar(long sessaoId) {
         Map<Integer, Integer[]> porQuestao = new TreeMap<>();

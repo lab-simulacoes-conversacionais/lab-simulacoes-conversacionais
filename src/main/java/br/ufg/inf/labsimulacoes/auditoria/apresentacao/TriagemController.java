@@ -102,31 +102,35 @@ class TriagemController {
         GravidadeFinal escolhida = gravidadeDe(gravidade);
         if (escolhida == null) {
             mensagens.addFlashAttribute("erro", SEM_GRAVIDADE);
-            return VOLTAR;
-        }
-        try {
-            triagem.confirmar(id, escolhida);
-            mensagens.addFlashAttribute("sucesso", "Sinalização confirmada como " + escolhida.rotulo() + ".");
-        } catch (SinalizacaoNaoEncontrada | SinalizacaoJaTriada erro) {
-            mensagens.addFlashAttribute("erro", JA_TRIADA);
+        } else {
+            triar(() -> triagem.confirmar(id, escolhida),
+                    "Sinalização confirmada como " + escolhida.rotulo() + ".", mensagens);
         }
         return VOLTAR;
     }
 
     @PostMapping("/{id}/descartar")
     String descartar(@PathVariable long id, RedirectAttributes mensagens) {
-        try {
-            triagem.descartar(id);
-            mensagens.addFlashAttribute("sucesso", "Sinalização descartada.");
-        } catch (SinalizacaoNaoEncontrada | SinalizacaoJaTriada erro) {
-            mensagens.addFlashAttribute("erro", JA_TRIADA);
-        }
+        triar(() -> triagem.descartar(id), "Sinalização descartada.", mensagens);
         return VOLTAR;
     }
 
     // --------------------------------------------------------------------------------------------
     // Apoio
     // --------------------------------------------------------------------------------------------
+
+    /**
+     * Aplica a decisão do curador e deixa o resultado para a fila mostrar depois do redirecionamento. Se outro
+     * curador triou antes, a decisão não muda nada e a fila avisa (JA_TRIADA).
+     */
+    private static void triar(Runnable decisao, String sucesso, RedirectAttributes mensagens) {
+        try {
+            decisao.run();
+            mensagens.addFlashAttribute("sucesso", sucesso);
+        } catch (SinalizacaoNaoEncontrada | SinalizacaoJaTriada erro) {
+            mensagens.addFlashAttribute("erro", JA_TRIADA);
+        }
+    }
 
     /** Um cursor inválido na URL volta para a primeira página, em vez de dar erro. */
     private static CursorDaFila cursor(String depoisDe, Long depoisDeId) {

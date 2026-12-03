@@ -4,7 +4,7 @@
 <body th:hx-headers='|{"X-CSRF-TOKEN": "${_csrf.token}"}|'>
 <div th:replace="~{fragmentos/base :: topo(${email}, ${perfis})}"></div>
 
-<main class="page">
+<main id="conteudo" tabindex="-1" class="page">
   <div class="welcome-row">
     <div>
       <p class="eyebrow">LABORATÓRIO DE SIMULAÇÕES</p>
@@ -17,6 +17,14 @@
   <th:block th:if="${professor}">
     <div class="section-title">
       <div class="section-title-main"><span>P</span><h2>Como professora ou professor</h2></div>
+    </div>
+    <!-- RF-30: a sessão de controle, como no protótipo. -->
+    <div class="control-banner">
+      <div>
+        <strong>Comparar com aula expositiva</strong>
+        <p>Registre uma sessão de controle usando o mesmo quiz, sem simulação.</p>
+      </div>
+      <a class="btn btn-secondary" th:href="@{/sessoes/nova(tipo='CONTROLE')}">Registrar sessão de controle</a>
     </div>
     <div class="scenario-grid">
       <section class="card">
@@ -49,9 +57,10 @@
         <p>Aula expositiva com o mesmo quiz, para comparar com a simulação.</p>
       </section>
       <section class="card">
-        <div class="card-top"><span class="subject-tag">Dados</span><span class="badge badge-pending">Em breve</span></div>
+        <div class="card-top"><span class="subject-tag">Dados</span></div>
         <h3>Painel de métricas</h3>
-        <p>Acompanhe o engajamento e o desempenho das suas turmas.</p>
+        <p>Acompanhe o engajamento e o desempenho nas simulações.</p>
+        <a class="btn btn-secondary" th:href="@{/metricas}">Abrir</a>
       </section>
     </div>
   </th:block>
@@ -95,9 +104,10 @@
         <a class="btn btn-secondary" th:href="@{/biblioteca}">Abrir</a>
       </section>
       <section class="card">
-        <div class="card-top"><span class="subject-tag">Dados</span><span class="badge badge-pending">Em breve</span></div>
+        <div class="card-top"><span class="subject-tag">Dados</span></div>
         <h3>Painel de métricas</h3>
         <p>Analise qualidade, aprendizagem e uso dos cenários.</p>
+        <a class="btn btn-secondary" th:href="@{/metricas}">Abrir</a>
       </section>
     </div>
   </th:block>

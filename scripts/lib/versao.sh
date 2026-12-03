@@ -42,6 +42,23 @@ aplicar_tag() {
     compose pull app || return 1
     log "Subindo $tag e aguardando o health por até ${timeout}s"
     compose up -d --wait --wait-timeout "$timeout" app || return 1
+    subir_prometheus "$tag"
+}
+
+# O Prometheus só observa a aplicação: se ele não subir, a versão nova continua no ar, e o erro fica no log.
+# O --force-recreate é necessário: o deploy troca o prometheus.yml por um arquivo novo, e o container,
+# montado no arquivo antigo, seguiria com a configuração antiga, porque a definição no compose não mudou.
+# A falha fica no histórico e vira um aviso no job do GitHub Actions, que lê a saída do SSH, para não passar
+# despercebida num deploy que termina verde.
+subir_prometheus() {
+    local tag=$1
+    log "Subindo o Prometheus"
+    if compose up -d --no-deps --force-recreate prometheus; then
+        return 0
+    fi
+    registrar prometheus - "$tag" falhou
+    erro "O Prometheus não subiu. A aplicação continua no ar; veja docs/ies/observabilidade.md."
+    printf '::warning::O Prometheus de %s não subiu. A aplicação continua no ar em %s.\n' "$AMBIENTE" "$tag"
 }
 
 # Troca para a tag pedida. Se ela não ficar saudável, volta sozinha para a tag que estava no ar.

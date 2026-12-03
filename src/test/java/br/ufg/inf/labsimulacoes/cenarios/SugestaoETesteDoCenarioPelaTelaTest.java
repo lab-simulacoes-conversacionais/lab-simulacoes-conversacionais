@@ -144,6 +144,20 @@ class SugestaoETesteDoCenarioPelaTelaTest {
         assertThat(professora.get("/cenarios").body()).contains(SELO_DA_IA);
     }
 
+    /** RN-04: o rascunho sugerido que volta com um erro de validação continua com a marca da IA. */
+    @Test
+    void erroAoSalvarORascunhoSugeridoMantemAMarcaDaIa() throws Exception {
+        var professora = logado(novoUsuario(Perfil.PROFESSOR));
+        var id = ID_NO_EDITOR.matcher(local(professora.postForm("/cenarios/sugestao", pedido("O 14-bis"))));
+        assertThat(id.find()).as("abre o rascunho no editor").isTrue();
+
+        var resposta = professora.postForm("/cenarios/" + id.group(1),
+                completo(titulo("Voo")).replace("duracaoPrevistaMin=15", "duracaoPrevistaMin=999"));
+
+        assertThat(resposta.statusCode()).isEqualTo(200);
+        assertThat(resposta.body()).contains("class=\"field-error\"").contains(SELO_DA_IA);
+    }
+
     /** RF-27: se o quiz falhar, o rascunho abre sem ele, e a mensagem diz, para o autor pedi-lo pelo editor. */
     @Test
     void sugestaoSemQuizAvisaQueOQuizFicouDeFora() throws Exception {

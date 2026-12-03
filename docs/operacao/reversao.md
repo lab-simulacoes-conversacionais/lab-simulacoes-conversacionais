@@ -25,7 +25,7 @@ Se o GitHub estiver fora do ar ou ninguém puder aprovar, use o caminho por SSH.
 
 ## 2. Reverter por SSH
 
-Precisa da chave de um administrador da VM ou da chave de deploy:
+Precisa da chave de um administrador da VM ou da chave de deploy. Na AWS, a 22 só aceita os IPs liberados no security group: se o seu IP mudou, atualize a sua regra no console antes de tentar (veja [Criar a instância na AWS](hospedagem.md#criar-a-instância-na-aws)).
 
 ```
 ssh deploy@IP_DA_VM

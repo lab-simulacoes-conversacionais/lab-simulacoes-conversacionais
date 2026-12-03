@@ -483,8 +483,9 @@ public class ConversaDaSessao {
     private void gravarResposta(long sessaoId, MensagemExibida resposta, long metadadosId) {
         Sessao sessao = sessoes.buscarParaAlterar(sessaoId).orElseThrow(() -> new SessaoNaoEncontrada(sessaoId));
         sessoes.registrarMensagem(sessaoId, resposta, metadadosId);
-        if (sessao.status() == StatusDaSessao.ENCERRADA) {
-            sessoes.somarRespostaDepoisDoEncerramento(sessaoId);
+        if (sessao.status() == StatusDaSessao.ENCERRADA && sessoes.somarRespostaDepoisDoEncerramento(sessaoId)) {
+            // RF-31: o retrato novo vai às métricas na mesma transação; sem contadores, nada mudou e nada sai.
+            eventos.publishEvent(EventosDaSessao.atualizacao(sessoes, sessaoId, relogio.agora()));
         }
         estados.gravar(leitura.doBanco(sessaoId));
     }
