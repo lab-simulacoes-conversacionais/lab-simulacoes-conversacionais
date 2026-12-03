@@ -116,10 +116,13 @@ class QuizController {
                     "A soma da questão " + erro.questao() + " não pode ultrapassar o número de presentes."));
         }
         mensagens.addFlashAttribute("quizRegistrado", true);
-        // Como no protótipo, o quiz termina no encerramento, que pede a participação da turma (RF-29).
-        return tela.encerrada()
-                ? "redirect:/sessoes/" + id + "/encerrada"
-                : "redirect:/sessoes/" + id + "?encerrar";
+        if (tela.encerrada()) {
+            return "redirect:/sessoes/" + id + "/encerrada";
+        }
+        // Como no protótipo, o quiz termina no encerramento, que pede a participação da turma (RF-29). Vai como
+        // flash, e não na URL, para um F5 na projeção não abrir o encerramento de novo.
+        mensagens.addFlashAttribute("abrirEncerramento", true);
+        return "redirect:/sessoes/" + id;
     }
 
     @ExceptionHandler(SessaoNaoEncontrada.class)

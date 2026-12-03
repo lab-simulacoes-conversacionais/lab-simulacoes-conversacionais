@@ -47,7 +47,7 @@
       antes dos botões do painel, o Enter chamaria a IA; este botão, fora da tela, faz o Enter só salvar.
     -->
     <button type="submit" name="acao" value="salvar" class="sr-only" tabindex="-1" aria-hidden="true"
-            th:if="${id != null and formulario.quiz.isEmpty()}">Salvar rascunho</button>
+            th:if="${id != null and !formulario.trazQuiz()}">Salvar rascunho</button>
 
     <nav class="editor-steps" aria-label="Etapas do editor" data-etapas hidden>
       <button type="button" th:each="nome, i : ${ {'Personagem', 'Intenção pedagógica', 'Segurança e formato', 'Perguntas e quiz'} }"
@@ -184,7 +184,8 @@
           Quiz (RF-27, RN-26), como no protótipo: de 3 a 10 questões, cada uma com quatro alternativas de A a D,
           a correta marcada e a habilidade BNCC do cenário que ela avalia. Sem JavaScript, aparecem as questões
           gravadas, ou três em branco; com ele, o cenario-editor.js adiciona e remove questões e renumera os
-          campos. A questão toda em branco é ignorada, e o formulário sem nenhuma não apaga o quiz gravado.
+          campos. A questão toda em branco é ignorada. Sem nenhuma preenchida, o quiz gravado só é apagado se o
+          editor abriu com ele (o autor limpou as questões); senão fica, como o que a IA sugeriu em outra aba.
         -->
         <div class="quiz-builder" id="quiz" tabindex="-1" data-quiz-builder data-minimo="3" data-maximo="10">
           <div class="quiz-builder-head">
@@ -193,11 +194,11 @@
               <small>Cada questão deve ter exatamente 4 alternativas, identificadas de A) a D), com a correta marcada.</small>
             </div>
             <span class="step-pill" data-quantas aria-live="polite"
-                  th:text="|${formulario.quiz.size()} questões|">0 questões</span>
+                  th:text="|${formulario.questoesPreenchidas()} questões|">0 questões</span>
           </div>
 
           <!-- RF-27: o pedido salva o formulário e a IA sugere o quiz a partir do rascunho salvo; RN-04: fica marcado. -->
-          <div class="quiz-da-ia" th:if="${id != null and formulario.quiz.isEmpty()}">
+          <div class="quiz-da-ia" th:if="${id != null and !formulario.trazQuiz()}">
             <p class="field-description">
               A IA pode sugerir de 3 a 10 questões ligadas às habilidades BNCC vinculadas. O pedido salva o
               rascunho antes, com o que estiver no formulário.
@@ -214,6 +215,8 @@
             </div>
           </div>
 
+          <!-- O editor abriu com o quiz gravado: salvar sem nenhuma questão apaga o quiz (FormularioDoCenario). -->
+          <input type="hidden" name="quizGravadoNaTela" value="true" th:if="${formulario.quizGravadoNaTela}">
           <ol class="quiz-questoes" data-questoes>
             <li class="quiz-questao-form" th:each="questao, q : ${formulario.questoesNaTela()}" data-questao-form>
               <th:block th:replace="~{cenarios/fragmentos :: questaoDoQuiz(${q.index}, ${questao})}"></th:block>

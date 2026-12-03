@@ -1,6 +1,8 @@
 // Quiz da turma (RF-28), como no protótipo: uma questão por vez, com a contagem de cada alternativa no painel
 // do professor. A soma de uma questão não passa dos presentes (RN-27): a tela avisa e trava o avanço, e o
-// servidor confere de novo. Sem JavaScript, todas as questões aparecem e o formulário funciona igual.
+// servidor confere de novo. A questão sem respostas fica de fora (não foi aplicada), então não trava nada; só
+// Finalizar pede ao menos uma questão com respostas. Sem JavaScript, todas as questões aparecem e o
+// formulário funciona igual.
 document.querySelectorAll("form[data-quiz]").forEach((formulario) => {
   const questoes = [...formulario.querySelectorAll("[data-questao]")];
   const contagens = [...formulario.querySelectorAll("[data-contagem]")];
@@ -20,21 +22,28 @@ document.querySelectorAll("form[data-quiz]").forEach((formulario) => {
   const totalDe = (contagem) =>
     [...contagem.querySelectorAll("input")].reduce((soma, campo) => soma + inteiro(campo), 0);
 
+  const limiteAtual = () => (Number(presentes.value) >= 1 ? Number(presentes.value) : null);
+  // A posição (a partir de 1) da primeira questão cuja soma passa dos presentes; 0 se nenhuma passa.
+  const primeiraInvalida = () => {
+    const limite = limiteAtual();
+    if (limite === null) return 0;
+    return contagens.findIndex((contagem) => totalDe(contagem) > limite) + 1;
+  };
+
   const conferir = () => {
-    const limite = Number(presentes.value) >= 1 ? Number(presentes.value) : null;
-    contagens.forEach((contagem) => {
-      const total = totalDe(contagem);
-      contagem.querySelector("[data-total]").textContent = total;
+    const limite = limiteAtual();
+    const totais = contagens.map(totalDe);
+    contagens.forEach((contagem, i) => {
+      contagem.querySelector("[data-total]").textContent = totais[i];
       contagem.querySelector("[data-de]").textContent = limite ?? "—";
-      contagem.querySelector("[data-total-da-questao]").classList.toggle("invalid", limite !== null && total > limite);
+      contagem.querySelector("[data-total-da-questao]").classList.toggle("invalid", limite !== null && totais[i] > limite);
     });
-    const total = totalDe(contagens[atual - 1]);
-    const invalida = limite !== null && total > limite;
+    const invalida = limite !== null && totais[atual - 1] > limite;
     erroSoma.hidden = !invalida;
-    // Como no protótipo: só avança com os presentes, alguma resposta e a soma dentro dos presentes.
-    const bloqueada = limite === null || invalida || total === 0;
-    proxima.disabled = bloqueada;
-    finalizar.disabled = bloqueada;
+    // A questão em zero pode ficar de fora; só a falta dos presentes ou a soma além deles trava o avanço.
+    proxima.disabled = limite === null || invalida;
+    // Finalizar pede ao menos uma questão aplicada; uma questão anterior além dos presentes é apontada no envio.
+    finalizar.disabled = limite === null || invalida || totais.every((total) => total === 0);
   };
 
   const mostrar = (posicao) => {
@@ -62,6 +71,15 @@ document.querySelectorAll("form[data-quiz]").forEach((formulario) => {
   proxima.addEventListener("click", () => {
     mostrar(atual + 1);
     contagens[atual - 1].querySelector("input").focus();
+  });
+  // RN-27 em todas as questões, e não só na da tela: se os presentes baixaram depois, a questão anterior que
+  // passou do limite abre com o aviso, em vez de o servidor recusar o envio.
+  formulario.addEventListener("submit", (evento) => {
+    const invalida = primeiraInvalida();
+    if (invalida === 0) return;
+    evento.preventDefault();
+    mostrar(invalida);
+    contagens[invalida - 1].querySelector("input").focus();
   });
   // Enter num campo não envia antes da última questão: avança, se puder.
   formulario.addEventListener("keydown", (evento) => {

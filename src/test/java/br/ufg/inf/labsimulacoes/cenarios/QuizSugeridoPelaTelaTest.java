@@ -183,6 +183,42 @@ class QuizSugeridoPelaTelaTest {
                 .contains(AVISO_DO_QUIZ);
     }
 
+    /** As questões em branco que o editor manda não contam como quiz: o botão continua depois de um erro. */
+    @Test
+    void erroDeValidacaoNoRascunhoSemQuizMantemOBotao() throws Exception {
+        var autora = logado(novoUsuario(Perfil.PROFESSOR));
+        String formulario = semQuiz();
+        long id = rascunho(autora, formulario);
+        String questoesEmBranco = IntStream.range(0, 3)
+                .mapToObj(i -> QuizNoFormulario.questao(i, "", "", List.of("", "", "", ""), 0))
+                .reduce("", String::concat);
+
+        var resposta = autora.postForm("/cenarios/" + id,
+                formulario.replace("duracaoPrevistaMin=15", "duracaoPrevistaMin=999") + questoesEmBranco);
+
+        assertThat(resposta.statusCode()).isEqualTo(200);
+        assertThat(resposta.body())
+                .contains("class=\"field-error\"")
+                .contains(BOTAO)
+                .contains("0 questões</span>");
+    }
+
+    /** O editor abriu com o quiz gravado: apagar todas as questões e salvar tira o quiz do rascunho. */
+    @Test
+    void apagarAsQuestoesNoEditorRemoveOQuizGravado() throws Exception {
+        var autora = logado(novoUsuario(Perfil.PROFESSOR));
+        String formulario = semQuiz() + QuizNoFormulario.minimo(HABILIDADE);
+        long id = rascunho(autora, formulario);
+        assertThat(autora.get("/cenarios/" + id + "/editar").body()).contains("name=\"quizGravadoNaTela\" value=\"true\"");
+
+        autora.postForm("/cenarios/" + id, semQuiz() + "&quizGravadoNaTela=true");
+
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM questao q JOIN cenario_versao v ON v.id = q.cenario_versao_id
+                WHERE v.cenario_id = ?""", Integer.class, id)).isZero();
+        assertThat(autora.get("/cenarios/" + id + "/editar").body()).contains(BOTAO);
+    }
+
     /** RN-04: o editor que volta com um erro de validação continua lembrando de conferir o quiz da IA. */
     @Test
     void erroAoSalvarMantemOAvisoDoQuiz() throws Exception {

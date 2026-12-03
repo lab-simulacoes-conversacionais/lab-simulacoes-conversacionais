@@ -110,12 +110,12 @@ class SessaoController {
             RedirectAttributes mensagens) {
         if (turma == null || cenario == null) {
             mensagens.addFlashAttribute("erro", "Escolha a turma e o cenário para começar.");
-            return "redirect:/sessoes/nova" + (cenario == null ? "" : "?cenario=" + cenario);
+            return voltarAPreparacao(cenario, tipoDaSessao(tipo).orElse(TipoDaSessao.SIMULACAO));
         }
         Optional<TipoDaSessao> escolhido = tipoDaSessao(tipo);
         if (escolhido.isEmpty()) {
             mensagens.addFlashAttribute("erro", "Escolha se a aula é uma simulação ou uma aula expositiva.");
-            return "redirect:/sessoes/nova?cenario=" + cenario;
+            return voltarAPreparacao(cenario, TipoDaSessao.SIMULACAO);
         }
         try {
             Sessao sessao = escolhido.get() == TipoDaSessao.CONTROLE
@@ -137,23 +137,42 @@ class SessaoController {
         } catch (TurmaNaoEncontrada erro) {
             mensagens.addFlashAttribute("erro", "Esta turma não existe mais. Escolha outra.");
         }
-        return "redirect:/sessoes/nova?cenario=" + cenario;
+        return voltarAPreparacao(cenario, escolhido.get());
+    }
+
+    /** A recusa volta à preparação com o cenário e, se era a aula expositiva (RF-30), com ela ainda marcada. */
+    private static String voltarAPreparacao(Long cenario, TipoDaSessao tipo) {
+        StringBuilder destino = new StringBuilder("redirect:/sessoes/nova");
+        char separador = '?';
+        if (cenario != null) {
+            destino.append(separador).append("cenario=").append(cenario);
+            separador = '&';
+        }
+        if (tipo == TipoDaSessao.CONTROLE) {
+            destino.append(separador).append("tipo=CONTROLE");
+        }
+        return destino.toString();
     }
 
     // --------------------------------------------------------------------------------------------
     // Modo projeção (RF-15, RF-17)
     // --------------------------------------------------------------------------------------------
 
-    /** @param encerrar presente quando o quiz foi finalizado: a tela abre com o encerramento (RF-28, RF-29) */
+    /**
+     * Depois do quiz finalizado, o {@link QuizController} manda {@code abrirEncerramento} como flash attribute: a
+     * tela abre uma vez com o encerramento (RF-28, RF-29), e um F5 não o mostra de novo na tela projetada.
+     */
     @GetMapping("/{id}")
-    String projecao(@PathVariable long id, @RequestParam(required = false) String encerrar, Model modelo) {
+    String projecao(@PathVariable long id, Model modelo) {
         Sessao sessao = controles.sessao(id);
         if (sessao.status() == StatusDaSessao.ENCERRADA) {
             return "redirect:/sessoes/" + id + "/encerrada";
         }
         modelo.addAttribute("tela", tela(sessao, controles.estado(id)));
         modelo.addAttribute("encerramento", TelaDoEncerramento.nova(id));
-        modelo.addAttribute("abrirEncerramento", encerrar != null);
+        if (!modelo.containsAttribute("abrirEncerramento")) {
+            modelo.addAttribute("abrirEncerramento", false);
+        }
         return "sessoes/projecao";
     }
 

@@ -28,7 +28,7 @@ import org.springframework.jdbc.datasource.SingleConnectionDataSource;
 class QuizNosCenariosAprovadosMigrationTest {
 
     private static final String ESQUEMA = "quiz_nos_aprovados";
-    private static final String ANTES_DA_MIGRATION = "20261130.1000";
+    private static final String ANTES_DA_MIGRATION = "20261201.1213";
 
     @Autowired
     private Flyway flyway;

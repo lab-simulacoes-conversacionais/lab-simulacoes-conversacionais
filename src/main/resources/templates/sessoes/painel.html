@@ -62,8 +62,12 @@
     O tempo previsto de 20 min foi atingido. A conversa pode continuar.
   </p>
 
-  <p class="aviso" role="status" th:if="${tela.noLimite()}">
+  <!-- Só sugere o quiz quando a versão tem um; a aprovada antes da E4 continua com o convite para encerrar. -->
+  <p class="aviso" role="status" th:if="${tela.noLimite() and tela.temQuiz}">
     A turma já fez todas as perguntas desta sessão. Que tal aplicar o quiz e conversar sobre o que aprenderam?
+  </p>
+  <p class="aviso" role="status" th:if="${tela.noLimite() and !tela.temQuiz}">
+    A turma já fez todas as perguntas desta sessão. Que tal encerrar e conversar sobre o que aprenderam?
   </p>
 
   <div class="controls">

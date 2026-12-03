@@ -63,7 +63,8 @@ record TelaDoQuiz(
         return LETRAS.get(posicao);
     }
 
-    public int total(int indice) {
-        return contagens.get(indice).stream().mapToInt(Integer::intValue).sum();
+    /** Em {@code long}, como {@link RespostasDaQuestao#total()}, para contagens enormes não estourarem. */
+    public long total(int indice) {
+        return contagens.get(indice).stream().mapToLong(Integer::longValue).sum();
     }
 }

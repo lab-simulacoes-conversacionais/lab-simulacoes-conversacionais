@@ -81,13 +81,26 @@ class QuizPelaTelaTest {
         var resposta = professora.postHtmx("/sessoes/" + sessao + "/quiz",
                 "presentes=28&q1=10&q1=8&q1=5&q1=5&q2=0&q2=0&q2=0&q2=0&q3=20&q3=0&q3=0&q3=0");
 
-        assertThat(local(resposta)).endsWith("/sessoes/" + sessao + "?encerrar");
+        assertThat(local(resposta)).endsWith("/sessoes/" + sessao);
         assertThat(jdbc.queryForObject("SELECT presentes FROM sessao WHERE id = ?", Integer.class, sessao)).isEqualTo(28);
         // A questão 2, toda em zero, fica de fora como não aplicada.
         assertThat(jdbc.queryForObject("SELECT sum(quantidade) FROM resultado_quiz WHERE sessao_id = ?", Integer.class, sessao))
                 .isEqualTo(48);
-        assertThat(professora.get("/sessoes/" + sessao + "?encerrar").body())
+        assertThat(professora.get("/sessoes/" + sessao).body())
                 .contains("data-abrir-encerramento-ao-carregar=\"true\"", "Quiz registrado");
+        // O sinal vai como flash: recarregar a projeção não abre o encerramento de novo.
+        assertThat(professora.get("/sessoes/" + sessao).body()).doesNotContain("data-abrir-encerramento-ao-carregar");
+    }
+
+    /** O total em long, como no domínio: contagens enormes não estouram na tela que volta com a recusa. */
+    @Test
+    void contagemEnormeVoltaComOTotalSemEstourar() throws Exception {
+        long sessao = iniciar("SIMULACAO");
+
+        var resposta = professora.postHtmx("/sessoes/" + sessao + "/quiz",
+                "presentes=30&q1=2000000000&q1=2000000000&q1=0&q1=0&q2=0&q2=0&q2=0&q2=0&q3=0&q3=0&q3=0&q3=0");
+
+        assertThat(resposta.body()).contains("4000000000").doesNotContain("-294967296");
     }
 
     /** RN-27: a soma de uma questão não passa dos presentes; a tela volta na questão, com o que foi digitado. */
