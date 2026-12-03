@@ -9,8 +9,9 @@ import br.ufg.inf.labsimulacoes.metricas.dominio.DesempenhoNoQuiz;
 import br.ufg.inf.labsimulacoes.metricas.dominio.Engajamento;
 import br.ufg.inf.labsimulacoes.metricas.dominio.FiltroDasMetricas;
 import br.ufg.inf.labsimulacoes.metricas.dominio.ForaDasMetricas;
+import br.ufg.inf.labsimulacoes.metricas.dominio.GrupoMedido;
 import br.ufg.inf.labsimulacoes.metricas.dominio.Indicadores;
-import br.ufg.inf.labsimulacoes.metricas.dominio.IndicadoresDoGrupo;
+import br.ufg.inf.labsimulacoes.metricas.dominio.Medicao;
 import br.ufg.inf.labsimulacoes.metricas.dominio.Periodo;
 import br.ufg.inf.labsimulacoes.metricas.dominio.Recorte;
 import br.ufg.inf.labsimulacoes.metricas.dominio.TaxaDeErros;
@@ -119,7 +120,7 @@ class ConsultaDasMetricasTest {
      */
     @Test
     void totalDoPeriodo() {
-        Indicadores junho = consulta.total(FiltroDasMetricas.doPeriodo(JUNHO));
+        Indicadores junho = totalDisponivel(FiltroDasMetricas.doPeriodo(JUNHO));
 
         assertThat(junho.simulacao().engajamento()).isEqualTo(new Engajamento(3, List.of(0, 1, 0, 1, 1)));
         assertThat(junho.simulacao().engajamento().media().valor()).contains(new BigDecimal("3.6667"));
@@ -136,7 +137,7 @@ class ConsultaDasMetricasTest {
     /** (e) Período vazio: nenhuma razão tem valor, e nenhuma vale zero. */
     @Test
     void periodoVazioNaoTemBase() {
-        Indicadores vazio = consulta.total(FiltroDasMetricas.doPeriodo(
+        Indicadores vazio = totalDisponivel(FiltroDasMetricas.doPeriodo(
                 new Periodo(LocalDate.of(1990, 1, 1), LocalDate.of(1990, 1, 31))));
 
         assertThat(vazio.taxaDeErros()).isEqualTo(TaxaDeErros.vazia());
@@ -157,7 +158,7 @@ class ConsultaDasMetricasTest {
         Periodo julho = new Periodo(LocalDate.of(2001, 7, 1), LocalDate.of(2001, 7, 30));
 
         assertThat(consulta.porRecorte(Recorte.SESSAO, FiltroDasMetricas.doPeriodo(julho)))
-                .extracting(IndicadoresDoGrupo::id)
+                .extracting(GrupoMedido::id)
                 .containsExactly(noPrimeiroInstante, noUltimoInstante);
     }
 
@@ -168,46 +169,46 @@ class ConsultaDasMetricasTest {
     /** (e) Por versão, em ordem de id; a versão sem respostas da IA não tem taxa, e a só com sem nota fica de fora. */
     @Test
     void recortePorVersao() {
-        List<IndicadoresDoGrupo> grupos = consulta.porRecorte(Recorte.VERSAO, FiltroDasMetricas.doPeriodo(JUNHO));
+        List<GrupoMedido> grupos = consulta.porRecorte(Recorte.VERSAO, FiltroDasMetricas.doPeriodo(JUNHO));
 
-        assertThat(grupos).extracting(IndicadoresDoGrupo::id).containsExactly(versao1, versao2, versao3);
-        assertThat(grupos.get(0).indicadores().taxaDeErros()).isEqualTo(new TaxaDeErros(2, 12, 1));
-        assertThat(grupos.get(1).indicadores().simulacao().uso()).isEqualTo(Uso.vazio());
-        assertThat(grupos.get(1).indicadores().fora().sessoesSemNota()).isEqualTo(1);
-        assertThat(grupos.get(2).indicadores().taxaDeErros()).isEqualTo(new TaxaDeErros(0, 0, 0));
-        assertThat(grupos.get(2).indicadores().taxaDeErros().taxa().valor()).as("sem base, e não zero").isEmpty();
+        assertThat(grupos).extracting(GrupoMedido::id).containsExactly(versao1, versao2, versao3);
+        assertThat(grupos.get(0).indicadores().disponivel().taxaDeErros()).isEqualTo(new TaxaDeErros(2, 12, 1));
+        assertThat(grupos.get(1).indicadores().disponivel().simulacao().uso()).isEqualTo(Uso.vazio());
+        assertThat(grupos.get(1).indicadores().disponivel().fora().sessoesSemNota()).isEqualTo(1);
+        assertThat(grupos.get(2).indicadores().disponivel().taxaDeErros()).isEqualTo(new TaxaDeErros(0, 0, 0));
+        assertThat(grupos.get(2).indicadores().disponivel().taxaDeErros().taxa().valor()).as("sem base, e não zero").isEmpty();
     }
 
     @Test
     void recortePorCenarioETurma() {
         assertThat(consulta.porRecorte(Recorte.CENARIO, FiltroDasMetricas.doPeriodo(JUNHO)))
-                .extracting(IndicadoresDoGrupo::id)
+                .extracting(GrupoMedido::id)
                 .containsExactly(cenario1, cenario2);
-        List<IndicadoresDoGrupo> porTurma = consulta.porRecorte(Recorte.TURMA, FiltroDasMetricas.doPeriodo(JUNHO));
-        assertThat(porTurma).extracting(IndicadoresDoGrupo::id).containsExactly(turma1, turma2);
-        assertThat(porTurma.get(1).indicadores().simulacao().uso().sessoes()).isEqualTo(2);
+        List<GrupoMedido> porTurma = consulta.porRecorte(Recorte.TURMA, FiltroDasMetricas.doPeriodo(JUNHO));
+        assertThat(porTurma).extracting(GrupoMedido::id).containsExactly(turma1, turma2);
+        assertThat(porTurma.get(1).indicadores().disponivel().simulacao().uso().sessoes()).isEqualTo(2);
     }
 
     @Test
     void recortePorSessaoDoCurador() {
         assertThat(consulta.porRecorte(Recorte.SESSAO, FiltroDasMetricas.doPeriodo(JUNHO)))
-                .extracting(IndicadoresDoGrupo::id)
+                .extracting(GrupoMedido::id)
                 .containsExactly(s1, s2, s3, s4, s5);
     }
 
     /** Os filtros se combinam; sem período nem turma, a sinalização que perdeu a sessão entra pela versão. */
     @Test
     void filtrosSeCombinam() {
-        Indicadores daVersao = consulta.total(new FiltroDasMetricas(null, versao1, null, null, null));
+        Indicadores daVersao = totalDisponivel(new FiltroDasMetricas(null, versao1, null, null, null));
         assertThat(daVersao.taxaDeErros()).isEqualTo(new TaxaDeErros(2, 12, 1));
         assertThat(daVersao.fora().sinalizacoesSemSessao()).isEqualTo(1);
 
-        Indicadores doCenarioETurma = consulta.total(new FiltroDasMetricas(cenario1, null, turma1, null, JUNHO));
+        Indicadores doCenarioETurma = totalDisponivel(new FiltroDasMetricas(cenario1, null, turma1, null, JUNHO));
         assertThat(doCenarioETurma.simulacao().uso().sessoes()).isEqualTo(1);
         assertThat(doCenarioETurma.controle().uso().sessoes()).isEqualTo(1);
         assertThat(doCenarioETurma.fora()).isEqualTo(new ForaDasMetricas(1, 1, 0, 0, 0, 0));
 
-        Indicadores daSessao = consulta.total(new FiltroDasMetricas(null, null, null, s2, null));
+        Indicadores daSessao = totalDisponivel(new FiltroDasMetricas(null, null, null, s2, null));
         assertThat(daSessao.taxaDeErros()).isEqualTo(new TaxaDeErros(1, 4, 0));
     }
 
@@ -220,13 +221,13 @@ class ConsultaDasMetricasTest {
         long emAndamento = base + 90;
         sinalizacao(37, emAndamento, versao3, "CONFIRMADA", "MODERADA");
 
-        Indicadores daVersao = consulta.total(new FiltroDasMetricas(null, versao3, null, null, null));
+        Indicadores daVersao = totalDisponivel(new FiltroDasMetricas(null, versao3, null, null, null));
         assertThat(daVersao.taxaDeErros()).isEqualTo(new TaxaDeErros(0, 0, 0));
         assertThat(daVersao.fora()).isEqualTo(new ForaDasMetricas(0, 0, 0, 0, 0, 1));
 
-        List<IndicadoresDoGrupo> porVersao = consulta.porRecorte(Recorte.VERSAO, new FiltroDasMetricas(null, versao3, null, null, null));
+        List<GrupoMedido> porVersao = consulta.porRecorte(Recorte.VERSAO, new FiltroDasMetricas(null, versao3, null, null, null));
         assertThat(porVersao).singleElement().satisfies(
-                grupo -> assertThat(grupo.indicadores().fora().confirmadasDeSessoesAindaNaoMedidas()).isEqualTo(1));
+                grupo -> assertThat(grupo.indicadores().disponivel().fora().confirmadasDeSessoesAindaNaoMedidas()).isEqualTo(1));
     }
 
     /** Com turma, sessão ou período, ela fica de fora, porque não se sabe a turma nem o dia da sessão. */
@@ -234,9 +235,9 @@ class ConsultaDasMetricasTest {
     void confirmadaDeSessaoAindaNaoMedidaNaoEntraComFiltroQueDependeDaSessao() {
         sinalizacao(37, base + 90, versao3, "CONFIRMADA", "MODERADA");
 
-        assertThat(consulta.total(new FiltroDasMetricas(null, versao3, null, null, JUNHO)).fora())
+        assertThat(totalDisponivel(new FiltroDasMetricas(null, versao3, null, null, JUNHO)).fora())
                 .isEqualTo(ForaDasMetricas.nada());
-        assertThat(consulta.total(new FiltroDasMetricas(null, versao3, turma2, null, null)).fora())
+        assertThat(totalDisponivel(new FiltroDasMetricas(null, versao3, turma2, null, null)).fora())
                 .isEqualTo(ForaDasMetricas.nada());
     }
 
@@ -245,7 +246,7 @@ class ConsultaDasMetricasTest {
     void quandoASessaoChegaASinalizacaoEntraNaTaxa() {
         sinalizacao(37, s5, versao3, "CONFIRMADA", "MODERADA");
 
-        Indicadores daVersao = consulta.total(new FiltroDasMetricas(null, versao3, null, null, null));
+        Indicadores daVersao = totalDisponivel(new FiltroDasMetricas(null, versao3, null, null, null));
         assertThat(daVersao.fora().confirmadasDeSessoesAindaNaoMedidas()).isZero();
         assertThat(daVersao.taxaDeErros().confirmadas()).isEqualTo(1);
     }
@@ -257,7 +258,7 @@ class ConsultaDasMetricasTest {
     /** Mesma versão e mesma série, com uma sessão de cada tipo, com nota e quiz. */
     @Test
     void comparacaoComAulaExpositiva() {
-        List<ComparacaoComAulaExpositiva> comparacoes = consulta.comparacoes(FiltroDasMetricas.doPeriodo(JUNHO));
+        List<ComparacaoComAulaExpositiva> comparacoes = comparacoesDisponiveis(FiltroDasMetricas.doPeriodo(JUNHO));
 
         assertThat(comparacoes).hasSize(1);
         ComparacaoComAulaExpositiva grupo = comparacoes.getFirst();
@@ -270,22 +271,85 @@ class ConsultaDasMetricasTest {
 
     @Test
     void semUmDosLadosNaoHaComparacao() {
-        assertThat(consulta.comparacoes(new FiltroDasMetricas(null, versao3, null, null, JUNHO))).isEmpty();
+        assertThat(comparacoesDisponiveis(new FiltroDasMetricas(null, versao3, null, null, JUNHO))).isEmpty();
     }
 
     // ---------------------------------------------------------------------------------------------
     // (d) Quem vê o quê
     // ---------------------------------------------------------------------------------------------
 
+    /**
+     * Na visão do professor, o total com o mínimo de sessões nas métricas (3) traz os números; abaixo dele, como uma
+     * turma no mês (2 sessões com nota) ou uma aula só, vem insuficiente, sem nenhum número nem o que ficou de fora.
+     */
     @Test
-    void professorVeOsRecortesAgregadosEAComparacao() {
+    void professorVeOTotalSoComOMinimoDeSessoes() {
         entrar("ROLE_PROFESSOR");
 
-        assertThat(consulta.total(FiltroDasMetricas.doPeriodo(JUNHO)).taxaDeErros()).isEqualTo(new TaxaDeErros(2, 12, 1));
-        for (Recorte recorte : List.of(Recorte.VERSAO, Recorte.CENARIO, Recorte.TURMA)) {
-            assertThat(consulta.porRecorte(recorte, FiltroDasMetricas.doPeriodo(JUNHO))).isNotEmpty();
-        }
-        assertThat(consulta.comparacoes(FiltroDasMetricas.doPeriodo(JUNHO))).hasSize(1);
+        Medicao<Indicadores> junho = consulta.total(FiltroDasMetricas.doPeriodo(JUNHO));
+        assertThat(junho).isInstanceOf(Medicao.Disponivel.class);
+        assertThat(junho.disponivel().taxaDeErros()).isEqualTo(new TaxaDeErros(2, 12, 1));
+
+        assertThat(consulta.total(new FiltroDasMetricas(null, null, turma1, null, JUNHO)))
+                .isEqualTo(new Medicao.Insuficiente<>(3));
+        var umDia = new Periodo(LocalDate.of(2001, 6, 11), LocalDate.of(2001, 6, 11));
+        assertThat(consulta.total(new FiltroDasMetricas(null, null, turma2, null, umDia)))
+                .as("uma aula só").isEqualTo(new Medicao.Insuficiente<>(3));
+    }
+
+    /** No recorte, cada grupo é medido por si: o que tem o mínimo vem com os números, os outros vêm insuficientes. */
+    @Test
+    void professorVeCadaGrupoDoRecorteSoComOMinimoDeSessoes() {
+        entrar("ROLE_PROFESSOR");
+
+        List<GrupoMedido> porVersao = consulta.porRecorte(Recorte.VERSAO, FiltroDasMetricas.doPeriodo(JUNHO));
+        assertThat(porVersao).extracting(GrupoMedido::id).containsExactly(versao1, versao2, versao3);
+        assertThat(porVersao.get(0).indicadores().disponivel().taxaDeErros()).isEqualTo(new TaxaDeErros(2, 12, 1));
+        // A versão 2 só tem a sessão sem nota, e a 3, uma sessão: nem o que ficou de fora aparece.
+        assertThat(porVersao.get(1).indicadores()).isEqualTo(new Medicao.Insuficiente<>(3));
+        assertThat(porVersao.get(2).indicadores()).isEqualTo(new Medicao.Insuficiente<>(3));
+
+        List<GrupoMedido> porCenario = consulta.porRecorte(Recorte.CENARIO, FiltroDasMetricas.doPeriodo(JUNHO));
+        assertThat(porCenario).extracting(GrupoMedido::id).containsExactly(cenario1, cenario2);
+        assertThat(porCenario.get(0).indicadores()).isInstanceOf(Medicao.Disponivel.class);
+        assertThat(porCenario.get(1).indicadores()).isEqualTo(new Medicao.Insuficiente<>(3));
+    }
+
+    /**
+     * RN-30: o grupo com uma sessão de cada tipo existe e aparece, com a versão e a série, mas, na visão do professor,
+     * cada lado precisa do mínimo para mostrar os números.
+     */
+    @Test
+    void professorVeAComparacaoSoComOMinimoEmCadaLado() {
+        entrar("ROLE_PROFESSOR");
+
+        assertThat(consulta.comparacoes(FiltroDasMetricas.doPeriodo(JUNHO))).singleElement().satisfies(grupo -> {
+            assertThat(grupo.versaoId()).isEqualTo(versao1);
+            assertThat(grupo.anoSerie()).isEqualTo("8º ano");
+            assertThat(grupo.comparacao()).isEqualTo(new Medicao.Insuficiente<>(3));
+        });
+    }
+
+    /** O recorte por turma não é do professor: uma turma costuma ter um professor só (RN-31). */
+    @Test
+    void professorNaoVeORecortePorTurma() {
+        entrar("ROLE_PROFESSOR");
+
+        assertThatThrownBy(() -> consulta.porRecorte(Recorte.TURMA, FiltroDasMetricas.doPeriodo(JUNHO)))
+                .isInstanceOf(AccessDeniedException.class);
+    }
+
+    /** Quem também é curador vê tudo, com a visão completa, mesmo abaixo do mínimo e no recorte por turma. */
+    @Test
+    void comOsDoisPerfisVeComoCurador() {
+        entrar("ROLE_PROFESSOR", "ROLE_CURADOR");
+
+        assertThat(consulta.total(new FiltroDasMetricas(null, null, turma1, null, JUNHO)))
+                .isInstanceOf(Medicao.Disponivel.class);
+        assertThat(consulta.porRecorte(Recorte.TURMA, FiltroDasMetricas.doPeriodo(JUNHO)))
+                .allMatch(grupo -> grupo.indicadores() instanceof Medicao.Disponivel);
+        assertThat(consulta.comparacoes(FiltroDasMetricas.doPeriodo(JUNHO)))
+                .allMatch(grupo -> grupo.comparacao() instanceof Medicao.Disponivel);
     }
 
     /** O professor não vê o recorte por sessão nem filtra por sessão. */
@@ -379,7 +443,16 @@ class ConsultaDasMetricasTest {
         return instante.atOffset(ZoneOffset.UTC);
     }
 
-    private static void entrar(String perfil) {
-        SecurityContextHolder.getContext().setAuthentication(new TestingAuthenticationToken("alguem", null, perfil));
+    private static void entrar(String... perfis) {
+        SecurityContextHolder.getContext().setAuthentication(new TestingAuthenticationToken("alguem", null, perfis));
+    }
+
+    /** Na visão completa do curador, todo resultado vem disponível. */
+    private Indicadores totalDisponivel(FiltroDasMetricas filtro) {
+        return consulta.total(filtro).disponivel();
+    }
+
+    private List<ComparacaoComAulaExpositiva> comparacoesDisponiveis(FiltroDasMetricas filtro) {
+        return consulta.comparacoes(filtro).stream().map(grupo -> grupo.comparacao().disponivel()).toList();
     }
 }

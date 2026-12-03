@@ -415,20 +415,25 @@ As regras de gravidade suspendem e reativam o cenário sozinhas (RN-23), e as se
 O contrato que a tela do painel de métricas (#54) consome. Esta issue entrega só a consulta; a tela e a exportação (RF-32) vêm depois.
 
 - **Caso de uso:** `ConsultaDasMetricas`, em `metricas.aplicacao`, com três consultas:
-  - `total(filtro)` → `Indicadores` das sessões do filtro; sem filtro, o total.
-  - `porRecorte(recorte, filtro)` → `List<IndicadoresDoGrupo>`, um por grupo, com o `recorte` e o `id` do grupo.
-  - `comparacoes(filtro)` → `List<ComparacaoComAulaExpositiva>` (RN-30), vazia se nenhum grupo tem os dois tipos.
+  - `total(filtro)` → `Medicao<Indicadores>` das sessões do filtro; sem filtro, o total.
+  - `porRecorte(recorte, filtro)` → `List<GrupoMedido>`, um por grupo, com o `recorte`, o `id` do grupo e a `Medicao<Indicadores>` dele.
+  - `comparacoes(filtro)` → `List<ComparacaoMedida>` (RN-30), com a versão, a série e a `Medicao<ComparacaoComAulaExpositiva>` de cada grupo; vazia se nenhum grupo tem os dois tipos.
+  - `Medicao` é selada: `Disponivel(valor)` traz os números; `Insuficiente(minimoDeSessoes)` diz que o conjunto tem sessões de menos para mostrá-los e não traz nenhum número, nem quantas sessões há, nem o que ficou de fora. Na visão completa, tudo vem `Disponivel`.
 - **Recortes (`Recorte`):** `SESSAO`, `VERSAO`, `CENARIO` e `TURMA`. O período não é recorte: é filtro. Não há recorte por professor (RN-31).
 - **Filtros (`FiltroDasMetricas`):** `cenarioId`, `versaoId`, `turmaId`, `sessaoId` e `periodo`, todos opcionais e combinados. O `Periodo` vai do primeiro ao último dia, os dois inteiros, no fuso da escola (`metricas.indicadores.fuso`, `America/Sao_Paulo`), pelo encerramento da sessão. A sinalização vai com a sessão dela; a que perdeu a sessão e a de uma sessão que ainda não chegou às métricas só entram sem filtro de turma, sessão ou período, porque não se sabe a turma nem o dia delas.
 - **Quem vê o quê** (decisão provisória):
 
-  | Perfil | `total` e `comparacoes` | `porRecorte` | Filtro `sessaoId` |
-  | --- | --- | --- | --- |
-  | Curador | sim | todos os recortes | sim |
-  | Professor | sim | `VERSAO`, `CENARIO` e `TURMA` | não |
-  | Administrador, sem perfil | não | não | não |
+  | Perfil | `total` e `comparacoes` | `porRecorte` | Filtro `sessaoId` | Visão |
+  | --- | --- | --- | --- | --- |
+  | Curador (também com o perfil de professor) | sim | todos os recortes | sim | completa |
+  | Professor | sim | `VERSAO` e `CENARIO` | não | restrita |
+  | Administrador, sem perfil | não | não | não | — |
 
   A recusa é `AccessDeniedException`.
+  - **Visão restrita (`VisaoDasMetricas`):** cada conjunto devolvido (o total do filtro e cada grupo do recorte) precisa de `metricas.indicadores.minimo-de-sessoes` sessões nas métricas (padrão 3; variável `METRICAS_MINIMO_DE_SESSOES`), contadas como no RN-28: só as com nota, dos dois tipos. Abaixo disso, vem `Insuficiente`. Na comparação, o mínimo vale para cada lado: a RN-30 pede uma sessão de cada tipo para a comparação existir, e o grupo aparece, com a versão e a série, mas sem os números até cada lado ter o mínimo. Assim, um filtro estreito, como uma turma num dia, não mostra os números de uma aula só.
+  - **Sem recorte por turma para o professor:** uma turma costuma ter um professor só, e o recorte viraria uma comparação entre colegas (RN-31).
+  - **Alternativa descartada:** restringir o professor às próprias turmas. Métricas não sabe quem é o professor da sessão (`ProfessorForaDasMetricasTest`), e a turma não pertence a um professor.
+  - **Risco aceito na POC:** o mínimo não impede que a diferença entre duas consultas, como dois períodos que diferem por um dia, revele os números de poucas sessões.
 - **Formato:** só ids, números, datas e códigos; sem título de cenário nem texto (a tela busca os títulos por outro caminho).
   - `Indicadores` tem `simulacao` e `controle` (`IndicadoresDoTipo`: `engajamento`, `uso`, `quiz`), nunca somados, a `taxaDeErros` (só da simulação) e o `fora`.
   - Cada razão é uma `Razao` com `numerador`, `denominador` e `valor()`, com 4 casas; o `valor()` vem vazio sem denominador ("sem base"), e nunca vale 0 nem infinito.
@@ -438,7 +443,7 @@ O contrato que a tela do painel de métricas (#54) consome. Esta issue entrega s
 - **Limite:** o recorte por sessão tem no máximo 500 linhas (`ConsultaDasMetricas.LIMITE_DO_RECORTE_POR_SESSAO`). A consulta lê no máximo 501 sessões (`LIMIT` no SQL), e nunca todas; com 501, `RecorteGrandeDemais` diz que passou de 500 e pede um filtro mais estreito.
 - **Cenário desconhecido:** a sessão cuja versão ainda não chegou às métricas pela aprovação fica, no recorte por cenário, no grupo `0` (`SessaoMedida.CENARIO_DESCONHECIDO`), em vez de sumir.
 - **De onde vêm os dados:** das tabelas `metrica_*`, que o módulo Métricas preenche pelos eventos `SessaoEncerrada`, `RegistroDaSessaoAtualizado`, `QuizRegistrado`, `SinalizacaoRegistrada`, `SinalizacaoTriada` e `CenarioAprovado`, e que o backfill (`V20261202_2000`) preencheu com o que já existia. As regras de ordem e de reentrega estão no `docs/stack.md`, seção 6.
-- **Decisões do grupo a confirmar:** os perfis acima e a leitura do RN-28 (sessão sem nota fora de todos os indicadores, com o que ficou de fora à parte), registradas no `docs/requisitos.md`, seção 5.4.
+- **Decisões do grupo a confirmar:** os perfis acima, com a visão restrita do professor (o mínimo de sessões e o recorte por turma só do curador), e a leitura do RN-28 (sessão sem nota fora de todos os indicadores, com o que ficou de fora à parte), registradas no `docs/requisitos.md`, seção 5.4.
 - **Limitações conhecidas:**
   - Uma resposta sinalizada por duas pessoas e confirmada nas duas conta duas vezes no numerador da taxa, porque a RN-29 fala em sinalizações (falha M2 da #40).
   - O registro de publicação do Spring Modulith (`event_publication`) guarda cada evento inteiro, com o professor da sessão, quem sinalizou, quem triou e quem aprovou; nada disso chega a uma tabela de Métricas.

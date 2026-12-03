@@ -10,6 +10,7 @@ import br.ufg.inf.labsimulacoes.eventos.QuizRegistrado;
 import br.ufg.inf.labsimulacoes.metricas.aplicacao.ConsultaDasMetricas;
 import br.ufg.inf.labsimulacoes.metricas.dominio.ComparacaoComAulaExpositiva;
 import br.ufg.inf.labsimulacoes.metricas.dominio.FiltroDasMetricas;
+import br.ufg.inf.labsimulacoes.metricas.dominio.Medicao;
 import br.ufg.inf.labsimulacoes.sessoes.DadosDeSessao;
 import br.ufg.inf.labsimulacoes.sessoes.DadosDeSessao.VersaoNoBanco;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.CenarioSemVersaoAprovada;
@@ -220,6 +221,11 @@ class SessaoDeControleEmSalaTest {
             assertThat(comparacao.simulacao().quiz().taxaDeAcerto().valor()).contains(new BigDecimal("0.5000"));
             assertThat(comparacao.controle().quiz().taxaDeAcerto().valor()).contains(new BigDecimal("0.5000"));
         });
+        // Na visão da professora, com uma sessão de cada lado, o grupo aparece sem nenhum número (RF-31).
+        assertThat(metricas.comparacoes(daVersao())).singleElement().satisfies(comparacao -> {
+            assertThat(comparacao.anoSerie()).isEqualTo("8º ano");
+            assertThat(comparacao.comparacao()).isEqualTo(new Medicao.Insuficiente<>(3));
+        });
     }
 
     /** RN-30: sem a aula expositiva, ou com ela sem o quiz registrado, a comparação não aparece nas métricas. */
@@ -250,9 +256,24 @@ class SessaoDeControleEmSalaTest {
         return sessao;
     }
 
-    /** As comparações das métricas, só da versão do cenário deste teste. */
+    /**
+     * As comparações das métricas, só da versão do cenário deste teste, na visão completa do curador, que mostra a
+     * comparação já com uma sessão de cada lado (RN-30). A professora logada volta no fim.
+     */
     private List<ComparacaoComAulaExpositiva> comparacoesDaVersao() {
-        return metricas.comparacoes(new FiltroDasMetricas(null, cenario.versaoId(), null, null, null));
+        var professora = SecurityContextHolder.getContext().getAuthentication();
+        logar("curadora@escola.test", "ROLE_CURADOR");
+        try {
+            return metricas.comparacoes(daVersao()).stream()
+                    .map(comparacao -> comparacao.comparacao().disponivel())
+                    .toList();
+        } finally {
+            SecurityContextHolder.getContext().setAuthentication(professora);
+        }
+    }
+
+    private FiltroDasMetricas daVersao() {
+        return new FiltroDasMetricas(null, cenario.versaoId(), null, null, null);
     }
 
     /** Os ouvintes de Métricas gravaram as sessões encerradas e os quizzes dados. */

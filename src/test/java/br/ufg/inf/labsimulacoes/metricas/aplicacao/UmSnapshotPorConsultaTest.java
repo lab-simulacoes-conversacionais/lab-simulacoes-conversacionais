@@ -92,8 +92,8 @@ class UmSnapshotPorConsultaTest {
             return sessoes;
         }).when(leitura).sessoes(any(FiltroDasMetricas.class), any(ZoneId.class));
 
-        TaxaDeErros durante = consulta.total(DA_VERSAO).taxaDeErros();
-        TaxaDeErros depois = consulta.total(DA_VERSAO).taxaDeErros();
+        TaxaDeErros durante = consulta.total(DA_VERSAO).disponivel().taxaDeErros();
+        TaxaDeErros depois = consulta.total(DA_VERSAO).disponivel().taxaDeErros();
 
         assertThat(durante).as("a consulta não vê o que foi confirmado no meio dela").isEqualTo(new TaxaDeErros(1, 10, 0));
         assertThat(depois).as("a gravação do meio foi confirmada").isEqualTo(new TaxaDeErros(2, 10, 0));

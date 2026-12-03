@@ -229,9 +229,9 @@ class MetricasDeUmaAulaTest {
 
         var daTurma = new FiltroDasMetricas(null, null, turma, null, null);
         // Na mesma thread: a consulta exige o usuário logado, que fica na thread do teste.
-        await().atMost(ESPERA).pollInSameThread().until(() -> consulta.total(daTurma).taxaDeErros().confirmadas() == 1
-                && consulta.total(daTurma).simulacao().quiz().sessoes() == 1);
-        Indicadores antes = consulta.total(daTurma);
+        await().atMost(ESPERA).pollInSameThread().until(() -> consulta.total(daTurma).disponivel().taxaDeErros().confirmadas() == 1
+                && consulta.total(daTurma).disponivel().simulacao().quiz().sessoes() == 1);
+        Indicadores antes = consulta.total(daTurma).disponivel();
 
         assertThat(antes.simulacao().engajamento()).isEqualTo(new Engajamento(1, List.of(0, 0, 0, 1, 0)));
         assertThat(antes.simulacao().uso().perguntasDaTurma()).isEqualTo(1);
@@ -247,7 +247,7 @@ class MetricasDeUmaAulaTest {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM mensagem WHERE sessao_id = ?", Integer.class, sessao))
                 .isZero();
 
-        assertThat(consulta.total(daTurma)).isEqualTo(antes);
+        assertThat(consulta.total(daTurma).disponivel()).isEqualTo(antes);
     }
 
     /** Como a conversa grava: a pergunta da turma e a resposta da IA com os metadados (RNF-10). */

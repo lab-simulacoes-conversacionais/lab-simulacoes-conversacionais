@@ -17,15 +17,31 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.LongStream;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.springframework.security.authentication.TestingAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 
 /**
  * O recorte por sessão tem um limite de linhas, conferido sem carregar todas as sessões: a consulta pede ao banco uma
- * a mais que o limite. Os outros recortes e o total não têm limite. Sem banco nem Spring.
+ * a mais que o limite. Os outros recortes e o total não têm limite. Sem banco nem Spring; a consulta roda como curador,
+ * com a visão completa.
  */
 class LimiteDoRecortePorSessaoTest {
+
+    @BeforeEach
+    void entrarComoCurador() {
+        SecurityContextHolder.getContext()
+                .setAuthentication(new TestingAuthenticationToken("alguem", null, "ROLE_CURADOR"));
+    }
+
+    @AfterEach
+    void sair() {
+        SecurityContextHolder.clearContext();
+    }
 
     private static final ZoneId FUSO = ZoneId.of("America/Sao_Paulo");
     private static final int LIMITE = ConsultaDasMetricas.LIMITE_DO_RECORTE_POR_SESSAO;
@@ -66,13 +82,13 @@ class LimiteDoRecortePorSessaoTest {
     void totalNaoTemLimite() {
         var leitura = new LeituraFalsa(LIMITE + 1);
 
-        assertThat(consultaCom(leitura).total(FiltroDasMetricas.nenhum()).simulacao().engajamento().sessoes())
+        assertThat(consultaCom(leitura).total(FiltroDasMetricas.nenhum()).disponivel().simulacao().engajamento().sessoes())
                 .isEqualTo(501);
         assertThat(leitura.maximosPedidos).isEmpty();
     }
 
     private static ConsultaDasMetricas consultaCom(LeituraDasMetricas leitura) {
-        return new ConsultaDasMetricas(leitura, mock(TurmasDaEscola.class), FUSO);
+        return new ConsultaDasMetricas(leitura, mock(TurmasDaEscola.class), FUSO, 3);
     }
 
     /** As sessões de uma mesma versão, cenário e turma; guarda os máximos pedidos e a maior lista devolvida. */

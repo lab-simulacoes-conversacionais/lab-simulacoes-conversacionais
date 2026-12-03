@@ -4,13 +4,16 @@ import br.ufg.inf.labsimulacoes.acesso.TurmaDaEscola;
 import br.ufg.inf.labsimulacoes.acesso.TurmasDaEscola;
 import br.ufg.inf.labsimulacoes.metricas.dominio.CalculoDosIndicadores;
 import br.ufg.inf.labsimulacoes.metricas.dominio.ComparacaoComAulaExpositiva;
+import br.ufg.inf.labsimulacoes.metricas.dominio.ComparacaoMedida;
 import br.ufg.inf.labsimulacoes.metricas.dominio.FiltroDasMetricas;
+import br.ufg.inf.labsimulacoes.metricas.dominio.GrupoMedido;
 import br.ufg.inf.labsimulacoes.metricas.dominio.Indicadores;
-import br.ufg.inf.labsimulacoes.metricas.dominio.IndicadoresDoGrupo;
 import br.ufg.inf.labsimulacoes.metricas.dominio.LeituraDasMetricas;
+import br.ufg.inf.labsimulacoes.metricas.dominio.Medicao;
 import br.ufg.inf.labsimulacoes.metricas.dominio.Recorte;
 import br.ufg.inf.labsimulacoes.metricas.dominio.RecorteGrandeDemais;
 import br.ufg.inf.labsimulacoes.metricas.dominio.SessaoMedida;
+import br.ufg.inf.labsimulacoes.metricas.dominio.VisaoDasMetricas;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
@@ -18,6 +21,9 @@ import java.util.Objects;
 import java.util.stream.Collectors;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,10 +33,22 @@ import org.springframework.transaction.annotation.Transactional;
  * (RN-29) e a comparação com a aula expositiva (RN-30), sobre as tabelas de Métricas, que sobrevivem à exclusão das
  * conversas (RN-33). Cada consulta traz uma linha por sessão e o domínio calcula; o SQL não refaz a conta.
  *
- * <p>Quem vê o quê (decisão provisória, requisitos, seção do RF-31): o curador vê tudo, inclusive o recorte por
- * sessão e o filtro por sessão; o professor vê os recortes agregados (versão, cenário, turma e o total do período) e
- * a comparação; o administrador não vê. Nada é agrupado, filtrado nem ordenado por professor (RN-31): os resultados
- * vêm em ordem de id, nunca pelo valor de um indicador.
+ * <p>Quem vê o quê (decisão provisória, a confirmar pelo grupo; requisitos, seção 5.4):
+ *
+ * <ul>
+ *   <li>o curador vê tudo, inclusive o recorte e o filtro por sessão, com a visão completa: todo resultado vem
+ *       {@link Medicao.Disponivel};
+ *   <li>o professor vê o total do filtro, os recortes por versão e por cenário e a comparação, com a visão restrita
+ *       ({@link VisaoDasMetricas}): cada conjunto, e cada lado da comparação, precisa de
+ *       {@code metricas.indicadores.minimo-de-sessoes} sessões nas métricas, senão vem {@link Medicao.Insuficiente},
+ *       sem nenhum número. Não vê o recorte por turma, porque uma turma costuma ter um professor só, e o recorte viraria
+ *       uma comparação entre colegas (RN-31). Restringir às turmas dele não é possível: Métricas não sabe quem é o
+ *       professor da sessão;
+ *   <li>o administrador não vê. Quem tem os dois perfis vê como curador.
+ * </ul>
+ *
+ * <p>Nada é agrupado, filtrado nem ordenado por professor (RN-31): os resultados vêm em ordem de id, nunca pelo valor
+ * de um indicador. A visão depende só do papel de quem consulta, e não de quem é a pessoa.
  *
  * <p>Os dias do período são os do fuso da escola ({@code metricas.indicadores.fuso}), pelo encerramento da sessão.
  *
@@ -46,34 +64,45 @@ public class ConsultaDasMetricas {
     /** O recorte por sessão devolve no máximo esta quantidade de linhas; acima dela, pede um filtro mais estreito. */
     public static final int LIMITE_DO_RECORTE_POR_SESSAO = 500;
 
+    private static final String PAPEL_COM_VISAO_COMPLETA = "ROLE_CURADOR";
+
     private final LeituraDasMetricas leitura;
     private final TurmasDaEscola turmas;
     private final ZoneId fuso;
+    private final VisaoDasMetricas visaoRestrita;
 
+    /** @throws IllegalArgumentException se o mínimo de sessões for menor que 1 */
     ConsultaDasMetricas(
-            LeituraDasMetricas leitura, TurmasDaEscola turmas, @Value("${metricas.indicadores.fuso}") ZoneId fuso) {
+            LeituraDasMetricas leitura,
+            TurmasDaEscola turmas,
+            @Value("${metricas.indicadores.fuso}") ZoneId fuso,
+            @Value("${metricas.indicadores.minimo-de-sessoes}") int minimoDeSessoes) {
         this.leitura = leitura;
         this.turmas = turmas;
         this.fuso = fuso;
+        this.visaoRestrita = VisaoDasMetricas.restrita(minimoDeSessoes);
     }
 
     /** Os indicadores de todas as sessões do filtro; sem filtro, o total. O professor não filtra por sessão. */
     @PreAuthorize("hasRole('CURADOR') or (hasRole('PROFESSOR') and #filtro?.sessaoId() == null)")
-    public Indicadores total(FiltroDasMetricas filtro) {
+    public Medicao<Indicadores> total(FiltroDasMetricas filtro) {
         Objects.requireNonNull(filtro, "filtro");
-        return CalculoDosIndicadores.calcular(leitura.sessoes(filtro, fuso), leitura.sinalizacoes(filtro, fuso));
+        Indicadores indicadores =
+                CalculoDosIndicadores.calcular(leitura.sessoes(filtro, fuso), leitura.sinalizacoes(filtro, fuso));
+        return visao().doConjunto(indicadores);
     }
 
     /**
-     * Os indicadores de cada grupo do recorte, em ordem de id. O recorte por sessão é só do curador e tem no máximo
-     * {@value #LIMITE_DO_RECORTE_POR_SESSAO} linhas; para saber se passou, lê uma sessão a mais que o limite, e nunca
-     * todas.
+     * Os indicadores de cada grupo do recorte, em ordem de id. Os recortes por sessão e por turma são só do curador.
+     * O recorte por sessão tem no máximo {@value #LIMITE_DO_RECORTE_POR_SESSAO} linhas; para saber se passou, lê uma
+     * sessão a mais que o limite, e nunca todas.
      *
      * @throws RecorteGrandeDemais se o recorte por sessão passar do limite
      */
     @PreAuthorize("hasRole('CURADOR') or (hasRole('PROFESSOR') and #filtro?.sessaoId() == null"
-            + " and #recorte != T(br.ufg.inf.labsimulacoes.metricas.dominio.Recorte).SESSAO)")
-    public List<IndicadoresDoGrupo> porRecorte(Recorte recorte, FiltroDasMetricas filtro) {
+            + " and #recorte != T(br.ufg.inf.labsimulacoes.metricas.dominio.Recorte).SESSAO"
+            + " and #recorte != T(br.ufg.inf.labsimulacoes.metricas.dominio.Recorte).TURMA)")
+    public List<GrupoMedido> porRecorte(Recorte recorte, FiltroDasMetricas filtro) {
         Objects.requireNonNull(recorte, "recorte");
         Objects.requireNonNull(filtro, "filtro");
         List<SessaoMedida> sessoes = recorte == Recorte.SESSAO
@@ -82,18 +111,35 @@ public class ConsultaDasMetricas {
         if (recorte == Recorte.SESSAO && sessoes.size() > LIMITE_DO_RECORTE_POR_SESSAO) {
             throw new RecorteGrandeDemais(LIMITE_DO_RECORTE_POR_SESSAO);
         }
-        return CalculoDosIndicadores.porRecorte(recorte, sessoes, leitura.sinalizacoes(filtro, fuso));
+        VisaoDasMetricas visao = visao();
+        return CalculoDosIndicadores.porRecorte(recorte, sessoes, leitura.sinalizacoes(filtro, fuso)).stream()
+                .map(grupo -> new GrupoMedido(grupo.recorte(), grupo.id(), visao.doConjunto(grupo.indicadores())))
+                .toList();
     }
 
     /**
      * RN-30: os grupos de mesma versão e mesma série com ao menos uma sessão de cada tipo, entre as sessões do filtro,
-     * em ordem de versão e de série. Sem nenhum grupo assim, a lista vem vazia.
+     * em ordem de versão e de série. Sem nenhum grupo assim, a lista vem vazia. Na visão restrita, o grupo com um lado
+     * abaixo do mínimo aparece, com a comparação insuficiente.
      */
     @PreAuthorize("hasRole('CURADOR') or (hasRole('PROFESSOR') and #filtro?.sessaoId() == null)")
-    public List<ComparacaoComAulaExpositiva> comparacoes(FiltroDasMetricas filtro) {
+    public List<ComparacaoMedida> comparacoes(FiltroDasMetricas filtro) {
         Objects.requireNonNull(filtro, "filtro");
         Map<Long, String> serieDaTurma =
                 turmas.listar().stream().collect(Collectors.toMap(TurmaDaEscola::id, TurmaDaEscola::anoSerie));
-        return ComparacaoComAulaExpositiva.disponiveis(leitura.sessoes(filtro, fuso), serieDaTurma);
+        VisaoDasMetricas visao = visao();
+        return ComparacaoComAulaExpositiva.disponiveis(leitura.sessoes(filtro, fuso), serieDaTurma).stream()
+                .map(comparacao -> new ComparacaoMedida(
+                        comparacao.versaoId(), comparacao.anoSerie(), visao.daComparacao(comparacao)))
+                .toList();
+    }
+
+    /** A completa para o curador, mesmo que também seja professor; a restrita para os demais. */
+    private VisaoDasMetricas visao() {
+        Authentication autenticacao = SecurityContextHolder.getContext().getAuthentication();
+        boolean completa = autenticacao != null && autenticacao.getAuthorities().stream()
+                .map(GrantedAuthority::getAuthority)
+                .anyMatch(PAPEL_COM_VISAO_COMPLETA::equals);
+        return completa ? VisaoDasMetricas.completa() : visaoRestrita;
     }
 }
