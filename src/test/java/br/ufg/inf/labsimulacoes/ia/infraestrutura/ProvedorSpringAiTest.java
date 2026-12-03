@@ -194,6 +194,18 @@ class ProvedorSpringAiTest {
     }
 
     @Test
+    void erroDaJvmNoStreamingNaoViraFalhaNoProvedor() {
+        Flux<ChatResponse> trechoEErroDaJvm = Flux.concat(
+                Flux.just(trecho("Sou ", null, null)),
+                Flux.error(new OutOfMemoryError("sem memória")));
+        List<String> recebidos = new ArrayList<>();
+
+        assertThatThrownBy(() -> provedor.lerStreaming(() -> trechoEErroDaJvm, recebidos::add))
+                .isInstanceOf(OutOfMemoryError.class);
+        assertThat(recebidos).containsExactly("Sou ");
+    }
+
+    @Test
     void erroAoIniciarOStreamingViraFalhaNoProvedor() {
         when(modelo.stream(any(Prompt.class))).thenThrow(new IllegalStateException("sem conexão"));
 

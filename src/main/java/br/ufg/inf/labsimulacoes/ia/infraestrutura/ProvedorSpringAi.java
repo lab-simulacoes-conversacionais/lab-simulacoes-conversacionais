@@ -366,8 +366,14 @@ class ProvedorSpringAi implements ProvedorDeIa {
         }
     }
 
-    /** A mensagem leva só o tipo do erro, nunca o texto, que pode trazer detalhes da requisição. */
+    /**
+     * A mensagem leva só o tipo do erro, nunca o texto, que pode trazer detalhes da requisição. Um {@link Error}
+     * da JVM, como falta de memória, não é falha do provedor e sai sem mudança.
+     */
     private static FalhaNoProvedorDeIa falhaDoProvedor(Throwable erro) {
+        if (erro instanceof Error grave) {
+            throw grave;
+        }
         if (erro instanceof FalhaNoProvedorDeIa falha) {
             return falha;
         }
