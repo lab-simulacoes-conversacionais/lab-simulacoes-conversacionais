@@ -73,6 +73,12 @@
             <artifactId>htmx-ext-sse</artifactId>
             <version>2.2.2</version>
         </dependency>
+        <!-- Gráficos do painel de métricas (Stack: Chart.js), também servido pela aplicação, sem CDN. -->
+        <dependency>
+            <groupId>org.webjars.npm</groupId>
+            <artifactId>chart.js</artifactId>
+            <version>4.4.7</version>
+        </dependency>
         <dependency>
             <groupId>org.webjars</groupId>
             <artifactId>webjars-locator-lite</artifactId>

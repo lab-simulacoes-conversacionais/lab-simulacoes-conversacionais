@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragmentos/base :: cabeca('Painel de métricas · Laboratório')}"></head>
+<body>
+<div th:replace="~{fragmentos/base :: topo(${email}, ${perfis})}"></div>
+
+<!--
+  Painel de métricas (RF-31) e exportação (RF-32), como no protótipo. Os números vêm do
+  PainelDeMetricasController, já com as regras de quem vê o quê: o conjunto com sessões de menos chega sem
+  número. Os gráficos são desenhados pelo Chart.js (js/metricas.js) a partir dos dados do script abaixo; sem
+  JavaScript, a tabela do recorte e os cartões continuam mostrando os números.
+-->
+<main class="page metrics-page">
+  <a class="back-link" th:href="@{/}">Voltar ao início</a>
+
+  <div class="library-heading">
+    <div>
+      <p class="eyebrow">DADOS AGREGADOS</p>
+      <h1>Painel de métricas</h1>
+      <p th:text="${curador} ? 'Analise qualidade, aprendizagem e uso dos cenários.' : 'Acompanhe a experiência das simulações na escola.'">
+        Analise qualidade, aprendizagem e uso dos cenários.</p>
+    </div>
+    <div class="export-actions" th:if="${exportacao != null}">
+      <a class="btn btn-secondary" th:href="@{/metricas/relatorio.csv} + ${exportacao}" download>Exportar CSV</a>
+      <a class="btn btn-secondary" th:href="@{/metricas/relatorio.pdf} + ${exportacao}" download>Exportar PDF</a>
+    </div>
+  </div>
+
+  <form class="card metrics-filters" th:action="@{/metricas}" method="get" data-filtros-do-painel>
+    <div th:if="${curador}">
+      <label for="metric-class">Turma</label>
+      <select id="metric-class" name="turma">
+        <option value="">Todas as turmas</option>
+        <option th:each="t : ${turmas}" th:value="${t.id}" th:selected="${t.id == turmaEscolhida}"
+                th:text="|${t.rotulo} · ${t.turno}|">8º A · Manhã</option>
+      </select>
+    </div>
+    <div>
+      <label for="metric-scenario">Cenário</label>
+      <select id="metric-scenario" name="cenario">
+        <option value="">Todos os cenários</option>
+        <option th:each="c : ${cenarios}" th:value="${c.key}" th:selected="${c.key == cenarioEscolhido}"
+                th:text="${c.value}">Santos Dumont e o voo do 14-bis</option>
+      </select>
+    </div>
+    <div>
+      <label for="metric-period">Período</label>
+      <select id="metric-period" name="periodo" data-periodo>
+        <option th:each="p : ${periodos}" th:value="${p.key}" th:selected="${p.key == periodoEscolhido}"
+                th:text="${p.value}">Últimos 30 dias</option>
+        <option value="personalizado" th:selected="${periodoEscolhido == 'personalizado'}">Personalizado</option>
+      </select>
+    </div>
+    <div class="metrics-dates" data-periodo-personalizado th:hidden="${periodoEscolhido != 'personalizado'}">
+      <div>
+        <label for="metric-start">De</label>
+        <input id="metric-start" name="inicio" type="date" th:value="${inicio}">
+      </div>
+      <div>
+        <label for="metric-end">Até</label>
+        <input id="metric-end" name="fim" type="date" th:value="${fim}">
+      </div>
+    </div>
+    <div th:if="${curador}">
+      <label for="metric-session">Sessão nº</label>
+      <input id="metric-session" name="sessao" type="number" min="1" placeholder="Todas"
+             th:value="${sessaoEscolhida}">
+    </div>
+    <div>
+      <label for="metric-cut">Agrupar</label>
+      <select id="metric-cut" name="recorte">
+        <option th:each="r : ${recortes}" th:value="${r.key}" th:selected="${r.key == recorteEscolhido}"
+                th:text="${r.value}">Por cenário</option>
+      </select>
+    </div>
+    <div class="metrics-filters-actions">
+      <button class="btn btn-primary" type="submit">Aplicar filtros</button>
+    </div>
+    <p class="field-error metrics-filters-error" role="alert" th:if="${erroDoPeriodo}" th:text="${erroDoPeriodo}">
+      Informe o início e o fim do período.</p>
+    <p class="metrics-filters-note" th:unless="${curador}">
+      Os números são da escola toda: o painel do professor não separa turmas nem sessões.</p>
+  </form>
+
+  <th:block th:if="${erroDoPeriodo == null}">
+    <p class="metrics-period" th:text="${descricaoDoPeriodo}">De 03/11/2026 a 03/12/2026</p>
+
+    <div class="insufficient-note" role="status" th:if="${minimoDeSessoes != null}">
+      <span aria-hidden="true">i</span>
+      <div>
+        <strong>Sessões de menos para mostrar os números</strong>
+        <p th:text="|Cada conjunto precisa de pelo menos ${minimoDeSessoes} sessões com a participação registrada. Amplie o período ou escolha menos filtros.|">
+          Cada conjunto precisa de pelo menos 3 sessões.</p>
+      </div>
+    </div>
+
+    <div class="metric-cards" th:if="${cartoes != null}">
+      <section class="card" th:each="c : ${cartoes}">
+        <span class="metric-icon" aria-hidden="true" th:text="${c.icone}">%</span>
+        <p th:text="${c.nome}">Acerto no quiz</p>
+        <strong th:text="${c.valor}">72%</strong>
+        <small th:text="${c.base}">Base: 824 respostas</small>
+      </section>
+    </div>
+    <p class="metrics-out" th:if="${foraDasMetricas != null and foraDasMetricas > 0}"
+       th:text="${foraDasMetricas == 1} ? '1 sessão sem a participação registrada ficou fora dos números.' : |${foraDasMetricas} sessões sem a participação registrada ficaram fora dos números.|">
+      2 sessões sem a participação registrada ficaram fora dos números.</p>
+
+    <div class="section-title"><div class="section-title-main"><span>1</span><h2>Simulação × Aula expositiva</h2></div><span class="chart-context">Mesmo quiz · percentual de acertos</span></div>
+    <section class="card chart-card" aria-label="Acerto no quiz: simulação e aula expositiva">
+      <th:block th:unless="${comparacao.rotulos.isEmpty()}">
+        <div class="chart-legend">
+          <span><i class="legend-simulation"></i>Simulação</span>
+          <span><i class="legend-lecture"></i>Aula expositiva</span>
+        </div>
+        <div class="chart-box"><canvas id="grafico-comparacao" role="img"
+                                       aria-label="Percentual de acertos no quiz por cenário e série"></canvas></div>
+        <div class="chart-insight" th:if="${comparacao.diferenca != null}">
+          <strong th:text="|${comparacao.diferenca} pontos percentuais|">+14 pontos percentuais</strong>
+          <span th:text="${comparacao.diferencaPositiva} ? 'de acerto médio nas sessões com simulação.' : 'de acerto médio nas sessões com simulação, abaixo da aula expositiva.'">
+            de acerto médio nas sessões com simulação.</span>
+        </div>
+      </th:block>
+      <p class="chart-empty" th:if="${comparacao.rotulos.isEmpty()}">
+        Ainda não há, no filtro, simulação e aula expositiva do mesmo cenário e da mesma série com o quiz registrado.
+        <a th:if="${professor}" th:href="@{/sessoes/nova(tipo='CONTROLE')}">Registrar sessão de controle</a>
+      </p>
+      <p class="chart-note" th:if="${comparacao.insuficientes > 0}"
+         th:text="|${comparacao.insuficientes} comparação(ões) com sessões de menos ficaram fora do gráfico.|">
+        1 comparação com sessões de menos ficou fora do gráfico.</p>
+    </section>
+
+    <th:block th:if="${engajamento != null}">
+      <div class="section-title"><div class="section-title-main"><span>2</span><h2>Engajamento da turma</h2></div><span class="chart-context">Sessões por nota de participação (1 a 5)</span></div>
+      <section class="card chart-card" aria-label="Distribuição das notas de participação">
+        <div class="chart-legend">
+          <span><i class="legend-simulation"></i>Simulação</span>
+          <span><i class="legend-lecture"></i>Aula expositiva</span>
+        </div>
+        <div class="chart-box"><canvas id="grafico-engajamento" role="img"
+                                       aria-label="Quantidade de sessões por nota de participação"></canvas></div>
+      </section>
+    </th:block>
+
+    <div class="section-title"><div class="section-title-main"><span th:text="${engajamento != null} ? '3' : '2'">3</span><h2 th:text="${tituloDoRecorte}">Por cenário</h2></div><span class="chart-context">Indicadores das simulações</span></div>
+    <section class="card table-card chart-card">
+      <div class="table-wrap">
+        <table>
+          <thead>
+          <tr><th scope="col">Grupo</th><th scope="col">Sessões</th><th scope="col">Engajamento médio</th>
+            <th scope="col">Acerto no quiz</th><th scope="col">Taxa de erros factuais</th></tr>
+          </thead>
+          <tbody>
+          <tr th:each="g : ${grupos}">
+            <th scope="row" th:text="${g.grupo}">Santos Dumont e o voo do 14-bis</th>
+            <th:block th:unless="${g.sessoes == null}">
+              <td th:text="${g.sessoes}">12</td>
+              <td th:text="${g.engajamento}">4,1</td>
+              <td th:text="${g.acerto}">72,0%</td>
+              <td th:text="${g.erros}">1,2%</td>
+            </th:block>
+            <td th:if="${g.sessoes == null}" colspan="4" class="cell-muted">Sessões de menos para mostrar</td>
+          </tr>
+          <tr th:if="${grupos.isEmpty()}">
+            <td colspan="5" class="cell-muted">Nenhuma sessão encerrada no filtro.</td>
+          </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </th:block>
+
+  <div class="privacy-metrics-note"><span aria-hidden="true">i</span>
+    <strong>Dados agregados por turma. Não usados para avaliar professores.</strong></div>
+</main>
+
+<script th:inline="javascript">
+  window.dadosDoPainel = {
+    comparacao: /*[[${comparacao}]]*/ null,
+    engajamento: /*[[${engajamento}]]*/ null
+  };
+</script>
+<script th:src="@{/webjars/chart.js/dist/chart.umd.js}" defer></script>
+<script th:src="@{/js/metricas.js}" defer></script>
+</body>
+</html>
