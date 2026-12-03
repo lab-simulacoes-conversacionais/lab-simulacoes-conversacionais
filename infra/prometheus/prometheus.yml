@@ -1,0 +1,12 @@
+# Prometheus da POC (issue #120). Lê as métricas da aplicação pela porta de gerenciamento (8081), que nenhum compose
+# publica: o alvo só é alcançado de dentro da rede do compose. Usado pelo docker-compose.yml da raiz e pelo
+# infra/docker-compose.yml, em que o serviço da aplicação se chama "app" nos dois.
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: aplicacao
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["app:8081"]

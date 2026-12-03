@@ -17,6 +17,7 @@ import br.ufg.inf.labsimulacoes.sessoes.aplicacao.ControlesDaSessao;
 import br.ufg.inf.labsimulacoes.sessoes.aplicacao.EtapasDaConversa;
 import br.ufg.inf.labsimulacoes.sessoes.aplicacao.EtapasDaConversa.Etapa;
 import br.ufg.inf.labsimulacoes.sessoes.aplicacao.InicioDeSessao;
+import br.ufg.inf.labsimulacoes.sessoes.aplicacao.PrimeiraFraseNaTela;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.ParticipacaoDaTurma;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
@@ -145,6 +146,59 @@ class ConversaPelaTelaTest {
         assertThat(medicoes(Etapa.ESPERA_DA_THREAD)).isEqualTo(esperas + 1);
         assertThat(medicoes(Etapa.ENVIO_SSE_TRECHO)).isEqualTo(trechos + 2);
         assertThat(medicoes(Etapa.ENVIO_SSE_FIM)).isEqualTo(fins + 1);
+    }
+
+    /** RNF-03, issue #120: a resposta com frases mede uma vez o tempo até a primeira delas. */
+    @Test
+    void primeiraFraseNaTelaEMedidaUmaVez() throws Exception {
+        respondeEmTrechos("Sou Santos Dumont. ", "Voei em 1906.");
+        long antes = primeirasFrases();
+        navegador.perguntar(sessao, "Quem é você?");
+
+        navegador.resposta(sessao);
+
+        assertThat(primeirasFrases()).isEqualTo(antes + 1);
+    }
+
+    /** A falha não mede, e o "tentar de novo", que reabre o canal da mesma pergunta, também não. */
+    @Test
+    void falhaETentarDeNovoNaoMedemAPrimeiraFrase() throws Exception {
+        // A primeira abertura do canal falha; a segunda, a do "tentar de novo", responde.
+        when(adaptador.responder(any(), any()))
+                .thenThrow(new FalhaNoProvedorDeIa("HTTP 503 do provedor", null))
+                .thenAnswer(chamada -> {
+                    Consumer<String> aoReceber = chamada.getArgument(1);
+                    aoReceber.accept("Sou Santos Dumont.");
+                    long metadados = jdbc.queryForObject(
+                            "INSERT INTO resposta_ia_meta (provedor, modelo, versao_prompt) VALUES ('openai', 'm', 'v1')"
+                                    + " RETURNING id",
+                            Long.class);
+                    return new RespostaDoPersonagem("Sou Santos Dumont.", metadados);
+                });
+        long antes = primeirasFrases();
+        navegador.perguntar(sessao, "Quem é você?");
+        assertThat(navegador.resposta(sessao).body()).contains("event:falha");
+
+        assertThat(navegador.resposta(sessao).body()).contains("event:trecho");
+
+        assertThat(primeirasFrases()).isEqualTo(antes);
+    }
+
+    /** A resposta bloqueada antes da primeira frase não mede, como no spike do RNF-03. */
+    @Test
+    void bloqueioNaoMedeAPrimeiraFrase() throws Exception {
+        respondeEmTrechos("Frase imprópria aqui. ", "Frase seguinte.");
+        when(adaptador.moderar("Frase imprópria aqui.")).thenReturn(new ResultadoDaModeracao(true, List.of("hate")));
+        long antes = primeirasFrases();
+        navegador.perguntar(sessao, "Quem é você?");
+
+        assertThat(navegador.resposta(sessao).body()).contains("event:bloqueio");
+
+        assertThat(primeirasFrases()).isEqualTo(antes);
+    }
+
+    private long primeirasFrases() {
+        return metricas.get(PrimeiraFraseNaTela.METRICA).timer().count();
     }
 
     private long medicoes(Etapa etapa) {

@@ -9,6 +9,7 @@ import br.ufg.inf.labsimulacoes.sessoes.aplicacao.EtapasDaConversa;
 import br.ufg.inf.labsimulacoes.sessoes.aplicacao.EtapasDaConversa.Etapa;
 import br.ufg.inf.labsimulacoes.sessoes.aplicacao.EtapasDaConversa.EtapaEmAndamento;
 import br.ufg.inf.labsimulacoes.sessoes.aplicacao.PerguntaRecebida;
+import br.ufg.inf.labsimulacoes.sessoes.aplicacao.PrimeiraFraseNaTela;
 import br.ufg.inf.labsimulacoes.sessoes.aplicacao.TelaDaResposta;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.LimiteDePerguntasAtingido;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.PerguntaBloqueada;
@@ -75,7 +76,8 @@ import org.springframework.web.util.HtmlUtils;
  * retomar, o canal da pergunta seguinte responde normalmente.
  *
  * <p>A espera até a thread da resposta começar e cada envio pelo canal são medidos
- * ({@link EtapasDaConversa}), para separar o tempo do SSE no caminho até a primeira frase (RNF-03).
+ * ({@link EtapasDaConversa}), para separar o tempo do SSE no caminho até a primeira frase (RNF-03). O tempo inteiro,
+ * do envio da pergunta até a primeira frase sair pelo canal, vai para {@link PrimeiraFraseNaTela}.
  */
 @Controller
 @RequestMapping("/sessoes/{id}")
@@ -102,6 +104,7 @@ class ConversaController {
     private final ConversaDaSessao conversa;
     private final ControlesDaSessao controles;
     private final EtapasDaConversa etapas;
+    private final PrimeiraFraseNaTela primeiraFrase;
 
     /**
      * A resposta é gerada fora da thread da requisição, para o SSE mandar cada trecho assim que chega.
@@ -110,10 +113,15 @@ class ConversaController {
      */
     private final Executor respostas;
 
-    ConversaController(ConversaDaSessao conversa, ControlesDaSessao controles, EtapasDaConversa etapas) {
+    ConversaController(
+            ConversaDaSessao conversa,
+            ControlesDaSessao controles,
+            EtapasDaConversa etapas,
+            PrimeiraFraseNaTela primeiraFrase) {
         this.conversa = conversa;
         this.controles = controles;
         this.etapas = etapas;
+        this.primeiraFrase = primeiraFrase;
         var threads = new SimpleAsyncTaskExecutor("resposta-do-personagem-");
         threads.setVirtualThreads(true);
         this.respostas = new DelegatingSecurityContextExecutor(threads);
@@ -121,7 +129,10 @@ class ConversaController {
 
     @PostMapping("/perguntas")
     String enviarPergunta(@PathVariable long id, @RequestParam(defaultValue = "") String texto, Model model) {
+        // RNF-03: a medição começa antes das conferências e só vale se a pergunta for aceita.
+        PrimeiraFraseNaTela.Inicio inicio = primeiraFrase.comecar();
         PerguntaRecebida recebida = conversa.enviarPergunta(id, texto);
+        primeiraFrase.perguntaAceita(id, inicio);
         model.addAttribute("sessaoId", id);
         model.addAttribute("recebida", recebida);
         return "sessoes/conversa :: pergunta";
@@ -167,7 +178,7 @@ class ConversaController {
      * ela termina, ou a resposta já gravada ({@link ConversaDaSessao#entregarResposta}).
      */
     private void transmitir(long id, SseEmitter canal) {
-        var tela = new TelaNoCanal(canal, etapas);
+        var tela = new TelaNoCanal(id, canal, etapas, primeiraFrase);
         try {
             conversa.entregarResposta(id, tela);
         } catch (TextoComDadoPessoal e) {
@@ -183,6 +194,7 @@ class ConversaController {
         } catch (UncheckedIOException e) {
             // A tela fechou no meio da resposta; o streaming do provedor já foi cancelado.
             LOG.info("A tela da sessão {} fechou antes do fim da resposta", id);
+            primeiraFrase.descartar(id);
             canal.completeWithError(e);
             return;
         } catch (RuntimeException e) {
@@ -192,25 +204,34 @@ class ConversaController {
         tela.fechar();
     }
 
-    /** O canal fecha uma vez só: no bloqueio, logo depois do aviso, ou quando a resposta termina. */
+    /**
+     * O canal fecha uma vez só: no bloqueio, logo depois do aviso, ou quando a resposta termina. A primeira frase
+     * enviada fecha a medição do RNF-03; o bloqueio, a falha e o dado pessoal a descartam.
+     */
     private static final class TelaNoCanal implements TelaDaResposta {
 
+        private final long sessaoId;
         private final SseEmitter canal;
         private final EtapasDaConversa etapas;
+        private final PrimeiraFraseNaTela primeiraFrase;
         private boolean fechado;
 
-        TelaNoCanal(SseEmitter canal, EtapasDaConversa etapas) {
+        TelaNoCanal(long sessaoId, SseEmitter canal, EtapasDaConversa etapas, PrimeiraFraseNaTela primeiraFrase) {
+            this.sessaoId = sessaoId;
             this.canal = canal;
             this.etapas = etapas;
+            this.primeiraFrase = primeiraFrase;
         }
 
         @Override
         public void exibir(String frase) {
             etapas.medir(Etapa.ENVIO_SSE_TRECHO, () -> enviar(canal, "trecho", escapar(frase)));
+            primeiraFrase.fraseEnviada(sessaoId);
         }
 
         @Override
         public void bloquear() {
+            primeiraFrase.descartar(sessaoId);
             if (!fechado) {
                 etapas.medir(Etapa.ENVIO_SSE_AVISO,
                         () -> enviarSemFalhar(canal, "bloqueio", escapar(AVISO_DE_BLOQUEIO)));
@@ -219,12 +240,14 @@ class ConversaController {
         }
 
         void avisarDadoPessoal(String aviso) {
+            primeiraFrase.descartar(sessaoId);
             if (!fechado) {
                 etapas.medir(Etapa.ENVIO_SSE_AVISO, () -> enviarSemFalhar(canal, "dado-pessoal", escapar(aviso)));
             }
         }
 
         void falhar() {
+            primeiraFrase.descartar(sessaoId);
             if (!fechado) {
                 etapas.medir(Etapa.ENVIO_SSE_AVISO, () -> enviarSemFalhar(canal, "falha", escapar(AVISO_DE_FALHA)));
             }

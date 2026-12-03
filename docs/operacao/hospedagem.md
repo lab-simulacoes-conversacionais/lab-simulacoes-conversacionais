@@ -34,8 +34,9 @@ flowchart LR
 
 | Peça | Onde está | O que faz |
 | --- | --- | --- |
-| Caddy | [infra/docker-compose.borda.yml](../../infra/docker-compose.borda.yml), [infra/Caddyfile](../../infra/Caddyfile) | Gera os certificados da Let's Encrypt, redireciona HTTP para HTTPS, envia HSTS e bloqueia `/actuator/*`, menos `/actuator/health`. |
-| Stack de um ambiente | [infra/docker-compose.yml](../../infra/docker-compose.yml) | Aplicação, PostgreSQL e Redis. Nenhum deles publica portas. |
+| Caddy | [infra/docker-compose.borda.yml](../../infra/docker-compose.borda.yml), [infra/Caddyfile](../../infra/Caddyfile) | Gera os certificados da Let's Encrypt, redireciona HTTP para HTTPS, envia HSTS e bloqueia `/actuator/*`, menos `/actuator/health`, que leva até a porta de gerenciamento (8081). |
+| Stack de um ambiente | [infra/docker-compose.yml](../../infra/docker-compose.yml) | Aplicação, PostgreSQL, Redis e Prometheus. Só a interface do Prometheus publica porta, e só em `127.0.0.1` da VM. |
+| Prometheus | [infra/prometheus/prometheus.yml](../../infra/prometheus/prometheus.yml) | Lê as métricas da aplicação pela porta de gerenciamento, a cada 15 s ([observabilidade](../ies/observabilidade.md)). |
 | Scripts | [scripts/](../../scripts/) | Deploy, reversão, backup e restauração. Rodam na VM. |
 | Provisionamento | [infra/provision.sh](../../infra/provision.sh) | Prepara uma VM do zero e pode rodar de novo a qualquer momento. |
 | Pipeline | [.github/workflows/](../../.github/workflows/) | Testes, imagem, deploy e reversão. |
@@ -47,9 +48,11 @@ flowchart LR
 | 22 | SSH da VM | Só com chave. Root e senha recusados. |
 | 80 e 443 | Caddy | Público. A 80 só redireciona para a 443. |
 | 8080 | Aplicação | Só o Caddy, pela rede `poc23-borda-<ambiente>`. |
+| 8081 | Actuator da aplicação (porta de gerenciamento) | O healthcheck do contêiner, o Prometheus do mesmo ambiente, pela rede interna, e o Caddy, só para `/actuator/health`. Nunca publicada. |
 | 5432 e 6379 | PostgreSQL e Redis | Só a aplicação do mesmo ambiente, pela rede interna, que não tem saída para a internet. |
+| 9090 e 9091 | Interface do Prometheus da homologação e do piloto (`PROMETHEUS_PORT`) | Só em `127.0.0.1` da VM, vista por túnel SSH: `ssh -N -L 9090:127.0.0.1:9090 USUARIO@VM`. |
 
-Cada ambiente tem a sua rede até o Caddy, então a aplicação de homologação não alcança a do piloto. O ufw não protege portas publicadas pelo Docker, porque o Docker escreve as próprias regras de iptables. Por isso a regra é que só o Caddy publica portas.
+Cada ambiente tem a sua rede até o Caddy, então a aplicação de homologação não alcança a do piloto. O ufw não protege portas publicadas pelo Docker, porque o Docker escreve as próprias regras de iptables. Por isso a regra é que só o Caddy publica portas para fora da VM; a interface do Prometheus é publicada só em `127.0.0.1`, que o Docker não abre para fora.
 
 ### Ambientes
 
@@ -152,7 +155,8 @@ Estes passos não podem ser feitos pelo repositório. Siga na ordem.
   curl -sI http://DOMINIO | grep -iE '^(HTTP|location)'     # 308 para https://
   curl -sI https://DOMINIO | grep -i strict-transport        # HSTS presente
   curl -s -o /dev/null -w '%{http_code}\n' https://DOMINIO/actuator/env   # 404
-  for p in 2019 5432 6379 8080; do nc -zv -w 3 DOMINIO $p; done          # todas recusadas
+  curl -s -o /dev/null -w '%{http_code}\n' https://DOMINIO/actuator/prometheus   # 404
+  for p in 2019 5432 6379 8080 8081 9090 9091; do nc -zv -w 3 DOMINIO $p; done   # todas recusadas
   ```
 
 - [ ] **Publicar a tag `v0.1`,** aprovar o deploy no piloto e fazer o [teste de reversão](reversao.md#teste-de-reversão) na VM, registrando o tempo.
