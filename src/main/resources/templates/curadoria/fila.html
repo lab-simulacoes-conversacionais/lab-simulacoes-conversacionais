@@ -10,7 +10,7 @@
   o histórico de versões com a comparação (RF-11), aprovar e devolver. A aba de sinalizações (RF-24) é do
   módulo de auditoria (sinalizacoes/fila.html).
 -->
-<main class="page curator-page">
+<main id="conteudo" tabindex="-1" class="page curator-page">
   <a class="back-link" th:href="@{/}">Voltar ao início</a>
   <div class="library-heading">
     <div>
@@ -29,7 +29,7 @@
   <nav th:replace="~{fragmentos/base :: abasDaCuradoria('cenarios', ${fila.size()} + (${haMais} ? '+' : ''))}"></nav>
 
   <p th:if="${sucesso}" class="success-notice" role="status"><span aria-hidden="true">✓</span> <span th:text="${sucesso}">ok</span></p>
-  <p th:if="${erro}" class="field-error" role="alert" th:text="${erro}">erro</p>
+  <p th:if="${erro}" class="field-error" role="alert" tabindex="-1" autofocus th:text="${erro}">erro</p>
 
   <div class="empty-state" th:if="${fila.isEmpty()}">
     <div class="empty-shapes" aria-hidden="true"><span></span><span></span></div>

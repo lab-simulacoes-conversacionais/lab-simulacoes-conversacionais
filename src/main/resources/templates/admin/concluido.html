@@ -5,7 +5,7 @@
 <div th:replace="~{fragmentos/base :: topo(${email}, ${perfis})}"></div>
 
 <!-- Confirmação depois de adicionar um usuário ou salvar uma turma, como no protótipo. -->
-<main class="end-page">
+<main id="conteudo" tabindex="-1" class="end-page">
   <div class="success-mark"><svg th:replace="~{fragmentos/base :: iconeCheck}"></svg></div>
   <p class="eyebrow" th:text="${concluido.sobretitulo}">USUÁRIO ADICIONADO</p>
   <h1 th:text="${concluido.titulo}">Acesso preparado</h1>

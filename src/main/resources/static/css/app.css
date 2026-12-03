@@ -9,6 +9,11 @@
   --muted: #5d6270;
   --surface: #eef2ff;
   --line: #d8def5;
+  /* WCAG 1.4.11: a borda que identifica um campo ou uma opção tem 3:1 com o fundo branco e com o --surface. */
+  --borda-controle: #7f89b0;
+  --borda-controle-hover: #4f5a85;
+  /* WCAG 1.4.3: o placeholder tem 4,5:1 com o fundo branco. */
+  --placeholder: #6a7083;
   --white: #ffffff;
   --green: #08783f;
   /* Contêiner único: todas as telas usam a mesma largura e as mesmas margens laterais. */
@@ -36,7 +41,16 @@ body { margin: 0; min-width: 320px; min-height: 100vh; background: #fbfcff; -web
 button, input, select, textarea { font: inherit; }
 button { cursor: pointer; }
 button:disabled, .btn[aria-disabled="true"] { cursor: not-allowed; opacity: .45; }
-:focus-visible { outline: 3px solid var(--yellow); outline-offset: 3px; border-radius: 6px; }
+:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; border-radius: 6px; }
+/* No fundo azul, o contorno azul some (1:1): lá ele é amarelo (4,31:1). */
+.section-title :focus-visible, .projection-header :focus-visible, .quiz-head :focus-visible { outline-color: var(--yellow); }
+.skip-link { position: absolute; left: 12px; top: -60px; z-index: 100; background: var(--ink); color: white; padding: 10px 16px; border-radius: 0 0 10px 10px; font-weight: 800; text-decoration: none; }
+.skip-link:focus { top: 0; }
+/* O cabeçalho e o selo de privacidade ficam fixos: a rolagem até o conteúdo ou até o foco deixa folga para eles não
+   cobrirem o que ganhou o foco. */
+html { scroll-padding-top: 130px; scroll-padding-bottom: 80px; }
+#conteudo:focus { outline: none; }
+.skip-link:focus-visible { outline: 3px solid var(--yellow); outline-offset: 0; }
 h1, h2, h3, p { margin-top: 0; }
 h1, h2, h3, strong { font-weight: 800; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
@@ -113,11 +127,11 @@ header:has(> .header) { position: sticky; top: 0; z-index: 20; background: rgba(
 .user-menu-item:hover { background: #fff0f0; }
 .user-menu-item .icon { width: 18px; height: 18px; }
 .demo-label { font-size: 12px; color: var(--muted); font-weight: 700; }
-select, input, textarea { border: 1.5px solid #c3cbe8; border-radius: var(--radius-sm); background: white; color: var(--ink); min-height: 46px; padding: 10px 14px; transition: border-color var(--rapido) var(--ease), box-shadow var(--rapido) var(--ease), background-color var(--rapido) var(--ease); }
-select:hover:not(:disabled), input:hover:not(:disabled):not([type="range"]), textarea:hover:not(:disabled) { border-color: #9aa8dc; }
-select:focus, input:focus:not([type="range"]), textarea:focus { outline: none; border-color: var(--blue); box-shadow: var(--ring); }
+select, input, textarea { border: 1.5px solid var(--borda-controle); border-radius: var(--radius-sm); background: white; color: var(--ink); min-height: 46px; padding: 10px 14px; transition: border-color var(--rapido) var(--ease), box-shadow var(--rapido) var(--ease), background-color var(--rapido) var(--ease); }
+select:hover:not(:disabled), input:hover:not(:disabled):not([type="range"]), textarea:hover:not(:disabled) { border-color: var(--borda-controle-hover); }
+select:focus, input:focus:not([type="range"]), textarea:focus { outline: 2px solid transparent; border-color: var(--blue); box-shadow: var(--ring); }
 input:disabled, select:disabled, textarea:disabled { background: #f4f6fb; color: #8a90a0; cursor: not-allowed; }
-::placeholder { color: #8b92a6; opacity: 1; }
+::placeholder { color: var(--placeholder); opacity: 1; }
 .header select { border-radius: 999px; font-weight: 700; padding-right: 34px; }
 .avatar { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--blue); color: white; font-weight: 800; font-size: 14px; flex: 0 0 auto; }
 .avatar-lg { width: 44px; height: 44px; font-size: 17px; }
@@ -252,8 +266,8 @@ tbody tr:hover { background: #f8f9ff; }
 .login-form form > label:first-child { margin-top: 0; }
 
 .campo { position: relative; }
-.campo input { font: inherit; font-size: 1em; min-height: 3.25em; padding: 0 1em 0 2.9em; border-radius: .7em; background: #fff; border-color: #d9def0; }
-.campo input::placeholder { color: #a3a9ba; }
+.campo input { font: inherit; font-size: 1em; min-height: 3.25em; padding: 0 1em 0 2.9em; border-radius: .7em; background: #fff; border-color: var(--borda-controle); }
+.campo input::placeholder { color: var(--placeholder); }
 .campo input[name="senha"]::placeholder { letter-spacing: .12em; }
 .campo svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .campo-icone { position: absolute; left: .95em; top: 50%; translate: 0 -50%; width: 1.25em; height: 1.25em; color: #8b92a6; pointer-events: none; transition: color var(--rapido) var(--ease), scale var(--medio) var(--ease); }
@@ -267,7 +281,7 @@ tbody tr:hover { background: #f8f9ff; }
 /* O olho só aparece depois que a pessoa começa a digitar a senha (campo sem o placeholder à mostra). */
 .campo-olho { transition: background-color var(--rapido) var(--ease), color var(--rapido) var(--ease), opacity var(--medio) var(--ease), scale var(--medio) var(--ease), visibility var(--medio); }
 .campo input:placeholder-shown ~ .campo-olho { opacity: 0; scale: .6; visibility: hidden; }
-.campo-olho:focus-visible { outline: none; box-shadow: var(--ring); }
+.campo-olho:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
 .campo-olho svg { width: 1.25em; height: 1.25em; grid-area: 1 / 1; transition: opacity var(--rapido) var(--ease), scale var(--medio) var(--ease); }
 .campo-olho .olho-fechado, .campo-olho[aria-pressed="true"] .olho-aberto { opacity: 0; scale: .6; }
 .campo-olho[aria-pressed="true"] .olho-fechado { opacity: 1; scale: 1; }
@@ -364,12 +378,12 @@ a.btn { text-decoration: none; }
 
 /* Estes rótulos ficam dentro de um form, então desfazem o espaçamento geral de "form label". */
 .role-options { display: flex; flex-wrap: wrap; gap: 6px; }
-.role-options label { position: relative; display: flex; align-items: center; gap: 5px; margin: 0; border: 1px solid var(--line); border-radius: 999px; padding: 5px 10px; font-size: 11px; white-space: nowrap; transition: background-color var(--rapido) var(--ease), border-color var(--rapido) var(--ease); font-weight: 800; cursor: pointer; }
+.role-options label { position: relative; display: flex; align-items: center; gap: 5px; margin: 0; border: 1px solid var(--borda-controle); border-radius: 999px; padding: 5px 10px; font-size: 11px; white-space: nowrap; transition: background-color var(--rapido) var(--ease), border-color var(--rapido) var(--ease); font-weight: 800; cursor: pointer; }
 .role-options input, .profile-selector input, .period-options input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
 .role-options label > span { color: transparent; }
 .role-options label:has(input:checked) { background: var(--surface); border-color: var(--blue); color: var(--blue); }
 .role-options input:checked + span { color: var(--blue); }
-.role-options label:has(input:focus-visible), .profile-selector > label:has(input:focus-visible), .period-options label:has(input:focus-visible) { outline: 4px solid var(--yellow); outline-offset: 2px; }
+.role-options label:has(input:focus-visible), .profile-selector > label:has(input:focus-visible), .period-options label:has(input:focus-visible) { outline: 3px solid var(--blue); outline-offset: 2px; }
 .user-status { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 800; }
 .user-status i { width: 9px; height: 9px; border-radius: 50%; background: #888; }
 .user-status.active i { background: var(--green); }
@@ -408,7 +422,7 @@ a.btn { text-decoration: none; }
 .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 
 .profile-selector { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; }
-.profile-selector > label { position: relative; margin: 0; border: 2px solid var(--line); border-radius: 12px; padding: 13px; cursor: pointer; }
+.profile-selector > label { position: relative; margin: 0; border: 2px solid var(--borda-controle); border-radius: 12px; padding: 13px; cursor: pointer; }
 .profile-selector > label > span { width: 22px; height: 22px; border: 2px solid var(--line); border-radius: 6px; display: grid; place-items: center; color: transparent; margin-bottom: 10px; }
 .profile-selector > label:has(input:checked) { border-color: var(--blue); background: #f8f9ff; }
 .profile-selector > label:has(input:checked) > span { border-color: var(--blue); background: var(--blue); color: white; }
@@ -417,8 +431,8 @@ a.btn { text-decoration: none; }
 .profile-selector small { font-size: 10px; line-height: 1.4; margin-top: 0; }
 
 .period-options { display: flex; gap: 9px; }
-.period-options label { position: relative; margin: 0; border: 2px solid var(--line); border-radius: 999px; padding: 9px 17px; font-size: 12px; font-weight: 800; cursor: pointer; display: flex; align-items: center; gap: 7px; }
-.period-options label > span { width: 14px; height: 14px; border: 2px solid #9ba6cb; border-radius: 50%; }
+.period-options label { position: relative; margin: 0; border: 2px solid var(--borda-controle); border-radius: 999px; padding: 9px 17px; font-size: 12px; font-weight: 800; cursor: pointer; display: flex; align-items: center; gap: 7px; }
+.period-options label > span { width: 14px; height: 14px; border: 2px solid var(--borda-controle); border-radius: 50%; }
 .period-options label:has(input:checked) { border-color: var(--blue); color: var(--blue); background: var(--surface); }
 .period-options label:has(input:checked) > span { border: 4px solid var(--blue); }
 
@@ -599,13 +613,13 @@ a.btn { text-decoration: none; }
    de verdade continua no formulário, só fica invisível; o foco do teclado aparece no cartão. */
 .checklist-section .section-title { margin-top: 40px; }
 .review-checklist { border-radius: 0 0 var(--radius) var(--radius); display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.review-checklist label { position: relative; border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 13px; margin: 0; display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 700; cursor: pointer; transition: border-color var(--rapido) var(--ease), background-color var(--rapido) var(--ease); }
-.review-checklist label:hover { border-color: #9aa8dc; }
+.review-checklist label { position: relative; border: 1px solid var(--borda-controle); border-radius: var(--radius-sm); padding: 13px; margin: 0; display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 700; cursor: pointer; transition: border-color var(--rapido) var(--ease), background-color var(--rapido) var(--ease); }
+.review-checklist label:hover { border-color: var(--borda-controle-hover); }
 .review-checklist input { position: absolute; opacity: 0; width: 1px; height: 1px; min-height: 0; margin: 0; }
-.review-checklist label > span { width: 24px; height: 24px; flex: 0 0 auto; border: 2px solid var(--line); border-radius: 6px; color: transparent; display: grid; place-items: center; font-size: 13px; transition: background-color var(--rapido) var(--ease), border-color var(--rapido) var(--ease); }
+.review-checklist label > span { width: 24px; height: 24px; flex: 0 0 auto; border: 2px solid var(--borda-controle); border-radius: 6px; color: transparent; display: grid; place-items: center; font-size: 13px; transition: background-color var(--rapido) var(--ease), border-color var(--rapido) var(--ease); }
 .review-checklist label:has(input:checked) { border-color: var(--blue); background: #f8f9ff; }
 .review-checklist input:checked + span { background: var(--blue); border-color: var(--blue); color: white; }
-.review-checklist label:has(input:focus-visible) { box-shadow: var(--ring); border-color: var(--blue); }
+.review-checklist label:has(input:focus-visible) { outline: 3px solid var(--blue); outline-offset: 2px; border-color: var(--blue); }
 
 /* Histórico de versões (RF-11), como no protótipo: a lista à esquerda e a comparação à direita, com o
    que saiu em vermelho e riscado e o que entrou em verde e sublinhado. */
@@ -699,10 +713,10 @@ dialog.modal-sugestao { width: min(680px, calc(100% - 32px)); max-height: calc(1
 .choice-fieldset > legend { width: 100%; padding: 0; }
 .choice-fieldset .legend-text { font-size: 20px; font-weight: 800; }
 .choice-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: var(--gap); margin-top: 18px; }
-.choice-card { position: relative; border: 2px solid var(--line); border-radius: var(--radius); padding: 18px 20px; background: white; display: flex; align-items: center; gap: 14px; cursor: pointer; transition: border-color var(--rapido) var(--ease), background-color var(--rapido) var(--ease), box-shadow var(--medio) var(--ease), transform var(--rapido) var(--ease); }
-.choice-card:hover { border-color: #9aaeff; box-shadow: var(--shadow-md); }
+.choice-card { position: relative; border: 2px solid var(--borda-controle); border-radius: var(--radius); padding: 18px 20px; background: white; display: flex; align-items: center; gap: 14px; cursor: pointer; transition: border-color var(--rapido) var(--ease), background-color var(--rapido) var(--ease), box-shadow var(--medio) var(--ease), transform var(--rapido) var(--ease); }
+.choice-card:hover { border-color: var(--borda-controle-hover); box-shadow: var(--shadow-md); }
 .choice-card:has(input:checked) { border-color: var(--blue); background: #f8f9ff; }
-.choice-card:has(input:focus-visible) { outline: 4px solid var(--yellow); outline-offset: 3px; }
+.choice-card:has(input:focus-visible) { outline: 3px solid var(--blue); outline-offset: 3px; }
 .choice-card input { position: absolute; opacity: 0; pointer-events: none; width: 1px; height: 1px; margin: 0; }
 .radio-ui { width: 21px; height: 21px; border-radius: 50%; border: 2px solid #9ca6cf; flex: 0 0 auto; }
 .radio-ui { transition: border-width var(--rapido) var(--ease), border-color var(--rapido) var(--ease); }
@@ -817,7 +831,7 @@ kbd { font-family: inherit; font-size: 10px; border-radius: 4px; padding: 2px 5p
 .disparadoras ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .disparadora { width: 100%; text-align: left; font: inherit; font-size: 13px; font-weight: 600; line-height: 1.4; color: var(--ink); background: var(--surface); border: 1px solid transparent; border-radius: var(--radius-sm); padding: 10px 12px; cursor: pointer; transition: border-color var(--rapido) var(--ease), background var(--rapido) var(--ease); }
 .disparadora:hover:not(:disabled) { border-color: var(--blue); background: white; }
-.disparadora:focus-visible { outline: none; border-color: var(--blue); box-shadow: var(--ring); }
+.disparadora:focus-visible { outline: 2px solid transparent; border-color: var(--blue); box-shadow: var(--ring); }
 .disparadora:disabled { cursor: not-allowed; color: var(--muted); opacity: .7; }
 @media (prefers-reduced-motion: reduce) { .disparadora { transition: none; } }
 
@@ -953,7 +967,7 @@ dialog.modal-triagem { width: min(640px, calc(100% - 32px)); max-height: calc(10
 .gravidade-final legend { font-size: 13px; font-weight: 800; padding: 0; }
 .gravidade-final .modal-ajuda { color: var(--muted); font-size: 12px; margin: 4px 0 8px; }
 .gravidade-opcao { display: flex; gap: 10px; align-items: flex-start; border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; margin: 8px 0 0; cursor: pointer; font-weight: 400; transition: border-color var(--rapido) var(--ease), background-color var(--rapido) var(--ease); }
-.gravidade-opcao:hover { border-color: #9aa8dc; }
+.gravidade-opcao:hover { border-color: var(--borda-controle-hover); }
 .gravidade-opcao:has(input:checked) { border-color: var(--blue); background: #f3f5ff; }
 .gravidade-opcao input[type="radio"] { flex: none; box-sizing: border-box; width: 1.1rem; height: 1.1rem; min-height: 0; padding: 0; margin: 2px 0 0; border: 0; border-radius: 50%; box-shadow: none; accent-color: var(--blue); }
 .gravidade-opcao input[type="radio"]:focus { box-shadow: none; outline: none; }
@@ -968,7 +982,7 @@ dialog.modal-triagem { width: min(640px, calc(100% - 32px)); max-height: calc(10
 .encerramento-form .engajamento legend { padding: 0; font-size: 13px; font-weight: 800; }
 .encerramento-form .modal-ajuda { color: var(--muted); font-size: 12px; margin: 4px 0 8px; }
 .encerramento-form .engajamento-opcao { display: flex; align-items: center; gap: 10px; border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; margin: 8px 0 0; cursor: pointer; font-size: 14px; font-weight: 400; transition: border-color var(--rapido) var(--ease), background-color var(--rapido) var(--ease); }
-.encerramento-form .engajamento-opcao:hover { border-color: #9aa8dc; }
+.encerramento-form .engajamento-opcao:hover { border-color: var(--borda-controle-hover); }
 .encerramento-form .engajamento-opcao:has(input:checked) { border-color: var(--blue); background: #f3f5ff; }
 .engajamento-opcao input[type="radio"] { flex: none; box-sizing: border-box; width: 1.1rem; height: 1.1rem; min-height: 0; padding: 0; margin: 0; border: 0; border-radius: 50%; box-shadow: none; accent-color: var(--blue); }
 .engajamento-opcao input[type="radio"]:focus { box-shadow: none; outline: none; }

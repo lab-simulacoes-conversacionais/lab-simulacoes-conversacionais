@@ -11,7 +11,7 @@
   JavaScript, o link abre a mesma página com o diálogo aberto. A etapa 4 tem as perguntas disparadoras e o
   quiz (RF-27), com o pedido do quiz à IA no rascunho sem quiz, que salva o formulário antes.
 -->
-<main class="page editor-page">
+<main id="conteudo" tabindex="-1" class="page editor-page">
   <a class="back-link" th:href="@{/cenarios}">Voltar aos meus cenários</a>
   <div class="editor-heading">
     <div>
@@ -31,7 +31,7 @@
   </div>
 
   <p th:if="${sucesso}" class="success-notice" role="status"><span aria-hidden="true">✓</span> <span th:text="${sucesso}">ok</span></p>
-  <p th:if="${erro}" class="field-error" role="alert" th:text="${erro}">erro</p>
+  <p th:if="${erro}" class="field-error" role="alert" tabindex="-1" autofocus th:text="${erro}">erro</p>
   <div th:if="${devolucao}" class="danger-callout editor-callout" role="note">
     <span aria-hidden="true">!</span>
     <div>
