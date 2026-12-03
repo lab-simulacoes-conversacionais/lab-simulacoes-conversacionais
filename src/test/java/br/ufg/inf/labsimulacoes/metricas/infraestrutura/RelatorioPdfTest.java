@@ -2,11 +2,16 @@ package br.ufg.inf.labsimulacoes.metricas.infraestrutura;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import br.ufg.inf.labsimulacoes.metricas.dominio.FiltroDasMetricas;
 import br.ufg.inf.labsimulacoes.metricas.dominio.FormatoDoRelatorio;
+import br.ufg.inf.labsimulacoes.metricas.dominio.Medicao;
+import br.ufg.inf.labsimulacoes.metricas.dominio.PedidoDoRelatorio;
+import br.ufg.inf.labsimulacoes.metricas.dominio.Relatorio;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.openpdf.text.pdf.PdfReader;
 import org.openpdf.text.pdf.parser.PdfTextExtractor;
@@ -43,6 +48,19 @@ class RelatorioPdfTest {
                 "Turma 42",
                 "Versão 7 · 8º ano",
                 "Dados insuficientes");
+    }
+
+    /** O id do filtro é um identificador: sai igual ao do CSV, sem separador de milhar. */
+    @Test
+    void idDoFiltroNaoGanhaSeparadorDeMilhar() throws IOException {
+        var relatorio = new Relatorio(
+                new PedidoDoRelatorio(FormatoDoRelatorio.PDF, new FiltroDasMetricas(98765L, null, null, null, null), null),
+                RelatoriosDeTeste.GERADO_EM,
+                new Medicao.Disponivel<>(RelatoriosDeTeste.INDICADORES),
+                List.of(),
+                List.of());
+
+        assertThat(texto(gerador.gerar(relatorio))).contains("98765").doesNotContain("98.765");
     }
 
     @Test

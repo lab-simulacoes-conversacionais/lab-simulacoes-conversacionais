@@ -89,9 +89,10 @@ public record Relatorio(
                 pedido.recorteEscolhido().map(NOME_DO_GRUPO::get).orElse("Nenhum")));
     }
 
+    /** O id vai como texto: é um identificador, não uma quantidade, e não ganha separador de milhar no PDF. */
     private static void filtro(List<LinhaDoRelatorio> linhas, String nome, Long id) {
         if (id != null) {
-            linhas.add(new LinhaDoRelatorio(SECAO_DO_RELATORIO, "", "", nome, id));
+            linhas.add(new LinhaDoRelatorio(SECAO_DO_RELATORIO, "", "", nome, String.valueOf(id)));
         }
     }
 

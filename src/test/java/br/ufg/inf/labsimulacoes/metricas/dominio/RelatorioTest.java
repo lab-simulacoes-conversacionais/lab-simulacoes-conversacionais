@@ -32,17 +32,17 @@ class RelatorioTest {
     @Test
     void cabecalhoTrazOMomentoOsFiltrosEORecorte() {
         var periodo = new Periodo(LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 30));
-        var filtro = new FiltroDasMetricas(10L, 20L, 30L, 40L, periodo);
+        var filtro = new FiltroDasMetricas(1350L, 20L, 30L, 40L, periodo);
 
         assertThat(relatorio(filtro, Recorte.TURMA, DISPONIVEL, List.of(), List.of()).linhas())
                 .filteredOn(linha -> linha.secao().equals("Relatório"))
                 .extracting(LinhaDoRelatorio::indicador, LinhaDoRelatorio::valor)
                 .containsExactly(
                         tuple("Gerado em", "2026-12-03T14:30:15-03:00"),
-                        tuple("Filtro: cenário", 10L),
-                        tuple("Filtro: versão", 20L),
-                        tuple("Filtro: turma", 30L),
-                        tuple("Filtro: sessão", 40L),
+                        tuple("Filtro: cenário", "1350"),
+                        tuple("Filtro: versão", "20"),
+                        tuple("Filtro: turma", "30"),
+                        tuple("Filtro: sessão", "40"),
                         tuple("Filtro: período", "2026-11-01 a 2026-11-30"),
                         tuple("Recorte", "Turma"));
     }
