@@ -122,6 +122,15 @@ class ValoresDasMetricasTest {
         assertThatThrownBy(() -> new SinalizacaoMedida(1, 2L, 3, null, null)).isInstanceOf(NullPointerException.class);
     }
 
+    /** Só a sinalização com a sessão conhecida pode ter a sessão ainda não medida; o padrão é a sessão já medida. */
+    @Test
+    void sessaoAindaNaoMedidaPedeASessaoConhecida() {
+        assertThatThrownBy(() -> new SinalizacaoMedida(1, null, 3, Situacao.PENDENTE, null, true))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThat(new SinalizacaoMedida(1, 2L, 3, Situacao.PENDENTE, null, true).sessaoAindaNaoMedida()).isTrue();
+        assertThat(new SinalizacaoMedida(1, 2L, 3, Situacao.PENDENTE, null).sessaoAindaNaoMedida()).isFalse();
+    }
+
     /** A triagem confirma ou descarta, e só a confirmada tem gravidade final (RF-24, RN-22). */
     @Test
     void triagemNuncaEPendenteESoAConfirmadaTemGravidade() {
@@ -191,10 +200,11 @@ class ValoresDasMetricasTest {
     void indicadoresVaziosNaoTemValorNemAceitamNegativos() {
         assertThat(DesempenhoNoQuiz.vazio().taxaDeAcerto().valor()).isEmpty();
         assertThat(TaxaDeErros.vazia().taxa().valor()).isEmpty();
-        assertThat(ForaDasMetricas.nada()).isEqualTo(new ForaDasMetricas(0, 0, 0, 0, 0));
+        assertThat(ForaDasMetricas.nada()).isEqualTo(new ForaDasMetricas(0, 0, 0, 0, 0, 0));
         assertThatThrownBy(() -> new DesempenhoNoQuiz(1, 10, 5, 6)).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new TaxaDeErros(-1, 0, 0)).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> new ForaDasMetricas(0, 0, 0, 0, -1)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new ForaDasMetricas(0, 0, 0, 0, -1, 0)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new ForaDasMetricas(0, 0, 0, 0, 0, -1)).isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test

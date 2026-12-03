@@ -28,7 +28,7 @@ public interface LeituraDasMetricas {
 
     /**
      * As sinalizações das sessões do filtro e, se o filtro aceitar ({@link FiltroDasMetricas#aceitaSinalizacaoSemSessao}),
-     * as que perderam a sessão, da versão ou do cenário do filtro.
+     * as que perderam a sessão e as de sessões que ainda não chegaram às métricas, da versão ou do cenário do filtro.
      */
     List<SinalizacaoMedida> sinalizacoes(FiltroDasMetricas filtro, ZoneId fuso);
 }

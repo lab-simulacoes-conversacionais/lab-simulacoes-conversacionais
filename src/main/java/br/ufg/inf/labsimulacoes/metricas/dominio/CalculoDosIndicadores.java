@@ -22,7 +22,8 @@ import java.util.function.ToLongFunction;
  *
  * <p>Uma sinalização entra pela sessão em que a resposta saiu. A de uma sessão que não está no conjunto, como a de
  * uma sessão fora do período, não entra em nada; a que perdeu a sessão só aparece em
- * {@link ForaDasMetricas#sinalizacoesSemSessao()}.
+ * {@link ForaDasMetricas#sinalizacoesSemSessao()}, e a de uma sessão que ainda não chegou às métricas, em
+ * {@link ForaDasMetricas#confirmadasDeSessoesAindaNaoMedidas()}.
  */
 public final class CalculoDosIndicadores {
 
@@ -54,10 +55,15 @@ public final class CalculoDosIndicadores {
         long confirmadasDasSessoesSemNota = 0;
         long confirmadasDasSessoesSemContadores = 0;
         long sinalizacoesSemSessao = 0;
+        long confirmadasDeSessoesAindaNaoMedidas = 0;
         for (SinalizacaoMedida sinalizacao : sinalizacoes) {
             boolean conta = sinalizacao.contaNaTaxaDeErros();
             if (sinalizacao.sessaoId() == null) {
                 sinalizacoesSemSessao += conta ? 1 : 0;
+                continue;
+            }
+            if (sinalizacao.sessaoAindaNaoMedida()) {
+                confirmadasDeSessoesAindaNaoMedidas += conta ? 1 : 0;
                 continue;
             }
             SessaoMedida sessao = porId.get(sinalizacao.sessaoId());
@@ -84,12 +90,13 @@ public final class CalculoDosIndicadores {
                         confirmadasDasSessoesSemNota,
                         sessoesSemContadores,
                         confirmadasDasSessoesSemContadores,
-                        sinalizacoesSemSessao));
+                        sinalizacoesSemSessao,
+                        confirmadasDeSessoesAindaNaoMedidas));
     }
 
     /**
      * Os indicadores de cada grupo do recorte, em ordem de id. A sinalização vai para o grupo da sua sessão; a que
-     * perdeu a sessão só tem grupo no recorte por versão, que ela conhece.
+     * perdeu a sessão e a de uma sessão ainda não medida só têm grupo no recorte por versão, que elas conhecem.
      */
     public static List<IndicadoresDoGrupo> porRecorte(
             Recorte recorte, Collection<SessaoMedida> sessoes, Collection<SinalizacaoMedida> sinalizacoes) {
@@ -101,7 +108,7 @@ public final class CalculoDosIndicadores {
             grupos.computeIfAbsent(chave.applyAsLong(sessao), id -> new Grupo()).sessoes.add(sessao);
         }
         for (SinalizacaoMedida sinalizacao : sinalizacoes) {
-            if (sinalizacao.sessaoId() == null) {
+            if (sinalizacao.sessaoId() == null || sinalizacao.sessaoAindaNaoMedida()) {
                 if (recorte == Recorte.VERSAO) {
                     grupos.computeIfAbsent(sinalizacao.versaoId(), id -> new Grupo()).sinalizacoes.add(sinalizacao);
                 }

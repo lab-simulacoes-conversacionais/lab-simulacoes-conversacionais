@@ -247,7 +247,7 @@ As regras de negócio definem **como o sistema deve se comportar** em situaçõe
 **Decisões provisórias do grupo sobre o painel de métricas (RF-31), a confirmar:**
 
 - **Perfis do painel:** o Curador vê tudo, inclusive os indicadores de cada sessão; o Professor vê os indicadores agregados (por versão, cenário, turma e período) e a comparação com a aula expositiva, sem os de cada sessão; o Administrador não vê o painel.
-- **Leitura do RN-28:** a sessão encerrada sem o registro da participação fica fora de todos os indicadores (engajamento, uso, quiz, taxa de erros e comparação), e os indicadores trazem à parte quantas sessões ficaram de fora e quantas sinalizações confirmadas, moderadas e graves, elas tinham.
+- **Leitura do RN-28:** a sessão encerrada sem o registro da participação fica fora de todos os indicadores (engajamento, uso, quiz, taxa de erros e comparação), e os indicadores trazem à parte quantas sessões ficaram de fora e quantas sinalizações confirmadas, moderadas e graves, elas tinham. Também à parte vêm as sinalizações confirmadas, moderadas e graves, de sessões que ainda não chegaram às métricas (em andamento ou com o encerramento ainda não processado), que entram na taxa de erros quando a sessão chegar.
 
 ### 5.5 Dados, privacidade e acesso
 

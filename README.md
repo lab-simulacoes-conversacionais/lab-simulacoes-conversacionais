@@ -419,7 +419,7 @@ O contrato que a tela do painel de métricas (#54) consome. Esta issue entrega s
   - `porRecorte(recorte, filtro)` → `List<IndicadoresDoGrupo>`, um por grupo, com o `recorte` e o `id` do grupo.
   - `comparacoes(filtro)` → `List<ComparacaoComAulaExpositiva>` (RN-30), vazia se nenhum grupo tem os dois tipos.
 - **Recortes (`Recorte`):** `SESSAO`, `VERSAO`, `CENARIO` e `TURMA`. O período não é recorte: é filtro. Não há recorte por professor (RN-31).
-- **Filtros (`FiltroDasMetricas`):** `cenarioId`, `versaoId`, `turmaId`, `sessaoId` e `periodo`, todos opcionais e combinados. O `Periodo` vai do primeiro ao último dia, os dois inteiros, no fuso da escola (`metricas.indicadores.fuso`, `America/Sao_Paulo`), pelo encerramento da sessão. A sinalização vai com a sessão dela; a que perdeu a sessão só entra sem filtro de turma, sessão ou período.
+- **Filtros (`FiltroDasMetricas`):** `cenarioId`, `versaoId`, `turmaId`, `sessaoId` e `periodo`, todos opcionais e combinados. O `Periodo` vai do primeiro ao último dia, os dois inteiros, no fuso da escola (`metricas.indicadores.fuso`, `America/Sao_Paulo`), pelo encerramento da sessão. A sinalização vai com a sessão dela; a que perdeu a sessão e a de uma sessão que ainda não chegou às métricas só entram sem filtro de turma, sessão ou período, porque não se sabe a turma nem o dia delas.
 - **Quem vê o quê** (decisão provisória):
 
   | Perfil | `total` e `comparacoes` | `porRecorte` | Filtro `sessaoId` |
@@ -433,7 +433,7 @@ O contrato que a tela do painel de métricas (#54) consome. Esta issue entrega s
   - `Indicadores` tem `simulacao` e `controle` (`IndicadoresDoTipo`: `engajamento`, `uso`, `quiz`), nunca somados, a `taxaDeErros` (só da simulação) e o `fora`.
   - Cada razão é uma `Razao` com `numerador`, `denominador` e `valor()`, com 4 casas; o `valor()` vem vazio sem denominador ("sem base"), e nunca vale 0 nem infinito.
   - `Engajamento`: `sessoes`, `distribuicao` (quantas de cada nota, da 1 à 5) e `media()`. `Uso`: somas de perguntas, respostas, duração efetiva e tempo em pausa, com as médias por sessão. `DesempenhoNoQuiz`: `presentes`, `respostas`, `acertos` e `taxaDeAcerto()` = acertos ÷ respostas. `TaxaDeErros`: `confirmadas` (moderadas e graves), `respostasDaIa`, `pendentes` e `taxa()`.
-  - `ForaDasMetricas`: sessões sem nota e as confirmadas delas (RN-28: fora de todos os indicadores), sessões sem contadores e as confirmadas delas, e as confirmadas que perderam a sessão.
+  - `ForaDasMetricas`: sessões sem nota e as confirmadas delas (RN-28: fora de todos os indicadores), sessões sem contadores e as confirmadas delas, as confirmadas que perderam a sessão e as confirmadas de sessões que ainda não chegaram às métricas (`confirmadasDeSessoesAindaNaoMedidas`: em andamento, como a sinalização feita durante a aula e já confirmada, ou com o encerramento ainda não processado).
 - **Ordem:** os grupos vêm em ordem de id, e as comparações em ordem de versão e de série; nunca pelo valor de um indicador.
 - **Limite:** o recorte por sessão tem no máximo 500 linhas (`ConsultaDasMetricas.LIMITE_DO_RECORTE_POR_SESSAO`). A consulta lê no máximo 501 sessões (`LIMIT` no SQL), e nunca todas; com 501, `RecorteGrandeDemais` diz que passou de 500 e pede um filtro mais estreito.
 - **Cenário desconhecido:** a sessão cuja versão ainda não chegou às métricas pela aprovação fica, no recorte por cenário, no grupo `0` (`SessaoMedida.CENARIO_DESCONHECIDO`), em vez de sumir.
@@ -443,6 +443,7 @@ O contrato que a tela do painel de métricas (#54) consome. Esta issue entrega s
   - Uma resposta sinalizada por duas pessoas e confirmada nas duas conta duas vezes no numerador da taxa, porque a RN-29 fala em sinalizações (falha M2 da #40).
   - O registro de publicação do Spring Modulith (`event_publication`) guarda cada evento inteiro, com o professor da sessão, quem sinalizou, quem triou e quem aprovou; nada disso chega a uma tabela de Métricas.
   - A sinalização que perdeu a sessão nunca entra na taxa: aparece só em `sinalizacoesSemSessao`, e só sem filtro de turma, sessão ou período.
+  - A sinalização de uma sessão que ainda não chegou às métricas só entra na taxa quando a sessão chegar; até lá, aparece em `confirmadasDeSessoesAindaNaoMedidas`, com a mesma restrição de filtro. No recorte, as duas só têm grupo no recorte por versão.
   - Duas triagens diferentes da mesma sinalização, que não deveriam acontecer: vale a mais nova; no empate de `triada_em`, a que chegou primeiro.
   - A sessão anterior ao RF-29, sem contadores, não tem nada estimado: aparece só na contagem do que ficou de fora.
   - A tela é da #54, e a exportação, do RF-32.

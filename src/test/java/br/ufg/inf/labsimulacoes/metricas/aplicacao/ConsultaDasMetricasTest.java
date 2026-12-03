@@ -130,7 +130,7 @@ class ConsultaDasMetricasTest {
         assertThat(junho.taxaDeErros()).isEqualTo(new TaxaDeErros(2, 12, 1));
         assertThat(junho.taxaDeErros().taxa().valor()).contains(new BigDecimal("0.1667"));
         // (c) A sessão sem nota só aparece aqui, com a sinalização grave dela; a sem sessão fica fora do período.
-        assertThat(junho.fora()).isEqualTo(new ForaDasMetricas(1, 1, 0, 0, 0));
+        assertThat(junho.fora()).isEqualTo(new ForaDasMetricas(1, 1, 0, 0, 0, 0));
     }
 
     /** (e) Período vazio: nenhuma razão tem valor, e nenhuma vale zero. */
@@ -205,10 +205,49 @@ class ConsultaDasMetricasTest {
         Indicadores doCenarioETurma = consulta.total(new FiltroDasMetricas(cenario1, null, turma1, null, JUNHO));
         assertThat(doCenarioETurma.simulacao().uso().sessoes()).isEqualTo(1);
         assertThat(doCenarioETurma.controle().uso().sessoes()).isEqualTo(1);
-        assertThat(doCenarioETurma.fora()).isEqualTo(new ForaDasMetricas(1, 1, 0, 0, 0));
+        assertThat(doCenarioETurma.fora()).isEqualTo(new ForaDasMetricas(1, 1, 0, 0, 0, 0));
 
         Indicadores daSessao = consulta.total(new FiltroDasMetricas(null, null, null, s2, null));
         assertThat(daSessao.taxaDeErros()).isEqualTo(new TaxaDeErros(1, 4, 0));
+    }
+
+    /**
+     * A sinalização confirmada de uma sessão que ainda não está em metrica_sessao, como a feita durante a aula e
+     * confirmada antes do encerramento, aparece à parte quando o filtro não depende da sessão, e no grupo da versão.
+     */
+    @Test
+    void confirmadaDeSessaoAindaNaoMedidaApareceAParte() {
+        long emAndamento = base + 90;
+        sinalizacao(37, emAndamento, versao3, "CONFIRMADA", "MODERADA");
+
+        Indicadores daVersao = consulta.total(new FiltroDasMetricas(null, versao3, null, null, null));
+        assertThat(daVersao.taxaDeErros()).isEqualTo(new TaxaDeErros(0, 0, 0));
+        assertThat(daVersao.fora()).isEqualTo(new ForaDasMetricas(0, 0, 0, 0, 0, 1));
+
+        List<IndicadoresDoGrupo> porVersao = consulta.porRecorte(Recorte.VERSAO, new FiltroDasMetricas(null, versao3, null, null, null));
+        assertThat(porVersao).singleElement().satisfies(
+                grupo -> assertThat(grupo.indicadores().fora().confirmadasDeSessoesAindaNaoMedidas()).isEqualTo(1));
+    }
+
+    /** Com turma, sessão ou período, ela fica de fora, porque não se sabe a turma nem o dia da sessão. */
+    @Test
+    void confirmadaDeSessaoAindaNaoMedidaNaoEntraComFiltroQueDependeDaSessao() {
+        sinalizacao(37, base + 90, versao3, "CONFIRMADA", "MODERADA");
+
+        assertThat(consulta.total(new FiltroDasMetricas(null, versao3, null, null, JUNHO)).fora())
+                .isEqualTo(ForaDasMetricas.nada());
+        assertThat(consulta.total(new FiltroDasMetricas(null, versao3, turma2, null, null)).fora())
+                .isEqualTo(ForaDasMetricas.nada());
+    }
+
+    /** Quando a sessão chega às métricas, a sinalização dela passa a contar na taxa, e não mais à parte. */
+    @Test
+    void quandoASessaoChegaASinalizacaoEntraNaTaxa() {
+        sinalizacao(37, s5, versao3, "CONFIRMADA", "MODERADA");
+
+        Indicadores daVersao = consulta.total(new FiltroDasMetricas(null, versao3, null, null, null));
+        assertThat(daVersao.fora().confirmadasDeSessoesAindaNaoMedidas()).isZero();
+        assertThat(daVersao.taxaDeErros().confirmadas()).isEqualTo(1);
     }
 
     // ---------------------------------------------------------------------------------------------

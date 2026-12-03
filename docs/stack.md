@@ -137,6 +137,7 @@ O módulo Métricas guarda o que precisa em tabelas próprias (`metrica_*`, ver 
   - Uma resposta sinalizada por duas pessoas e confirmada nas duas conta duas vezes no numerador, porque a RN-29 fala em sinalizações (falha M2 da #40).
   - O registro de publicação do Spring Modulith (`event_publication`) guarda cada evento inteiro, inclusive o professor da sessão, quem sinalizou, quem triou e quem aprovou. Nada disso chega a uma tabela de Métricas.
   - A sinalização que perdeu a sessão nunca entra na taxa: aparece à parte, e só quando o filtro não tem turma, sessão nem período, porque não se sabe a turma nem o dia dela.
+  - A sinalização de uma sessão que ainda não chegou a `metrica_sessao` (em andamento, ou com o encerramento ainda não processado) também aparece à parte, com a mesma restrição de filtro, e passa a contar na taxa quando a sessão chegar.
   - A sessão cuja versão ainda não está em `metrica_versao` (a aprovação ainda não chegou às métricas) fica no grupo `0` do recorte por cenário.
   - Duas triagens diferentes da mesma sinalização, que não deveriam acontecer: vale a de `triada_em` mais novo, e no empate fica a que chegou primeiro.
   - A sessão encerrada antes do RF-29, sem contadores, não tem nada estimado: aparece só como contagem no que ficou de fora, como sessão sem nota, porque também não tem nota. Quando a retenção calcula os contadores dela, eles chegam às métricas, mas ela continua fora por não ter nota.

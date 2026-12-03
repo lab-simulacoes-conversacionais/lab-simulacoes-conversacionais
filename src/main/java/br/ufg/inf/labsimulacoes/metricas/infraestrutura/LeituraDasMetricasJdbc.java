@@ -52,10 +52,15 @@ class LeituraDasMetricasJdbc implements LeituraDasMetricas {
 
     /**
      * As sinalizações das sessões do filtro, com os mesmos filtros das sessões, e, se o filtro aceitar
-     * ({@code :semSessao}), as que perderam a sessão, da versão ou do cenário do filtro.
+     * ({@code :semSessao}), as que não têm sessão nas métricas, da versão ou do cenário do filtro: as que perderam a
+     * sessão e as de sessões que ainda não chegaram a {@code metrica_sessao}, marcadas em
+     * {@code sessao_ainda_nao_medida}.
      */
     private static final String SINALIZACOES = """
-            SELECT si.sinalizacao_id, si.sessao_id, si.versao_id, si.situacao, si.gravidade_final
+            SELECT si.sinalizacao_id, si.sessao_id, si.versao_id, si.situacao, si.gravidade_final,
+                   (si.sessao_id IS NOT NULL
+                    AND NOT EXISTS (SELECT 1 FROM metrica_sessao ms WHERE ms.sessao_id = si.sessao_id))
+                       AS sessao_ainda_nao_medida
             FROM metrica_sinalizacao si
             WHERE si.sessao_id IN (
                       SELECT s.sessao_id
@@ -68,7 +73,8 @@ class LeituraDasMetricasJdbc implements LeituraDasMetricas {
                         AND (CAST(:inicio AS TIMESTAMPTZ) IS NULL OR s.encerrada_em >= :inicio)
                         AND (CAST(:fim AS TIMESTAMPTZ) IS NULL OR s.encerrada_em < :fim))
                OR (CAST(:semSessao AS BOOLEAN)
-                   AND si.sessao_id IS NULL
+                   AND (si.sessao_id IS NULL
+                        OR NOT EXISTS (SELECT 1 FROM metrica_sessao ms WHERE ms.sessao_id = si.sessao_id))
                    AND (CAST(:versao AS BIGINT) IS NULL OR si.versao_id = :versao)
                    AND (CAST(:cenario AS BIGINT) IS NULL
                         OR EXISTS (SELECT 1 FROM metrica_versao vs
@@ -152,6 +158,7 @@ class LeituraDasMetricasJdbc implements LeituraDasMetricas {
                 linha.getObject("sessao_id", Long.class),
                 linha.getLong("versao_id"),
                 Situacao.valueOf(linha.getString("situacao")),
-                gravidade == null ? null : Gravidade.valueOf(gravidade));
+                gravidade == null ? null : Gravidade.valueOf(gravidade),
+                linha.getBoolean("sessao_ainda_nao_medida"));
     }
 }

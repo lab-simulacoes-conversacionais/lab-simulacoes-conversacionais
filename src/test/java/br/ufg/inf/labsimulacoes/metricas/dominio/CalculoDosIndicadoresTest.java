@@ -109,7 +109,7 @@ class CalculoDosIndicadoresTest {
         assertThat(indicadores.controle().engajamento()).isEqualTo(Engajamento.vazio());
         assertThat(indicadores.controle().quiz()).isEqualTo(DesempenhoNoQuiz.vazio());
         assertThat(indicadores.taxaDeErros()).isEqualTo(new TaxaDeErros(1, 10, 0));
-        assertThat(indicadores.fora()).isEqualTo(new ForaDasMetricas(2, 2, 0, 0, 0));
+        assertThat(indicadores.fora()).isEqualTo(new ForaDasMetricas(2, 2, 0, 0, 0, 0));
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -133,7 +133,7 @@ class CalculoDosIndicadoresTest {
         assertThat(indicadores.simulacao().quiz().sessoes()).isEqualTo(1);
         assertThat(indicadores.simulacao().uso().sessoes()).isEqualTo(1);
         assertThat(indicadores.taxaDeErros()).isEqualTo(new TaxaDeErros(0, 10, 0));
-        assertThat(indicadores.fora()).isEqualTo(new ForaDasMetricas(0, 0, 1, 1, 0));
+        assertThat(indicadores.fora()).isEqualTo(new ForaDasMetricas(0, 0, 1, 1, 0, 0));
     }
 
     /** Os motivos não se sobrepõem: sem nota vem primeiro, mesmo sem contadores (RN-28). */
@@ -144,7 +144,7 @@ class CalculoDosIndicadoresTest {
         ForaDasMetricas fora = CalculoDosIndicadores.calcular(
                 List.of(antiga), List.of(confirmada(10, 1L, Gravidade.MODERADA))).fora();
 
-        assertThat(fora).isEqualTo(new ForaDasMetricas(1, 1, 0, 0, 0));
+        assertThat(fora).isEqualTo(new ForaDasMetricas(1, 1, 0, 0, 0, 0));
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -224,7 +224,7 @@ class CalculoDosIndicadoresTest {
                         pendente(13, null)));
 
         assertThat(indicadores.taxaDeErros()).isEqualTo(new TaxaDeErros(0, 10, 0));
-        assertThat(indicadores.fora()).isEqualTo(new ForaDasMetricas(0, 0, 0, 0, 1));
+        assertThat(indicadores.fora()).isEqualTo(new ForaDasMetricas(0, 0, 0, 0, 1, 0));
     }
 
     @Test
@@ -236,9 +236,49 @@ class CalculoDosIndicadoresTest {
                 .hasMessageContaining("duas vezes");
     }
 
+    /**
+     * A sinalização de uma sessão que ainda não chegou às métricas não entra na taxa nem some: as confirmadas,
+     * moderadas e graves, aparecem à parte. A leve, a pendente e a descartada não contam, como na taxa (RN-29).
+     */
+    @Test
+    void confirmadasDeSessoesAindaNaoMedidasAparecemAParte() {
+        var medida = simulacao(1, 4, DEZ_RESPOSTAS, null);
+        List<SinalizacaoMedida> sinalizacoes = List.of(
+                confirmada(10, 1L, Gravidade.GRAVE),
+                naoMedida(11, 2L, Situacao.CONFIRMADA, Gravidade.MODERADA),
+                naoMedida(12, 2L, Situacao.CONFIRMADA, Gravidade.GRAVE),
+                naoMedida(13, 3L, Situacao.CONFIRMADA, Gravidade.LEVE),
+                naoMedida(14, 3L, Situacao.PENDENTE, null),
+                naoMedida(15, 3L, Situacao.DESCARTADA, null));
+
+        Indicadores indicadores = CalculoDosIndicadores.calcular(List.of(medida), sinalizacoes);
+
+        assertThat(indicadores.taxaDeErros()).isEqualTo(new TaxaDeErros(1, 10, 0));
+        assertThat(indicadores.fora()).isEqualTo(new ForaDasMetricas(0, 0, 0, 0, 0, 2));
+    }
+
     // ---------------------------------------------------------------------------------------------
     // Recortes
     // ---------------------------------------------------------------------------------------------
+
+    /** Como a que perdeu a sessão, a de sessão ainda não medida só tem grupo no recorte por versão, que ela conhece. */
+    @Test
+    void sessaoAindaNaoMedidaSoTemGrupoNoRecortePorVersao() {
+        var daVersao20 = new SessaoMedida(1, 20, 200, 7, TipoDaSessao.SIMULACAO, 4, DEZ_RESPOSTAS, null, FIM);
+        List<SinalizacaoMedida> sinalizacoes =
+                List.of(new SinalizacaoMedida(10, 9L, 21, Situacao.CONFIRMADA, Gravidade.GRAVE, true));
+
+        List<IndicadoresDoGrupo> porVersao =
+                CalculoDosIndicadores.porRecorte(Recorte.VERSAO, List.of(daVersao20), sinalizacoes);
+        assertThat(porVersao).extracting(IndicadoresDoGrupo::id).containsExactly(20L, 21L);
+        assertThat(porVersao.get(1).indicadores().fora().confirmadasDeSessoesAindaNaoMedidas()).isEqualTo(1);
+
+        for (Recorte recorte : List.of(Recorte.CENARIO, Recorte.TURMA, Recorte.SESSAO)) {
+            List<IndicadoresDoGrupo> grupos = CalculoDosIndicadores.porRecorte(recorte, List.of(daVersao20), sinalizacoes);
+            assertThat(grupos).as(recorte.name()).hasSize(1);
+            assertThat(grupos.get(0).indicadores().fora().confirmadasDeSessoesAindaNaoMedidas()).as(recorte.name()).isZero();
+        }
+    }
 
     @Test
     void recortePorVersaoLevaAsSinalizacoesDeCadaSessaoEAsSemSessaoDaVersao() {
@@ -329,6 +369,10 @@ class CalculoDosIndicadoresTest {
 
     private static SinalizacaoMedida descartada(long id, Long sessaoId) {
         return new SinalizacaoMedida(id, sessaoId, 20, Situacao.DESCARTADA, null);
+    }
+
+    private static SinalizacaoMedida naoMedida(long id, long sessaoId, Situacao situacao, Gravidade gravidade) {
+        return new SinalizacaoMedida(id, sessaoId, 20, situacao, gravidade, true);
     }
 
     private static SinalizacaoMedida pendente(long id, Long sessaoId) {

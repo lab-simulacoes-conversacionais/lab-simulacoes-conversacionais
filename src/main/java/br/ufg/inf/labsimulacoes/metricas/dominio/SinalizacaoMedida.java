@@ -12,9 +12,16 @@ import java.util.Objects;
  * @param sessaoId a sessão em que a resposta saiu, ou {@code null} se a referência se perdeu
  * @param versaoId a versão do cenário em que a resposta saiu
  * @param gravidadeFinal a gravidade dada na triagem, só na confirmada; a percebida não vale aqui (RN-22)
+ * @param sessaoAindaNaoMedida a sessão é conhecida, mas ainda não chegou às métricas: está em andamento, como na
+ *     sinalização feita durante a aula, ou o encerramento ainda não foi processado. Não se sabe a turma nem o dia dela
  */
 public record SinalizacaoMedida(
-        long sinalizacaoId, Long sessaoId, long versaoId, Situacao situacao, Gravidade gravidadeFinal) {
+        long sinalizacaoId,
+        Long sessaoId,
+        long versaoId,
+        Situacao situacao,
+        Gravidade gravidadeFinal,
+        boolean sessaoAindaNaoMedida) {
 
     /** A situação da triagem (RF-24). A triagem acontece uma vez só, e não volta para pendente. */
     public enum Situacao {
@@ -35,6 +42,15 @@ public record SinalizacaoMedida(
         if ((situacao == Situacao.CONFIRMADA) != (gravidadeFinal != null)) {
             throw new IllegalArgumentException("Só a sinalização confirmada tem gravidade final");
         }
+        if (sessaoAindaNaoMedida && sessaoId == null) {
+            throw new IllegalArgumentException("Só a sinalização com a sessão conhecida tem a sessão ainda não medida");
+        }
+    }
+
+    /** A sinalização de uma sessão que já está nas métricas, ou que perdeu a sessão. */
+    public SinalizacaoMedida(
+            long sinalizacaoId, Long sessaoId, long versaoId, Situacao situacao, Gravidade gravidadeFinal) {
+        this(sinalizacaoId, sessaoId, versaoId, situacao, gravidadeFinal, false);
     }
 
     /**

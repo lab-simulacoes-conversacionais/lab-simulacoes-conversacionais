@@ -10,22 +10,27 @@ package br.ufg.inf.labsimulacoes.metricas.dominio;
  *     erros; nada é estimado no lugar deles
  * @param confirmadasDasSessoesSemContadores as sinalizações confirmadas, moderadas e graves, dessas sessões
  * @param sinalizacoesSemSessao as sinalizações confirmadas, moderadas e graves, cuja sessão não é mais conhecida
+ * @param confirmadasDeSessoesAindaNaoMedidas as sinalizações confirmadas, moderadas e graves, de sessões que ainda não
+ *     chegaram às métricas (em andamento ou com o encerramento ainda não processado); entram na taxa quando a sessão
+ *     chegar
  */
 public record ForaDasMetricas(
         int sessoesSemNota,
         long confirmadasDasSessoesSemNota,
         int sessoesSemContadores,
         long confirmadasDasSessoesSemContadores,
-        long sinalizacoesSemSessao) {
+        long sinalizacoesSemSessao,
+        long confirmadasDeSessoesAindaNaoMedidas) {
 
     public ForaDasMetricas {
         if (sessoesSemNota < 0 || confirmadasDasSessoesSemNota < 0 || sessoesSemContadores < 0
-                || confirmadasDasSessoesSemContadores < 0 || sinalizacoesSemSessao < 0) {
+                || confirmadasDasSessoesSemContadores < 0 || sinalizacoesSemSessao < 0
+                || confirmadasDeSessoesAindaNaoMedidas < 0) {
             throw new IllegalArgumentException("As contagens do que ficou fora não podem ser negativas");
         }
     }
 
     public static ForaDasMetricas nada() {
-        return new ForaDasMetricas(0, 0, 0, 0, 0);
+        return new ForaDasMetricas(0, 0, 0, 0, 0, 0);
     }
 }
