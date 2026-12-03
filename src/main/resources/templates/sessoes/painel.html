@@ -22,8 +22,8 @@
 
   <!-- RF-30: a sessão de controle não tem conversa; o painel só conduz o tempo e o encerramento. -->
   <p class="hint-note" th:if="${tela.controle}">
-    Aula expositiva (sessão de controle): não há conversa com o personagem. Ao encerrar, aplique o mesmo quiz
-    para comparar com a simulação.
+    Aula expositiva (sessão de controle): não há conversa com o personagem. No fim da aula, aplique o mesmo
+    quiz pelo "Ir para o quiz", para comparar com a simulação.
   </p>
 
   <p class="aviso" role="alert" th:if="${tela.avisoDaPausa()}" th:text="${tela.avisoDaPausa()}">Aviso da pausa</p>
@@ -33,7 +33,8 @@
     (dado pessoal, conteúdo bloqueado, limite) e, pelo projecao.js, a falha do provedor com o "Tentar de
     novo". O hx-preserve mantém o aviso quando o painel volta do servidor depois de cada controle.
   -->
-  <div id="aviso-da-sessao" class="avisos-do-professor" aria-live="assertive" hx-preserve="true"></div>
+  <div id="aviso-da-sessao" class="avisos-do-professor" aria-live="assertive" hx-preserve="true"><p
+       class="aviso" role="alert" th:if="${erroDoQuiz}" th:text="${erroDoQuiz}">Sem quiz</p></div>
 
   <!--
     RF-19, RN-17: o cronômetro sabe o previsto e o limite, para avisar do previsto e pedir o painel de novo
@@ -62,7 +63,7 @@
   </p>
 
   <p class="aviso" role="status" th:if="${tela.noLimite()}">
-    A turma já fez todas as perguntas desta sessão. Que tal encerrar e conversar sobre o que aprenderam?
+    A turma já fez todas as perguntas desta sessão. Que tal aplicar o quiz e conversar sobre o que aprenderam?
   </p>
 
   <div class="controls">
@@ -91,6 +92,11 @@
     </button>
   </div>
   <p class="atalhos-nota">Atalhos funcionam fora do campo da pergunta.</p>
+
+  <!-- RF-28: o quiz da versão da sessão, depois da conversa (ou da aula expositiva, RF-30). -->
+  <a class="btn btn-secondary full" th:if="${tela.temQuiz}" th:href="@{/sessoes/{id}/quiz(id=${tela.id})}">
+    Ir para o quiz <svg th:replace="~{fragmentos/base :: iconeSeta}"></svg>
+  </a>
 
   <section class="disparadoras" aria-labelledby="disparadoras-titulo" th:unless="${tela.controle}">
     <h3 id="disparadoras-titulo">Perguntas disparadoras</h3>

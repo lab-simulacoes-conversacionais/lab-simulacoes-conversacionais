@@ -92,8 +92,20 @@ record FormularioDoCenario(
     }
 
     /**
-     * Se o formulário traz alguma questão do quiz. Até a tela do quiz (#53), o editor só devolve as questões
-     * que carregou, então o formulário sem nenhuma não apaga o quiz gravado.
+     * As questões que o editor mostra: as do formulário e, se forem menos que o mínimo do RN-26, questões em
+     * branco até ele, para o autor preencher mesmo sem JavaScript. Cada uma com as quatro alternativas.
+     */
+    public List<QuestaoDoFormulario> questoesNaTela() {
+        var naTela = new ArrayList<QuestaoDoFormulario>(quiz.stream().map(QuestaoDoFormulario::comQuatroAlternativas).toList());
+        while (naTela.size() < QuizDoCenario.MINIMO_DE_QUESTOES) {
+            naTela.add(new QuestaoDoFormulario(null, null, null, null).comQuatroAlternativas());
+        }
+        return naTela;
+    }
+
+    /**
+     * Se o formulário traz alguma questão do quiz. A questão toda em branco é ignorada, então o formulário sem
+     * nenhuma preenchida não apaga o quiz gravado, como o que a IA sugeriu depois que a página abriu.
      */
     boolean trazQuiz() {
         return quiz.stream().anyMatch(questao -> !questao.emBranco());
@@ -209,6 +221,15 @@ record FormularioDoCenario(
         static QuestaoDoFormulario de(QuestaoDoQuiz questao) {
             return new QuestaoDoFormulario(
                     questao.enunciado(), questao.habilidade(), questao.alternativas(), questao.correta());
+        }
+
+        /** A mesma questão com as quatro alternativas, em branco as que faltarem, para a tela ter os campos. */
+        QuestaoDoFormulario comQuatroAlternativas() {
+            var quatro = new ArrayList<String>(alternativas);
+            while (quatro.size() < QuestaoDoQuiz.NUMERO_DE_ALTERNATIVAS) {
+                quatro.add("");
+            }
+            return new QuestaoDoFormulario(enunciado, habilidade, quatro, correta);
         }
 
         boolean emBranco() {

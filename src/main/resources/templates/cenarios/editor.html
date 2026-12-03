@@ -8,9 +8,8 @@
   Editor de cenário (RF-06) em quatro etapas, como no protótipo. Sem JavaScript, as quatro etapas
   aparecem juntas e o formulário funciona igual; com ele, o cenario-editor.js mostra uma por vez.
   No cenário novo, "Sugerir com IA" abre o pedido de sugestão (RF-07) num diálogo (sugestao.js); sem
-  JavaScript, o link abre a mesma página com o diálogo aberto. O quiz do protótipo chega com a #53; até
-  lá, a etapa 4 só mostra quantas questões o quiz tem e, no rascunho sem quiz, o pedido do quiz à IA (RF-27),
-  que salva o formulário antes.
+  JavaScript, o link abre a mesma página com o diálogo aberto. A etapa 4 tem as perguntas disparadoras e o
+  quiz (RF-27), com o pedido do quiz à IA no rascunho sem quiz, que salva o formulário antes.
 -->
 <main class="page editor-page">
   <a class="back-link" th:href="@{/cenarios}">Voltar aos meus cenários</a>
@@ -51,7 +50,7 @@
             th:if="${id != null and formulario.quiz.isEmpty()}">Salvar rascunho</button>
 
     <nav class="editor-steps" aria-label="Etapas do editor" data-etapas hidden>
-      <button type="button" th:each="nome, i : ${ {'Personagem', 'Intenção pedagógica', 'Segurança e formato', 'Perguntas disparadoras'} }"
+      <button type="button" th:each="nome, i : ${ {'Personagem', 'Intenção pedagógica', 'Segurança e formato', 'Perguntas e quiz'} }"
               th:attr="data-ir-para=${i.count}">
         <span th:text="${i.count}">1</span><strong th:text="${nome}">Personagem</strong>
       </button>
@@ -171,10 +170,10 @@
         </div>
       </fieldset>
 
-      <!-- Etapa 4: perguntas disparadoras (opcionais pelo RN-03) -->
+      <!-- Etapa 4: perguntas disparadoras (opcionais pelo RN-03) e quiz (RF-27) -->
       <fieldset class="editor-step" data-etapa="4" aria-labelledby="etapa-4">
         <p class="eyebrow">ETAPA 4 DE 4</p>
-        <h2 id="etapa-4">Perguntas disparadoras</h2>
+        <h2 id="etapa-4">Perguntas e quiz</h2>
         <div class="form-stack">
           <label for="perguntasDisparadoras">Perguntas disparadoras</label>
           <textarea id="perguntasDisparadoras" name="perguntasDisparadoras" rows="5" th:text="${formulario.perguntasDisparadoras}"
@@ -182,38 +181,31 @@
           <small class="field-description">Opcional. Ajudam o professor a puxar a conversa com a turma.</small>
         </div>
         <!--
-          Quiz (RF-27, RN-26). Enquanto a tela de cadastro do quiz não chega, as questões já gravadas voltam
-          como estão a cada envio, para salvar o rascunho não apagar o quiz. O envio sem nenhuma questão
-          mantém o quiz gravado, como o que a IA sugeriu depois que esta página abriu.
+          Quiz (RF-27, RN-26), como no protótipo: de 3 a 10 questões, cada uma com quatro alternativas de A a D,
+          a correta marcada e a habilidade BNCC do cenário que ela avalia. Sem JavaScript, aparecem as questões
+          gravadas, ou três em branco; com ele, o cenario-editor.js adiciona e remove questões e renumera os
+          campos. A questão toda em branco é ignorada, e o formulário sem nenhuma não apaga o quiz gravado.
         -->
-        <div id="quiz" th:if="${!formulario.quiz.isEmpty()}">
-          <th:block th:each="questao, q : ${formulario.quiz}">
-            <input type="hidden" th:name="|quiz[${q.index}].enunciado|" th:value="${questao.enunciado}">
-            <input type="hidden" th:name="|quiz[${q.index}].habilidade|" th:value="${questao.habilidade}">
-            <input type="hidden" th:each="alternativa, a : ${questao.alternativas}"
-                   th:name="|quiz[${q.index}].alternativas[${a.index}]|" th:value="${alternativa}">
-            <input type="hidden" th:name="|quiz[${q.index}].correta|" th:value="${questao.correta}">
-          </th:block>
-        </div>
-        <!--
-          RF-27: o pedido salva o formulário e a IA sugere o quiz a partir do rascunho salvo, para nada do que
-          foi digitado se perder; RN-04: o quiz sugerido fica marcado.
-        -->
-        <div class="form-stack quiz-da-ia" th:if="${id != null}">
-          <h3 class="skills-title">Quiz</h3>
-          <th:block th:if="${formulario.quiz.isEmpty()}">
-            <p class="field-description">
-              O rascunho ainda não tem quiz. A IA pode sugerir de 3 a 10 questões ligadas às habilidades BNCC
-              vinculadas. O pedido salva o rascunho antes, com o que estiver no formulário.
-            </p>
+        <div class="quiz-builder" id="quiz" tabindex="-1" data-quiz-builder data-minimo="3" data-maximo="10">
+          <div class="quiz-builder-head">
             <div>
-              <button class="btn btn-yellow" type="submit" name="acao" value="sugerir-quiz">
-                <span aria-hidden="true">✦</span> Sugerir quiz com IA
-              </button>
+              <h3 class="skills-title">Quiz — de 3 a 10 questões *</h3>
+              <small>Cada questão deve ter exatamente 4 alternativas, identificadas de A) a D), com a correta marcada.</small>
             </div>
-          </th:block>
-          <p class="field-description" th:unless="${formulario.quiz.isEmpty()}"
-             th:text="|O quiz tem ${formulario.quiz.size()} questões.|">O quiz tem 5 questões.</p>
+            <span class="step-pill" data-quantas aria-live="polite"
+                  th:text="|${formulario.quiz.size()} questões|">0 questões</span>
+          </div>
+
+          <!-- RF-27: o pedido salva o formulário e a IA sugere o quiz a partir do rascunho salvo; RN-04: fica marcado. -->
+          <div class="quiz-da-ia" th:if="${id != null and formulario.quiz.isEmpty()}">
+            <p class="field-description">
+              A IA pode sugerir de 3 a 10 questões ligadas às habilidades BNCC vinculadas. O pedido salva o
+              rascunho antes, com o que estiver no formulário.
+            </p>
+            <button class="btn btn-yellow" type="submit" name="acao" value="sugerir-quiz">
+              <span aria-hidden="true">✦</span> Sugerir quiz com IA
+            </button>
+          </div>
           <div class="ai-callout" th:if="${quizSugeridoPorIa}" role="note">
             <span aria-hidden="true">✦</span>
             <div>
@@ -221,6 +213,23 @@
               <p>Revise as questões e confira os fatos com as fontes antes de enviar à curadoria.</p>
             </div>
           </div>
+
+          <ol class="quiz-questoes" data-questoes>
+            <li class="quiz-questao-form" th:each="questao, q : ${formulario.questoesNaTela()}" data-questao-form>
+              <th:block th:replace="~{cenarios/fragmentos :: questaoDoQuiz(${q.index}, ${questao})}"></th:block>
+            </li>
+          </ol>
+          <datalist id="habilidades-do-quiz" data-habilidades-do-quiz>
+            <option th:each="h : ${habilidadesEscolhidas}" th:value="${h.codigo}" th:text="${h.descricao}">EF08HI03</option>
+          </datalist>
+          <button class="btn btn-secondary" type="button" data-adicionar-questao hidden>
+            <svg th:replace="~{fragmentos/base :: iconeMais}"></svg> Adicionar questão
+          </button>
+          <template data-modelo-questao>
+            <li class="quiz-questao-form" data-questao-form>
+              <th:block th:replace="~{cenarios/fragmentos :: questaoDoQuiz(0, ${null})}"></th:block>
+            </li>
+          </template>
         </div>
       </fieldset>
 

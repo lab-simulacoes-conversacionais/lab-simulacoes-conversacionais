@@ -117,7 +117,7 @@ class QuizSugeridoPelaTelaTest {
         assertThat(editor)
                 .contains("A IA sugeriu um quiz com 4 questões")
                 .contains(AVISO_DO_QUIZ)
-                .contains("O quiz tem 4 questões.")
+                .contains("4 questões</span>")
                 .contains("name=\"quiz[3].alternativas[3]\"")
                 .doesNotContain(BOTAO);
         assertThat(jdbc.queryForObject("""
@@ -179,7 +179,7 @@ class QuizSugeridoPelaTelaTest {
 
         assertThat(autora.get("/cenarios/" + id + "/editar").body())
                 .contains("Sagres, século XV")
-                .contains("O quiz tem 4 questões.")
+                .contains("4 questões</span>")
                 .contains(AVISO_DO_QUIZ);
     }
 

@@ -5,6 +5,7 @@ import br.ufg.inf.labsimulacoes.acesso.TurmasDaEscola;
 import br.ufg.inf.labsimulacoes.cenarios.BibliotecaDeCenarios;
 import br.ufg.inf.labsimulacoes.cenarios.CenariosAprovados;
 import br.ufg.inf.labsimulacoes.cenarios.VersaoAprovada;
+import br.ufg.inf.labsimulacoes.sessoes.aplicacao.AplicacaoDoQuiz;
 import br.ufg.inf.labsimulacoes.sessoes.aplicacao.ControlesDaSessao;
 import br.ufg.inf.labsimulacoes.sessoes.aplicacao.InicioDeSessao;
 import br.ufg.inf.labsimulacoes.sessoes.dominio.CenarioSemVersaoAprovada;
@@ -64,18 +65,21 @@ class SessaoController {
     private final TurmasDaEscola turmas;
     private final BibliotecaDeCenarios biblioteca;
     private final CenariosAprovados aprovados;
+    private final AplicacaoDoQuiz quiz;
 
     SessaoController(
             InicioDeSessao inicio,
             ControlesDaSessao controles,
             TurmasDaEscola turmas,
             BibliotecaDeCenarios biblioteca,
-            CenariosAprovados aprovados) {
+            CenariosAprovados aprovados,
+            AplicacaoDoQuiz quiz) {
         this.inicio = inicio;
         this.controles = controles;
         this.turmas = turmas;
         this.biblioteca = biblioteca;
         this.aprovados = aprovados;
+        this.quiz = quiz;
     }
 
     // --------------------------------------------------------------------------------------------
@@ -84,10 +88,12 @@ class SessaoController {
 
     /** @param cenario já marcado, quando o professor vem da biblioteca */
     @GetMapping("/nova")
-    String nova(@RequestParam(required = false) Long cenario, Model modelo) {
+    String nova(@RequestParam(required = false) Long cenario, @RequestParam(required = false) String tipo, Model modelo) {
         modelo.addAttribute("turmas", turmas.listar());
         modelo.addAttribute("cenarios", biblioteca.listar(0, CENARIOS_NA_ESCOLHA).cenarios());
         modelo.addAttribute("cenarioEscolhido", cenario);
+        // RF-30: o convite da página inicial já chega com a aula expositiva marcada.
+        modelo.addAttribute("controle", tipoDaSessao(tipo).orElse(TipoDaSessao.SIMULACAO) == TipoDaSessao.CONTROLE);
         return "sessoes/nova";
     }
 
@@ -138,14 +144,16 @@ class SessaoController {
     // Modo projeção (RF-15, RF-17)
     // --------------------------------------------------------------------------------------------
 
+    /** @param encerrar presente quando o quiz foi finalizado: a tela abre com o encerramento (RF-28, RF-29) */
     @GetMapping("/{id}")
-    String projecao(@PathVariable long id, Model modelo) {
+    String projecao(@PathVariable long id, @RequestParam(required = false) String encerrar, Model modelo) {
         Sessao sessao = controles.sessao(id);
         if (sessao.status() == StatusDaSessao.ENCERRADA) {
             return "redirect:/sessoes/" + id + "/encerrada";
         }
         modelo.addAttribute("tela", tela(sessao, controles.estado(id)));
         modelo.addAttribute("encerramento", TelaDoEncerramento.nova(id));
+        modelo.addAttribute("abrirEncerramento", encerrar != null);
         return "sessoes/projecao";
     }
 
@@ -210,8 +218,15 @@ class SessaoController {
         if (sessao.status() != StatusDaSessao.ENCERRADA) {
             return "redirect:/sessoes/" + id;
         }
-        modelo.addAttribute("versao", versao(sessao));
+        VersaoAprovada versao = versao(sessao);
+        modelo.addAttribute("versao", versao);
         modelo.addAttribute("turma", nomeDaTurma(sessao.turmaId()));
+        modelo.addAttribute("controle", sessao.controle());
+        modelo.addAttribute("sessaoId", id);
+        // RF-28: o quiz pode ser aplicado ou corrigido depois da aula; o resumo diz se já foi registrado.
+        modelo.addAttribute("temQuiz", !versao.quiz().isEmpty());
+        modelo.addAttribute("presentesDoQuiz", versao.quiz().isEmpty() ? null
+                : quiz.quiz(id).resultado().map(resultado -> resultado.presentes()).orElse(null));
         modelo.addAttribute("data", DATA.format(sessao.iniciadaEm()));
         Optional<RegistroDoEncerramento> registro = controles.registroDoEncerramento(id);
         if (registro.isPresent()) {
