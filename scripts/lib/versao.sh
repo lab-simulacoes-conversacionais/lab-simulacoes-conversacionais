@@ -42,6 +42,13 @@ aplicar_tag() {
     compose pull app || return 1
     log "Subindo $tag e aguardando o health por até ${timeout}s"
     compose up -d --wait --wait-timeout "$timeout" app || return 1
+    subir_prometheus
+}
+
+# O Prometheus só observa a aplicação: se ele não subir, a versão nova continua no ar, e o erro fica no log.
+subir_prometheus() {
+    log "Subindo o Prometheus"
+    compose up -d --no-deps prometheus || erro "O Prometheus não subiu. A aplicação continua no ar; veja docs/ies/observabilidade.md."
 }
 
 # Troca para a tag pedida. Se ela não ficar saudável, volta sozinha para a tag que estava no ar.
