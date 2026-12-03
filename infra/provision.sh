@@ -2,9 +2,11 @@
 # Prepara uma VM Ubuntu 24.04 para os ambientes informados. Pode rodar de novo a qualquer momento: não
 # sobrescreve os .env nem os backups. Rode a partir de um clone do repositório, com sudo.
 #
-# Uso: sudo infra/provision.sh --chave-deploy <arquivo.pub> <ambiente> [ambiente...]
-# Exemplo, com os dois ambientes na mesma VM:
+# Uso: sudo infra/provision.sh [--chave-deploy <arquivo.pub>] <ambiente> [ambiente...]
+# A chave de deploy é obrigatória só no primeiro provisionamento. Exemplo, com os dois ambientes na mesma VM:
 #   sudo infra/provision.sh --chave-deploy deploy.pub homologacao piloto
+# Para rodar de novo depois, por exemplo para aplicar um Caddyfile novo:
+#   sudo infra/provision.sh homologacao piloto
 set -euo pipefail
 
 RAIZ=/opt/poc23
@@ -85,6 +87,12 @@ EOF
     fi
 }
 
+deploy_ja_tem_chave() {
+    local home
+    home=$(getent passwd "$USUARIO_DEPLOY" | cut -d: -f6) || return 1
+    [[ -n "$home" && -s "$home/.ssh/authorized_keys" ]]
+}
+
 criar_usuario_deploy() {
     local chave_publica=$1
     log "Usuário $USUARIO_DEPLOY"
@@ -96,7 +104,10 @@ criar_usuario_deploy() {
     dir_ssh="$(getent passwd "$USUARIO_DEPLOY" | cut -d: -f6)/.ssh"
     install -d -m 700 -o "$USUARIO_DEPLOY" -g "$USUARIO_DEPLOY" "$dir_ssh"
     touch "$dir_ssh/authorized_keys"
-    grep -qxF "$(cat "$chave_publica")" "$dir_ssh/authorized_keys" || cat "$chave_publica" >>"$dir_ssh/authorized_keys"
+    # Sem chave nova, mantém as que já estão autorizadas.
+    if [[ -n "$chave_publica" ]]; then
+        grep -qxF "$(cat "$chave_publica")" "$dir_ssh/authorized_keys" || cat "$chave_publica" >>"$dir_ssh/authorized_keys"
+    fi
     chown "$USUARIO_DEPLOY:$USUARIO_DEPLOY" "$dir_ssh/authorized_keys"
     chmod 600 "$dir_ssh/authorized_keys"
 }
@@ -211,9 +222,9 @@ main() {
     if [[ "${1:-}" == --chave-deploy ]]; then
         chave_publica=${2:-}
         shift 2 || true
+        [[ -r "$chave_publica" ]] || falhar "não consegui ler a chave de deploy '$chave_publica'."
     fi
-    [[ -r "$chave_publica" && $# -ge 1 ]] ||
-        falhar "uso: sudo $0 --chave-deploy <arquivo.pub> <ambiente> [ambiente...]"
+    [[ $# -ge 1 ]] || falhar "uso: sudo $0 [--chave-deploy <arquivo.pub>] <ambiente> [ambiente...]"
 
     local ambiente
     for ambiente in "$@"; do
@@ -224,6 +235,9 @@ main() {
     done
 
     conferir_requisitos
+    # Sem nenhuma chave, a pipeline não conseguiria entrar na VM.
+    [[ -n "$chave_publica" ]] || deploy_ja_tem_chave ||
+        falhar "o usuário $USUARIO_DEPLOY ainda não tem chave autorizada. No primeiro provisionamento, use --chave-deploy <arquivo.pub>."
     export DEBIAN_FRONTEND=noninteractive
     timedatectl set-timezone "$FUSO"
 
