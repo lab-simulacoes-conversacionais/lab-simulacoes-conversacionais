@@ -66,7 +66,8 @@ public class ConsultaDasMetricas {
 
     /**
      * Os indicadores de cada grupo do recorte, em ordem de id. O recorte por sessão é só do curador e tem no máximo
-     * {@value #LIMITE_DO_RECORTE_POR_SESSAO} linhas.
+     * {@value #LIMITE_DO_RECORTE_POR_SESSAO} linhas; para saber se passou, lê uma sessão a mais que o limite, e nunca
+     * todas.
      *
      * @throws RecorteGrandeDemais se o recorte por sessão passar do limite
      */
@@ -75,9 +76,11 @@ public class ConsultaDasMetricas {
     public List<IndicadoresDoGrupo> porRecorte(Recorte recorte, FiltroDasMetricas filtro) {
         Objects.requireNonNull(recorte, "recorte");
         Objects.requireNonNull(filtro, "filtro");
-        List<SessaoMedida> sessoes = leitura.sessoes(filtro, fuso);
+        List<SessaoMedida> sessoes = recorte == Recorte.SESSAO
+                ? leitura.sessoes(filtro, fuso, LIMITE_DO_RECORTE_POR_SESSAO + 1)
+                : leitura.sessoes(filtro, fuso);
         if (recorte == Recorte.SESSAO && sessoes.size() > LIMITE_DO_RECORTE_POR_SESSAO) {
-            throw new RecorteGrandeDemais(sessoes.size(), LIMITE_DO_RECORTE_POR_SESSAO);
+            throw new RecorteGrandeDemais(LIMITE_DO_RECORTE_POR_SESSAO);
         }
         return CalculoDosIndicadores.porRecorte(recorte, sessoes, leitura.sinalizacoes(filtro, fuso));
     }

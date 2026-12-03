@@ -17,6 +17,16 @@ public interface LeituraDasMetricas {
     List<SessaoMedida> sessoes(FiltroDasMetricas filtro, ZoneId fuso);
 
     /**
+     * Só as primeiras sessões do filtro, em ordem de sessão, sem carregar as demais: para quem tem um limite de
+     * linhas e precisa saber só se ele foi passado.
+     *
+     * @param maximo quantas sessões, no máximo, de 1 em diante
+     * @throws IllegalArgumentException se o máximo for menor que 1; na implementação com {@code @Repository}, chega
+     *     traduzida pelo Spring como {@code InvalidDataAccessApiUsageException}, com ela como causa
+     */
+    List<SessaoMedida> sessoes(FiltroDasMetricas filtro, ZoneId fuso, int maximo);
+
+    /**
      * As sinalizações das sessões do filtro e, se o filtro aceitar ({@link FiltroDasMetricas#aceitaSinalizacaoSemSessao}),
      * as que perderam a sessão, da versão ou do cenário do filtro.
      */

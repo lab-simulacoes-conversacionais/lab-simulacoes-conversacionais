@@ -30,7 +30,10 @@ import org.springframework.stereotype.Repository;
 @Repository
 class LeituraDasMetricasJdbc implements LeituraDasMetricas {
 
-    /** As sessões do filtro; o período é o intervalo [inicio, fim) do encerramento, no fuso da escola. */
+    /**
+     * As sessões do filtro; o período é o intervalo [inicio, fim) do encerramento, no fuso da escola. O limite nulo
+     * vale como sem limite (no PostgreSQL, {@code LIMIT NULL} é o mesmo que {@code LIMIT ALL}).
+     */
     private static final String SESSOES = """
             SELECT s.sessao_id, s.versao_id, v.cenario_id, s.turma_id, s.tipo, s.engajamento, s.perguntas_turma,
                    s.respostas_ia, s.duracao_efetiva_seg, s.tempo_pausa_seg, s.encerrada_em,
@@ -44,7 +47,8 @@ class LeituraDasMetricasJdbc implements LeituraDasMetricas {
               AND (CAST(:sessao AS BIGINT) IS NULL OR s.sessao_id = :sessao)
               AND (CAST(:inicio AS TIMESTAMPTZ) IS NULL OR s.encerrada_em >= :inicio)
               AND (CAST(:fim AS TIMESTAMPTZ) IS NULL OR s.encerrada_em < :fim)
-            ORDER BY s.sessao_id""";
+            ORDER BY s.sessao_id
+            LIMIT CAST(:limite AS INTEGER)""";
 
     /**
      * As sinalizações das sessões do filtro, com os mesmos filtros das sessões, e, se o filtro aceitar
@@ -79,7 +83,16 @@ class LeituraDasMetricasJdbc implements LeituraDasMetricas {
 
     @Override
     public List<SessaoMedida> sessoes(FiltroDasMetricas filtro, ZoneId fuso) {
-        return jdbc.query(SESSOES, parametros(filtro, fuso), LeituraDasMetricasJdbc::paraSessao);
+        return jdbc.query(SESSOES, parametros(filtro, fuso).addValue("limite", null), LeituraDasMetricasJdbc::paraSessao);
+    }
+
+    @Override
+    public List<SessaoMedida> sessoes(FiltroDasMetricas filtro, ZoneId fuso, int maximo) {
+        if (maximo < 1) {
+            throw new IllegalArgumentException("O máximo de sessões é de 1 em diante, e veio " + maximo);
+        }
+        return jdbc.query(
+                SESSOES, parametros(filtro, fuso).addValue("limite", maximo), LeituraDasMetricasJdbc::paraSessao);
     }
 
     @Override
