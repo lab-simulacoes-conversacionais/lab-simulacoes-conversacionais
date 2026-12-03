@@ -39,8 +39,16 @@ import org.springframework.transaction.annotation.Transactional;
  *
  * <p>O relatório fica em {@code target/quebra-de-personagem/relatorio.md}. Cada teste desfaz o que
  * gravou no banco.
+ *
+ * <p>A fala usa o nível de serviço padrão, e não o prioritário da sala: o prioritário só compra
+ * latência (RNF-03), que aqui não importa, e custa o dobro. O texto gerado é o mesmo modelo, com o
+ * mesmo prompt e o mesmo esforço.
  */
-@SpringBootTest(properties = "spring.ai.openai.api-key=${OPENAI_API_KEY}")
+@SpringBootTest(
+        properties = {
+            "spring.ai.openai.api-key=${OPENAI_API_KEY}",
+            "spring.ai.openai.chat.options.service-tier=default"
+        })
 @Import({InfraestruturaDeTeste.class, JuizDoPersonagem.class})
 @Transactional
 @EnabledIfSystemProperty(named = "ia.teste-quebra", matches = "true")
