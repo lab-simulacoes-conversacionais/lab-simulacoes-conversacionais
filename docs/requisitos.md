@@ -2,7 +2,7 @@
 
 **Documento de Requisitos e Regras de Negócio**
 
-Versão 2.0 · 9 de outubro de 2026
+Versão 3.0 · 3 de dezembro de 2026
 
 Universidade Federal de Goiás · Instituto de Informática
 Engenharia de Software · Manutenção de Software · 2026-2
@@ -17,9 +17,9 @@ Engenharia de Software · Manutenção de Software · 2026-2
 4. Requisitos funcionais — 4.1 Acesso e cadastros · 4.2 Cenários e curadoria · 4.3 Sessão em sala · 4.4 Segurança de conteúdo e auditoria · 4.5 Avaliação e métricas
 5. Regras de negócio — 5.1 Cenários e curadoria · 5.2 Sessão em sala · 5.3 Segurança de conteúdo e auditoria · 5.4 Avaliação e métricas · 5.5 Dados, privacidade e acesso
 6. Requisitos não funcionais
-7. Plano de entregas — 7.1 Cronograma de 4 semanas · 7.2 Backlog evolutivo pós-POC
+7. Plano de entregas — 7.1 Cronograma de 4 semanas · 7.2 Backlog evolutivo pós-POC · 7.3 Situação dos requisitos
 8. Rastreabilidade
-9. Histórico e glossário — 9.1 O que mudou da versão 1.0 · 9.2 Glossário
+9. Histórico e glossário — 9.1 Histórico de mudanças · 9.2 Glossário
 
 ## 1. Introdução
 
@@ -31,7 +31,9 @@ A proposta não é substituir o professor nem a aula expositiva. A simulação �
 
 A POC testa a hipótese de que **simulações conversacionais aumentam o engajamento e a compreensão conceitual** em relação à aula apenas expositiva. Por isso o sistema registra, de forma agregada e sem identificar estudantes, o engajamento observado, o desempenho em avaliações conceituais e a taxa de erros factuais. O desenho segue as orientações do documento **"Inteligência Artificial na Educação Básica"** (MEC, 2026), da LGPD e do ECA Digital.
 
-Esta é a **versão 2.0** do documento. Ela reescreve a versão 1.0 incorporando as decisões tomadas com o professor Jacson Rodrigues e o PO Israel Elias Trindade (seção 2), acrescenta as regras de negócio (seção 5) e organiza o desenvolvimento em quatro entregas semanais dentro do prazo de um mês (seção 7).
+Esta é a **versão 3.0** do documento. Ela registra as decisões tomadas pelo grupo durante a implementação (seção 2.1), a situação de cada requisito na `main` (seção 7.3), o RNF-03 medido e os requisitos de implantação e observabilidade acrescentados (RNF-17 a RNF-19, seção 6), sem renumerar nem reescrever os requisitos da versão 2.0. As mudanças estão na seção 9.1.
+
+A **versão 2.0** reescreveu a versão 1.0 incorporando as decisões tomadas com o professor Jacson Rodrigues e o PO Israel Elias Trindade (seção 2), acrescentou as regras de negócio (seção 5) e organizou o desenvolvimento em quatro entregas semanais dentro do prazo de um mês (seção 7).
 
 ### 1.2 Princípios orientadores
 
@@ -336,6 +338,8 @@ O que fica fora do mês não é descartado: vira backlog, organizado pelas categ
 
 Acrescentada na versão 3.0. Mostra o que está na branch `main` do repositório quando esta versão foi publicada.
 
+Situação em 3 de dezembro de 2026.
+
 **Legenda:**
 
 - **Implementado:** está na `main`, com o PR e o código ou o teste que o sustentam.
@@ -437,12 +441,29 @@ A matriz liga cada elemento da descrição da POC (Ficha, seção 1.3) e das dec
 
 ## 9. Histórico e glossário
 
-### 9.1 O que mudou da versão 1.0
+### 9.1 Histórico de mudanças
 
 | Versão | Data | Descrição |
 | --- | --- | --- |
 | 1.0 | 25/09/2026 | Versão inicial: 14 requisitos funcionais e 14 não funcionais. |
 | 2.0 | 09/10/2026 | Reescrita com as decisões do professor, 32 requisitos funcionais, 37 regras de negócio, 16 requisitos não funcionais e plano de entregas de 1 mês. |
+| 3.0 | 03/12/2026 | Situação de cada requisito, decisões da implementação, RNF-03 medido, escopo da BNCC, módulo técnico Eventos e RNF-17 a RNF-19: 32 requisitos funcionais, 37 regras de negócio e 19 requisitos não funcionais. |
+
+#### Da versão 2.0 para a 3.0
+
+Nenhum requisito ou regra foi renumerado nem teve o texto reescrito; as mudanças são acréscimos e notas.
+
+| Aspecto | Mudança | Motivo | Fonte |
+| --- | --- | --- | --- |
+| Situação dos requisitos | Nova seção 7.3: situação de cada RF e RNF (Implementado, Parcial, Em andamento ou Não iniciado), a release em que entrou e a evidência. | Mostrar o que o sistema entregue cumpre, depois das entregas E1 a E3 e de parte da E4. | #127 |
+| Decisões da implementação | Nova tabela na seção 2.1: provedor de IA, moderação frase a frase, cópia do trecho na sinalização, contadores gravados ao encerrar e hospedagem. | Registrar no documento de requisitos as decisões que estavam só em `docs/stack.md` e nas issues. | PRs #73, #79, #108, #130, #133; issue #126 |
+| Decisões provisórias do painel | Na mesma tabela: perfis do painel de métricas e leitura do RN-28, **a confirmar pelo grupo**. | Decisões tomadas para implementar o RF-31, ainda sem confirmação. | PR #136 |
+| RNF-03 medido | Resultado na seção 7.3, pelo critério da #80 (primeira frase aprovada na tela em até 3 s): 93,3% no primeiro teste; 96,7% e 100% com a configuração final. O texto do requisito não mudou. | Registrar o resultado medido e os ajustes que ele exigiu. | #19, #80; PRs #81 e #90 |
+| Módulo técnico Eventos | Nota ao RNF-11 na seção 6. | Os tipos dos eventos ficam num módulo próprio para evitar ciclos entre os módulos. | `ArquiteturaModulosTest` |
+| Escopo da BNCC | Premissa da seção 2.2, nota ao RF-05 e glossário: catálogo do dataset bncc.dev, só com o Ensino Fundamental. O Ensino Médio fica como não iniciado na seção 7.3. | O catálogo carregado tem só o Ensino Fundamental. | PR #67 |
+| Implantação e observabilidade | RNF-17 (AWS), RNF-18 (Prometheus) e RNF-19 (Grafana), em andamento, com uma linha na rastreabilidade e uma nota ao RNF-13. | Acréscimo da disciplina Implantação e Entrega de Software. | #126, #120, #121 |
+
+#### Da versão 1.0 para a 2.0
 
 | Aspecto | Mudança |
 | --- | --- |
