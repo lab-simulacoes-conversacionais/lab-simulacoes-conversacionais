@@ -19,8 +19,6 @@ on:
 
 permissions:
   contents: read
-  # Token OIDC para assumir a role da AWS que abre a 22 para o runner.
-  id-token: write
 
 jobs:
   deploy:
@@ -56,7 +54,10 @@ jobs:
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6
         with:
-          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          # Chave do usuário IAM poc23-deploy, que só abre e fecha regras no security group. O plano
+          # gratuito da AWS não libera o provedor OIDC (docs/operacao/hospedagem.md).
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           aws-region: ${{ secrets.AWS_REGION }}
 
       - name: Open SSH for this runner
