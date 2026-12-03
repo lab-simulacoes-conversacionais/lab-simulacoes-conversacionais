@@ -20,8 +20,8 @@
     <a class="btn btn-primary" th:href="@{/cenarios/novo}"><svg th:replace="~{fragmentos/base :: iconeMais}"></svg> Criar cenário</a>
   </div>
 
-  <p th:replace="~{fragmentos/mensagens :: sucesso}"></p>
-  <p th:replace="~{fragmentos/mensagens :: erro}"></p>
+  <p th:replace="~{fragmentos/mensagens :: sucesso(${sucesso})}"></p>
+  <p th:replace="~{fragmentos/mensagens :: erro(${erro})}"></p>
 
   <div class="library-grid" th:unless="${cenarios.isEmpty()}">
     <section class="card" th:each="c : ${cenarios}">

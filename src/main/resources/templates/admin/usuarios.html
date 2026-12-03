@@ -15,8 +15,8 @@
     <a class="btn btn-primary" th:href="@{/admin/usuarios/novo}">Adicionar usuário</a>
   </div>
 
-  <p th:replace="~{fragmentos/mensagens :: sucesso}"></p>
-  <p th:replace="~{fragmentos/mensagens :: erro}"></p>
+  <p th:replace="~{fragmentos/mensagens :: sucesso(${sucesso})}"></p>
+  <p th:replace="~{fragmentos/mensagens :: erro(${erro})}"></p>
 
   <section class="card table-card admin-users">
     <div class="table-wrap">

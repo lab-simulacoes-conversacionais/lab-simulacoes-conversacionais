@@ -23,7 +23,7 @@
     </div>
   </div>
 
-  <p th:replace="~{fragmentos/mensagens :: erro}"></p>
+  <p th:replace="~{fragmentos/mensagens :: erro(${erro})}"></p>
 
   <form method="post" class="form-layout" data-resumo
         th:action="${turma.editando} ? @{'/admin/turmas/' + ${turma.id}} : @{/admin/turmas}">

@@ -2,8 +2,8 @@
 // (cenario-editor.js) e ao pedido de sugestão pela IA (sugestao.js). Carregar antes desses dois scripts.
 //
 // listaDeHabilidades(lista, modelo, aoMudar) liga a <ul> das vinculadas ao <template> do item e devolve:
-// - tratarClique(evento): trata o "Vincular" de um resultado da busca e o "Remover" de uma vinculada, e diz se o
-//   clique era um desses, para quem delega os cliques parar ali;
+// - tratarClique(evento): trata o "Vincular" de um resultado da busca e o "Remover" de uma vinculada; qualquer
+//   outro clique passa sem efeito;
 // - buscarSemEnviar(campo): Enter no campo de busca busca, em vez de enviar o formulário.
 // aoMudar é chamado depois de cada habilidade vinculada ou removida.
 window.listaDeHabilidades = (lista, modelo, aoMudar) => {
@@ -25,15 +25,13 @@ window.listaDeHabilidades = (lista, modelo, aoMudar) => {
       adicionar(vincular.dataset.vincular, vincular.dataset.descricao);
       vincular.textContent = "Vinculada";
       vincular.disabled = true;
-      return true;
+      return;
     }
     const remover = evento.target.closest("[data-remover]");
     if (remover) {
       remover.closest("li").remove();
       aoMudar();
-      return true;
     }
-    return false;
   };
 
   const buscarSemEnviar = (campo) => {

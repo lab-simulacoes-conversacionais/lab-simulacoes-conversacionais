@@ -226,11 +226,11 @@
   </fieldset>
 </th:block>
 
-<!--
+<!--/*
   Uma habilidade da BNCC vinculada, no editor de cenário e no pedido de sugestão (Extrair Fragmento, #116). Com
   h = null, é o modelo vazio do <template data-modelo-habilidade>, que o habilidades.js clona e preenche ao vincular:
   sem data-habilidade, sem valor e sem o aria-label do "Remover".
--->
+*/-->
 <li th:fragment="habilidadeVinculada(h)" class="skill-result" th:attr="data-habilidade=${h?.codigo}">
   <input type="hidden" name="habilidades" th:attr="value=${h?.codigo}">
   <strong th:text="${h?.codigo}">EF08HI03</strong>
@@ -238,7 +238,7 @@
   <button type="button" class="text-button" data-remover th:attr="aria-label=${h} ? |Remover ${h.codigo}|">Remover</button>
 </li>
 
-<!-- O ano e as habilidades de um cartão de cenário, na biblioteca e em "Meus cenários" (Extrair Fragmento, #116). -->
+<!--/* O ano e as habilidades de um cartão de cenário, na biblioteca e em "Meus cenários" (Extrair Fragmento, #116). */-->
 <div th:fragment="anoEHabilidades(c)" class="meta">
   <span th:if="${c.ano}" th:text="|${c.ano}º ano|">8º ano</span>
   <span th:each="h : ${c.habilidades}" th:text="${h}">EF08HI03</span>

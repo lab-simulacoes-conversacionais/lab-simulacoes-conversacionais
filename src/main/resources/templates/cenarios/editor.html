@@ -30,8 +30,8 @@
     </a>
   </div>
 
-  <p th:replace="~{fragmentos/mensagens :: sucesso}"></p>
-  <p th:replace="~{fragmentos/mensagens :: erro}"></p>
+  <p th:replace="~{fragmentos/mensagens :: sucesso(${sucesso})}"></p>
+  <p th:replace="~{fragmentos/mensagens :: erro(${erro})}"></p>
   <div th:if="${devolucao}" class="danger-callout editor-callout" role="note">
     <span aria-hidden="true">!</span>
     <div>

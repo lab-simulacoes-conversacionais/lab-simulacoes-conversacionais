@@ -40,8 +40,8 @@
     </div>
   </div>
 
-  <p th:replace="~{fragmentos/mensagens :: sucesso}"></p>
-  <p th:replace="~{fragmentos/mensagens :: erro}"></p>
+  <p th:replace="~{fragmentos/mensagens :: sucesso(${sucesso})}"></p>
+  <p th:replace="~{fragmentos/mensagens :: erro(${erro})}"></p>
 
   <div class="empty-state" th:if="${sinalizacoes.isEmpty()}">
     <div th:replace="~{fragmentos/base :: formasDoVazio}"></div>

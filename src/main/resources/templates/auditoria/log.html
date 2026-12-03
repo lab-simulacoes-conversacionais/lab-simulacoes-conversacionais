@@ -68,7 +68,7 @@
     </div>
   </form>
 
-  <p th:replace="~{fragmentos/mensagens :: erro}"></p>
+  <p th:replace="~{fragmentos/mensagens :: erro(${erro})}"></p>
 
   <div class="empty-state" th:if="${erro == null and linhas.isEmpty()}">
     <div th:replace="~{fragmentos/base :: formasDoVazio}"></div>

@@ -28,8 +28,8 @@
 
   <nav th:replace="~{fragmentos/base :: abasDaCuradoria('cenarios', ${fila.size()} + (${haMais} ? '+' : ''))}"></nav>
 
-  <p th:replace="~{fragmentos/mensagens :: sucesso}"></p>
-  <p th:replace="~{fragmentos/mensagens :: erro}"></p>
+  <p th:replace="~{fragmentos/mensagens :: sucesso(${sucesso})}"></p>
+  <p th:replace="~{fragmentos/mensagens :: erro(${erro})}"></p>
 
   <div class="empty-state" th:if="${fila.isEmpty()}">
     <div th:replace="~{fragmentos/base :: formasDoVazio}"></div>

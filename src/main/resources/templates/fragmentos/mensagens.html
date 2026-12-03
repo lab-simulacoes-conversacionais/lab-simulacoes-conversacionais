@@ -3,16 +3,17 @@
 <body>
 
 <!--/*
-  Mensagens de uma ação, que o controller põe no modelo ou no flash como 'sucesso' e 'erro'. Cada uma só aparece
-  quando existe. Uso: <p th:replace="~{fragmentos/mensagens :: sucesso}"></p> e
-  <p th:replace="~{fragmentos/mensagens :: erro}"></p>.
+  Mensagens de uma ação, que o controller põe no modelo ou no flash. Cada uma só aparece quando existe. Uso:
+  <p th:replace="~{fragmentos/mensagens :: sucesso(${sucesso})}"></p> e
+  <p th:replace="~{fragmentos/mensagens :: erro(${erro})}"></p>; o erro também serve para outro nome no modelo,
+  como erro(${aviso}).
 */-->
 
 <!--/* RNF-08 (4.1.3): o leitor de tela anuncia o sucesso sem tirar o foco de onde a pessoa está. */-->
-<p th:fragment="sucesso" th:if="${sucesso}" class="success-notice" role="status"><span aria-hidden="true">✓</span> <span th:text="${sucesso}">ok</span></p>
+<p th:fragment="sucesso(mensagem)" th:if="${mensagem}" class="success-notice" role="status"><span aria-hidden="true">✓</span> <span th:text="${mensagem}">ok</span></p>
 
 <!--/* RNF-08 (3.3.1): o erro recebe o foco ao carregar a página, e o leitor de tela o lê. */-->
-<p th:fragment="erro" th:if="${erro}" class="field-error" role="alert" tabindex="-1" autofocus th:text="${erro}">erro</p>
+<p th:fragment="erro(mensagem)" th:if="${mensagem}" class="field-error" role="alert" tabindex="-1" autofocus th:text="${mensagem}">erro</p>
 
 </body>
 </html>
