@@ -21,7 +21,7 @@ A POC será uma **aplicação web única em Java**, organizada em módulos e imp
 | Segurança | Spring Security (Argon2/BCrypt) | Login só de profissionais, perfis acumuláveis, expiração de sessão. | RF-01, RF-02, RNF-09 |
 | Filtro de conteúdo | Moderação do provedor + regex Java | Bloqueia conteúdo impróprio e dados pessoais antes de exibir/enviar. | RF-21, RF-22 |
 | Relatórios | OpenPDF + Commons CSV + Chart.js | Exportação em formatos abertos e gráficos do painel. | RF-31, RF-32 |
-| Observabilidade | Actuator + Micrometer | Latência, erros, tokens e custo por sessão. | RNF-13 |
+| Observabilidade | Actuator + Micrometer + Prometheus | Latência, erros, tokens e custo por sessão; a latência até a primeira frase e os erros da IA vão ao Prometheus pela porta de gerenciamento (8081), que não é publicada ([observabilidade](ies/observabilidade.md)). | RNF-03, RNF-13 |
 
 O **provedor de IA** definido para a POC é a OpenAI. Ele atende ao RN-34, porque os dados enviados pela API não são usados para treinar modelos, e é um dos dois provedores com modelo de moderação integrado ao Spring AI, o que permite usar a mesma conta para gerar as falas e para o filtro de conteúdo (RF-22). O grupo solicita Zero Data Retention; até a aprovação vale a retenção padrão de até 30 dias para monitoramento de abuso. O modelo é escolhido no spike da E1, comparando qualidade em português, latência e custo. Trocar de provedor continua exigindo só configuração (RNF-02).
 

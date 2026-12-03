@@ -58,7 +58,7 @@ A variável `SESSAO_INATIVIDADE` vale nos dois perfis e define o tempo sem ativi
 
 ## Autenticação
 
-Só profissionais da escola têm conta (RF-01, RN-11). Todas as rotas exigem login, menos a tela de login e `/actuator/health`.
+Só profissionais da escola têm conta (RF-01, RN-11). Todas as rotas exigem login, menos a tela de login, `/actuator/health` e, só pela porta de gerenciamento (8081), que nenhum compose publica, `/actuator/prometheus` ([observabilidade](docs/ies/observabilidade.md)).
 
 - **Formulário de login:** `POST /login` com os campos `email`, `senha` e `_csrf`. A tela de entrada é a `login.html`, com o visual do protótipo; o campo CSRF é incluído pelo Thymeleaf. A saída é `POST /logout`, também com o token CSRF, pelo botão **Sair** do cabeçalho.
 - **Senhas:** novos usuários são criados pelo `CadastroDeUsuarios`, que grava só o hash em Argon2id. Nunca grave em `usuario.senha_hash` por outro caminho.
@@ -364,7 +364,7 @@ O RNF-13 pede latência, erros, tokens e custo por sessão, e um alerta ao admin
 - **Alerta:** a `VerificacaoDoCustoDiario` roda a cada `metricas.custo.verificacao` (5 minutos) e, quando o custo do dia passa do limite (estritamente), grava uma linha em `alerta_custo_diario` e escreve um WARN no log. É um alerta por dia, garantido pela chave primária, mesmo depois de um reinício ou com duas instâncias. Ele não se repete se o limite mudar no mesmo dia. Sem limite definido, não há alerta. Enquanto houver alerta hoje, todas as abas da administração mostram o aviso no topo, com o custo calculado na hora. A conferência agendada fica desligada nos testes (`metricas.custo.verificar-automaticamente`, variável `METRICAS_CUSTO_VERIFICAR`).
 - **Micrometer:** além dos timers do RNF-03, o adaptador registra os contadores `lab.ia.custo` (em dólares) e `lab.ia.tokens` (tag `tipo`, `entrada` ou `saida`), as duas com as tags `finalidade` e `modelo`, e `lab.ia.falha` (tag `motivo`: `resposta-vazia` ou `sem-roteiro`). A sugestão virou a etapa `sugestao` de `lab.ia.chamada`. Nenhum id de sessão, usuário ou cenário vira tag. Os contadores recomeçam a cada subida da aplicação.
 - **Contagem repetida de tokens:** o Spring AI já conta os tokens em `gen_ai.client.token.usage`, por modelo e tipo (`input` e `output`), o que foi confirmado em execução (`TetoDeTokensNaRequisicaoTest`). O `lab.ia.tokens` repete essa contagem para separar por finalidade, que o Spring AI não conhece.
-- **Exposição:** o Actuator continua expondo só o `health`, e o Caddy bloqueia o resto. Os contadores ficam na memória da aplicação até haver um coletor.
+- **Exposição:** o Actuator expõe o `health` e o `prometheus` na porta de gerenciamento (8081), que o Prometheus do compose lê; o Caddy só leva o `health` até ela. Além das métricas acima, `simulacao.primeira.frase` mede o tempo até a primeira frase (RNF-03) e `simulacao.ia.erros` conta as falhas da IA; veja [Observabilidade](docs/ies/observabilidade.md).
 
 ### Triagem e log de auditoria na tela
 
@@ -449,6 +449,7 @@ A maioria das classes em `src/test/java/br/ufg/inf/fixturesmodulith` viola as re
 - Stack Tecnológica POC 2.3: tecnologias, arquitetura e regras de gerência de configuração.
 - [Hospedagem](docs/operacao/hospedagem.md): VM, ambientes, deploy, backups e checklist de ações manuais.
 - [Roteiro de reversão](docs/operacao/reversao.md): como voltar para a versão anterior e o que fazer com o banco.
+- [Observabilidade](docs/ies/observabilidade.md): métricas no Prometheus, a primeira frase do RNF-03 e os erros da IA, e como consultá-las.
 
 ## Créditos dos dados da BNCC
 
