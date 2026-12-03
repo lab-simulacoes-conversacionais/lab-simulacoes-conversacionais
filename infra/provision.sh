@@ -101,7 +101,10 @@ deploy_ja_tem_chave() {
     local home
     home=$(getent passwd "$USUARIO_DEPLOY" | cut -d: -f6) || return 1
     [[ -n "$home" && -r "$home/.ssh/authorized_keys" ]] || return 1
-    grep -vE '^[[:space:]]*#' "$home/.ssh/authorized_keys" | grep -qE '(^|[[:space:]])(ssh-|ecdsa-|sk-)[^[:space:]]+[[:space:]]+[A-Za-z0-9+/=]+'
+    # Um awk só, e não grep -v | grep -q: com pipefail, o grep -q sai cedo, o primeiro morre por SIGPIPE e a
+    # checagem falharia mesmo com chave.
+    awk '!/^[[:space:]]*#/ && /(^|[[:space:]])(ssh-|ecdsa-|sk-)[^[:space:]]+[[:space:]]+[A-Za-z0-9+\/=]+/ { achou = 1; exit }
+         END { exit !achou }' "$home/.ssh/authorized_keys"
 }
 
 criar_usuario_deploy() {
