@@ -161,6 +161,17 @@ copiar_se_ausente() {
     chmod 600 "$destino"
 }
 
+# Com os dois ambientes na mesma VM, os dois Prometheus não podem usar 127.0.0.1:9090. O piloto fica com 9091,
+# inclusive num .env antigo, sem a variável. Uma porta já trocada à mão para outro valor é mantida.
+ajustar_porta_do_prometheus_do_piloto() {
+    local env=$1
+    if grep -q '^PROMETHEUS_PORT=' "$env"; then
+        sed -i 's/^PROMETHEUS_PORT=9090$/PROMETHEUS_PORT=9091/' "$env"
+    else
+        printf '\nPROMETHEUS_PORT=9091\n' >>"$env"
+    fi
+}
+
 preparar_ambiente() {
     local ambiente=$1
     local dir="$RAIZ/$ambiente"
@@ -172,6 +183,9 @@ preparar_ambiente() {
 
     copiar_se_ausente "$REPO/infra/.env.example" "$dir/.env"
     sed -i "s/^AMBIENTE=$/AMBIENTE=$ambiente/" "$dir/.env"
+    if [[ "$ambiente" == piloto ]]; then
+        ajustar_porta_do_prometheus_do_piloto "$dir/.env"
+    fi
 
     # O deploy atualiza estes arquivos depois, com a versão da tag implantada.
     cp "$REPO/infra/docker-compose.yml" "$dir/infra/"

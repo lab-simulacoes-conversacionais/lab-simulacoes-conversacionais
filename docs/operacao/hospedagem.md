@@ -180,7 +180,7 @@ Pré-requisitos:
 
    O script instala o Docker pelo repositório oficial e cria o usuário `deploy`. Também deixa o SSH aceitando só chave, liga o ufw com 22, 80 e 443, ativa as atualizações de segurança automáticas, configura a rotação de logs do Docker, cria `/opt/poc23` e instala os timers de backup.
 
-3. Preencha os três `.env` com `sudoedit`: `/opt/poc23/homologacao/.env`, `/opt/poc23/piloto/.env` e `/opt/poc23/borda/.env`. Com os dois ambientes na mesma VM, defina `PROMETHEUS_PORT=9091` no `.env` do piloto; a homologação fica com o padrão, 9090.
+3. Preencha os três `.env` com `sudoedit`: `/opt/poc23/homologacao/.env`, `/opt/poc23/piloto/.env` e `/opt/poc23/borda/.env`. O script já deixa `PROMETHEUS_PORT=9091` no `.env` do piloto, para não disputar a porta 9090 com a homologação na mesma VM.
 
 4. Rode o script de novo. A chave de deploy já está instalada, então o `--chave-deploy` pode ficar de fora:
 
