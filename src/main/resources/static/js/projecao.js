@@ -363,6 +363,26 @@
   // RF-19, RN-17: o cronômetro corre na tela. No tempo previsto, só mostra o aviso, sem interromper a
   // conversa. Aos 50 minutos, pede o painel de novo: o servidor confere o tempo e pausa a sessão. Se o
   // pedido falhar e o painel continuar rodando, pede outra vez a cada 10 segundos, até a pausa chegar.
+  // Com os dados do site bloqueados, o sessionStorage lança SecurityError; aí a marca fica só em memória,
+  // para a conferência do limite logo abaixo continuar rodando (RN-17).
+  const chaveDoPrevisto = "aviso-previsto:" + window.location.pathname;
+  let previstoAvisadoNestaPagina = false;
+  const previstoJaAvisado = () => {
+    try {
+      return previstoAvisadoNestaPagina || sessionStorage.getItem(chaveDoPrevisto) !== null;
+    } catch {
+      return previstoAvisadoNestaPagina;
+    }
+  };
+  const marcarPrevistoAvisado = () => {
+    previstoAvisadoNestaPagina = true;
+    try {
+      sessionStorage.setItem(chaveDoPrevisto, "1");
+    } catch {
+      // Fica só a marca em memória.
+    }
+  };
+
   setInterval(() => {
     if (!rodando) return;
     const decorrido = base + Math.floor((Date.now() - desde) / 1000);
@@ -372,9 +392,8 @@
     // O card fica até o professor fechá-lo, para o aviso não se perder se ele estiver de frente para a turma.
     // O texto vem do painel, onde o parágrafo fica escondido só para guardá-lo.
     const avisoDoPrevisto = document.querySelector("#painel [data-aviso-previsto]");
-    const chaveDoPrevisto = "aviso-previsto:" + window.location.pathname;
-    if (avisoDoPrevisto && previsto > 0 && decorrido >= previsto && !sessionStorage.getItem(chaveDoPrevisto)) {
-      sessionStorage.setItem(chaveDoPrevisto, "1");
+    if (avisoDoPrevisto && previsto > 0 && decorrido >= previsto && !previstoJaAvisado()) {
+      marcarPrevistoAvisado();
       const aviso = document.createElement("p");
       aviso.className = "aviso aviso-informativo";
       aviso.setAttribute("role", "status");
