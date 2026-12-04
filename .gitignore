@@ -18,3 +18,4 @@ CLAUDE.local.md
 
 # Site da documentação gerado pelo MkDocs
 site/
+.venv-docs/
