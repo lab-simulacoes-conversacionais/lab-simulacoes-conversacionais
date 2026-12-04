@@ -2,7 +2,17 @@
 
 POC 2.3: Laboratório de Simulações Conversacionais. O professor conduz, na tela projetada, uma conversa da turma com um personagem simulado por IA.
 
-A documentação técnica (arquitetura, módulos, regras e funcionalidades) está em [docs/visao-geral.md](docs/visao-geral.md).
+A documentação técnica (arquitetura, módulos, regras e funcionalidades) está em [docs/visao-geral.md](docs/visao-geral.md) e publicada como site em <https://lab-simulacoes-conversacionais.github.io/lab-simulacoes-conversacionais/>, atualizado a cada merge na `main`.
+
+Para ver o site na sua máquina enquanto edita a documentação, com Python 3:
+
+```
+python3 -m venv .venv-docs
+.venv-docs/bin/pip install -r requirements-docs.txt
+.venv-docs/bin/mkdocs serve
+```
+
+O site fica em <http://127.0.0.1:8000> e recarrega a cada arquivo salvo. Antes de abrir o PR, rode `.venv-docs/bin/mkdocs build --strict`: o CI falha com link quebrado, âncora que não existe ou página fora da navegação do `mkdocs.yml`.
 
 ## Como rodar
 
