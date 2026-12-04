@@ -170,8 +170,9 @@ class QuizPelaTelaTest {
     void conviteDaPaginaInicialMarcaAAulaExpositiva() throws Exception {
         String inicio = professora.get("/").body();
         assertThat(inicio).contains("Registrar sessão de controle", "/sessoes/nova?tipo=CONTROLE").doesNotContain("Em breve");
-        // O convite do topo e o card de Comparação levam para o mesmo lugar.
-        assertThat(inicio.split("/sessoes/nova\\?tipo=CONTROLE", -1)).hasSize(3);
+        // Só o card de Comparação leva para lá; o convite que ficava no topo saiu.
+        assertThat(inicio).doesNotContain("Comparar com aula expositiva");
+        assertThat(inicio.split("/sessoes/nova\\?tipo=CONTROLE", -1)).hasSize(2);
 
         assertThat(professora.get("/sessoes/nova?tipo=CONTROLE").body())
                 .containsPattern("name=\"tipo\" value=\"CONTROLE\"\\s+checked")
