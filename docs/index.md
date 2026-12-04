@@ -56,4 +56,10 @@ Documentação do Laboratório de Simulações Conversacionais: personagens hist
 
     Experimentos que embasaram as decisões: modelos da OpenAI e tempo da primeira frase.
 
+-   **[Materiais no Google Drive](https://drive.google.com/drive/folders/1VItkhdyuULhD0WmRrcHHIvVMFJQ9gKEg?usp=drive_link)**
+
+    ---
+
+    Pasta do grupo com os demais materiais do projeto. O acesso é restrito: só quem foi autorizado, como os professores da disciplina, consegue abrir.
+
 </div>
