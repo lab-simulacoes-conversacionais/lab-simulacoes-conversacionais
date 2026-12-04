@@ -807,7 +807,6 @@ dialog.modal-sugestao { width: min(680px, calc(100% - 32px)); max-height: calc(1
 .cards-de-aviso > * { position: relative; margin: 0; padding: 14px 44px 14px 16px; background: white; color: var(--ink); border: 1px solid var(--line); border-left: 5px solid #c62828; border-radius: 12px; box-shadow: var(--shadow-md); font-size: 14px; font-weight: 600; line-height: 1.45; animation: aviso-entrar var(--medio) var(--ease); transition: opacity .25s var(--ease), transform .25s var(--ease); }
 .cards-de-aviso > .aviso-quiz, .cards-de-aviso > .aviso-informativo { border-left-color: var(--blue); }
 .teacher-panel [data-aviso-previsto] { display: none; }
-.cards-de-aviso > .saindo { opacity: 0; transform: translateY(10px); }
 .cards-de-aviso .aviso p { margin: 0; }
 .cards-de-aviso [data-tentar] { margin-top: 10px; min-height: 36px; padding: 6px 14px; font-size: 13px; }
 .aviso-fechar { position: absolute; top: 8px; right: 8px; width: 28px; height: 28px; border: 0; border-radius: 50%; background: transparent; color: var(--muted); font-size: 20px; line-height: 1; display: grid; place-items: center; padding: 0; }

@@ -1,25 +1,15 @@
 // Cards de aviso no canto inferior direito da tela, para os erros de uma ação (fragmentos/mensagens :: erro)
-// e os avisos ao professor na projeção (#43). Cada card ganha o botão de fechar e some sozinho depois de um
-// tempo; com o mouse ou o foco sobre ele, espera mais. O leitor de tela o anuncia pelo role="alert".
+// e os avisos ao professor na projeção (#43). Cada card fica até a pessoa fechá-lo no botão ×: nenhum some
+// sozinho, para ninguém perder o que deu errado. O leitor de tela o anuncia pelo role="alert".
 //
 // O servidor põe o erro no lugar de sempre, marcado com data-aviso-flutuante; daqui ele vai para a área dos
-// cards. Sem JavaScript, continua no lugar. Também vale para o que chega depois, pelo HTMX.
+// cards. Sem JavaScript, continua no lugar. Também vale para o que chega depois, pelo HTMX. O erro que já vem
+// com a página (a validação de um formulário) recebe o foco, como o autofocus de antes (RNF-08, 3.3.1): um nó
+// movido para o card nem sempre é anunciado de novo.
 (() => {
-  const DURACAO = 8000;
-
-  const sumirDepois = (aviso, espera) => setTimeout(() => {
-    if (!aviso.isConnected) return;
-    if (aviso.matches(":hover, :focus-within")) {
-      sumirDepois(aviso, 2000);
-      return;
-    }
-    aviso.classList.add("saindo");
-    setTimeout(() => aviso.remove(), 250);
-  }, espera);
-
-  /** @param fixo o card fica até ser fechado (o da falha da resposta, que leva o "Tentar de novo") */
+  /** @param fixo o card não tem o botão de fechar (o da falha da resposta, que leva o "Tentar de novo") */
   const prepararCardDeAviso = (aviso, { fixo = false } = {}) => {
-    if (aviso.querySelector(":scope > .aviso-fechar")) return;
+    if (fixo || aviso.querySelector(":scope > .aviso-fechar")) return;
     const fechar = document.createElement("button");
     fechar.type = "button";
     fechar.className = "aviso-fechar";
@@ -27,7 +17,6 @@
     fechar.textContent = "×";
     fechar.addEventListener("click", () => aviso.remove());
     aviso.append(fechar);
-    if (!fixo) sumirDepois(aviso, DURACAO);
   };
   window.prepararCardDeAviso = prepararCardDeAviso;
 
@@ -48,9 +37,14 @@
       areaDosCards().prepend(aviso);
       prepararCardDeAviso(aviso);
     }
+    return marcados;
   };
 
-  levarParaOsCards(document.body);
+  const daPagina = levarParaOsCards(document.body);
+  if (daPagina.length) {
+    daPagina[0].tabIndex = -1;
+    daPagina[0].focus();
+  }
   new MutationObserver((mudancas) => {
     for (const mudanca of mudancas) {
       mudanca.addedNodes.forEach((no) => { if (no.nodeType === Node.ELEMENT_NODE) levarParaOsCards(no); });

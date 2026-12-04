@@ -3,9 +3,10 @@
 <body>
 <!--
   Painel do professor (RF-17). Volta a cada controle e depois de cada resposta, porque o bloqueio pausa
-  a sessão e a pergunta conta no limite (RN-18). As perguntas disparadoras do cenário (RF-18) e os avisos
-  ao professor (#43) ficam só aqui, fora da área projetada; o clique numa disparadora leva a pergunta ao
-  campo de envio (projecao.js), sem enviar.
+  a sessão e a pergunta conta no limite (RN-18). As perguntas disparadoras do cenário (RF-18) ficam só aqui,
+  fora da área projetada; o clique numa disparadora leva a pergunta ao campo de envio (projecao.js), sem
+  enviar. Os avisos ao professor (#43) aparecem nos cards do canto (avisos.js); o texto do tempo previsto
+  fica aqui, escondido, só para o projecao.js montar o card.
 -->
 <aside th:fragment="painel" id="painel" class="teacher-panel"
        th:attr="data-status=${tela.status},data-pode-perguntar=${tela.podePerguntar()}"

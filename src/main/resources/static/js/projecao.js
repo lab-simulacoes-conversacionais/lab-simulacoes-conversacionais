@@ -76,14 +76,14 @@
   }
 
   // ---------------------------------------------------------------------------------------------
-  // Pergunta: depois de aceita, limpa o campo e os avisos e atualiza a contagem do painel.
+  // Pergunta: depois de aceita, limpa o campo e atualiza a contagem do painel. Os cards de aviso ficam até o
+  // professor fechá-los.
   // ---------------------------------------------------------------------------------------------
   formulario.addEventListener("htmx:beforeRequest", () => {
-    limparAvisos();
     campo.removeAttribute("aria-invalid");
   });
   // O campo fica marcado enquanto o texto recusado (dado pessoal, longo demais ou vazio) não muda; o
-  // motivo fica no painel, porque a turma vê o campo.
+  // motivo aparece num card de aviso no canto, fora do campo, porque a turma vê o campo.
   campo.addEventListener("input", () => campo.removeAttribute("aria-invalid"));
   // Uma pergunta recusada (400, 409, 422 e 503) volta com o aviso e o HX-Retarget para a área de avisos.
   // O HTMX 2 não troca respostas de erro por padrão, então o aviso só aparece com este ajuste. O evento é
@@ -110,18 +110,15 @@
   });
 
   // ---------------------------------------------------------------------------------------------
-  // Avisos ao professor (#43), nos cards do canto. O mais recente substitui o anterior, menos o aviso da
-  // falha da resposta: ele leva o "Tentar de novo" e fica até a resposta chegar, porque a pergunta continua
-  // pendente e é o único jeito de pedi-la de novo sem recarregar a página. Uma pergunta nova enquanto isso é
-  // recusada (409), e a recusa aparece junto com ele.
+  // Avisos ao professor (#43), nos cards do canto. O mais recente entra no topo, e cada um fica até o
+  // professor fechá-lo. A exceção é o aviso da falha da resposta: ele leva o "Tentar de novo", não tem o
+  // botão de fechar e sai quando a resposta chega, porque a pergunta continua pendente e esse é o único jeito
+  // de pedi-la de novo sem recarregar a página. Uma pergunta nova enquanto isso é recusada (409), e a recusa
+  // aparece junto com ele.
   // ---------------------------------------------------------------------------------------------
-  const limparAvisos = () => {
-    for (const aviso of [...avisos.children]) {
-      if (!aviso.matches("[data-aviso-da-resposta]")) aviso.remove();
-    }
-  };
+  const tirarAvisoDaResposta = () => avisos.querySelectorAll("[data-aviso-da-resposta]").forEach((aviso) => aviso.remove());
 
-  /** @param daResposta o aviso da falha da resposta, que substitui inclusive o da falha anterior */
+  /** @param daResposta o aviso da falha da resposta, que substitui o da falha anterior */
   const avisarProfessor = (texto, daResposta = false) => {
     const aviso = document.createElement("div");
     aviso.className = "aviso";
@@ -130,12 +127,10 @@
     paragrafo.textContent = texto;
     aviso.append(paragrafo);
     if (daResposta) {
+      tirarAvisoDaResposta();
       aviso.dataset.avisoDaResposta = "";
-      avisos.replaceChildren(aviso);
-    } else {
-      limparAvisos();
-      avisos.prepend(aviso);
     }
+    avisos.prepend(aviso);
     return aviso;
   };
 
@@ -201,7 +196,7 @@
     resposta.classList.remove("mensagem-descartada");
     resposta.classList.add("respondendo");
     resposta.setAttribute("aria-busy", "true");
-    avisos.querySelectorAll("[data-aviso-da-resposta]").forEach((aviso) => aviso.remove());
+    tirarAvisoDaResposta();
   });
 
   const SEM_CONEXAO = "Sem conexão com o servidor. Confira a internet e tente de novo: "
@@ -231,8 +226,8 @@
           : "Não foi possível tentar de novo agora. Confira a sessão e tente outra vez.");
         return;
       }
-      // A pergunta voltou a ser respondida: a falha e as recusas de enquanto ela esperava não valem mais.
-      avisos.replaceChildren();
+      // A pergunta voltou a ser respondida: o aviso da falha não vale mais. Os outros ficam até serem fechados.
+      tirarAvisoDaResposta();
       const modelo = document.createElement("template");
       modelo.innerHTML = corpo.trim();
       const nova = modelo.content.firstElementChild;
@@ -374,6 +369,7 @@
     const tempo = document.querySelector("#painel [data-tempo]");
     if (tempo) tempo.textContent = formatar(decorrido);
     // RN-17: no tempo previsto, um card informa o professor, uma vez por sessão nesta aba; a conversa segue.
+    // O card fica até o professor fechá-lo, para o aviso não se perder se ele estiver de frente para a turma.
     // O texto vem do painel, onde o parágrafo fica escondido só para guardá-lo.
     const avisoDoPrevisto = document.querySelector("#painel [data-aviso-previsto]");
     const chaveDoPrevisto = "aviso-previsto:" + window.location.pathname;
@@ -395,8 +391,9 @@
   document.body.addEventListener("htmx:afterSettle", lerPainel);
   lerPainel();
 
-  // Cards de aviso (avisos.js): o da falha da resposta fica até ser fechado ou a resposta chegar, porque
-  // leva o "Tentar de novo"; os outros somem sozinhos.
+  // Cards de aviso (avisos.js): todos ficam até serem fechados. O da falha da resposta não tem o botão de
+  // fechar, porque leva o "Tentar de novo", o único jeito de pedir a resposta de novo sem recarregar a página;
+  // ele sai quando a resposta chega.
   const prepararAviso = (aviso) => {
     if (aviso.matches(".aviso")) window.prepararCardDeAviso(aviso, { fixo: aviso.matches("[data-aviso-da-resposta]") });
   };
