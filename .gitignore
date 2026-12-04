@@ -15,3 +15,6 @@ target/
 # Arquivos de configuração do Claude
 CLAUDE.local.md
 .claude/settings.local.json
+
+# Site da documentação gerado pelo MkDocs
+site/

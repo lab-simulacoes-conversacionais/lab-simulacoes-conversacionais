@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 37 37" role="img" aria-label="Laboratório de Simulações Conversacionais">
+  <!-- A mesma marca do .brand-mark do app.css: círculo azul, círculo amarelo e faixa vermelha. -->
+  <defs>
+    <clipPath id="marca">
+      <circle cx="18.5" cy="18.5" r="18.5"/>
+    </clipPath>
+  </defs>
+  <g clip-path="url(#marca)">
+    <rect width="37" height="37" fill="#1a40ff"/>
+    <circle cx="25.5" cy="12.5" r="8.5" fill="#ffcc00"/>
+    <rect x="-3" y="25" width="22" height="16" fill="#e00000" transform="rotate(26 8 33)"/>
+  </g>
+</svg>
