@@ -168,7 +168,10 @@ class QuizPelaTelaTest {
     /** RF-30: o convite da página inicial abre a preparação com a aula expositiva marcada. */
     @Test
     void conviteDaPaginaInicialMarcaAAulaExpositiva() throws Exception {
-        assertThat(professora.get("/").body()).contains("Registrar sessão de controle", "/sessoes/nova?tipo=CONTROLE");
+        String inicio = professora.get("/").body();
+        assertThat(inicio).contains("Registrar sessão de controle", "/sessoes/nova?tipo=CONTROLE").doesNotContain("Em breve");
+        // O convite do topo e o card de Comparação levam para o mesmo lugar.
+        assertThat(inicio.split("/sessoes/nova\\?tipo=CONTROLE", -1)).hasSize(3);
 
         assertThat(professora.get("/sessoes/nova?tipo=CONTROLE").body())
                 .containsPattern("name=\"tipo\" value=\"CONTROLE\"\\s+checked")
