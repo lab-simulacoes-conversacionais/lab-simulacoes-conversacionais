@@ -122,3 +122,49 @@ ssh -N -L 9090:127.0.0.1:9090 USUARIO@VM      # homologação; no piloto, 9091:1
 Depois, abra <http://127.0.0.1:9090>. A porta da interface nunca fica aberta para a internet: ela só escuta em `127.0.0.1` da VM.
 
 Na VM, o Prometheus sobe a cada deploy e reversão, depois da aplicação ([hospedagem](../operacao/hospedagem.md)). Os dois ambientes dividem a mesma VM, então o piloto precisa de `PROMETHEUS_PORT=9091` no `.env`; sem isso, o Prometheus do piloto não sobe, mas a aplicação sim.
+
+## 7. Dashboard no Grafana
+
+Issue #121. O `docker compose up` sobe o Grafana com a fonte de dados do Prometheus e o dashboard **Laboratório · Conversa com o personagem** já prontos, sem configuração manual. Ele abre na tela inicial do Grafana, em <http://127.0.0.1:3000>, com o usuário `admin` e a senha local `lab_local`; o `.env` troca os dois (`GRAFANA_USUARIO`, `GRAFANA_SENHA`) e a porta (`GRAFANA_PORT`).
+
+| Painel | Consulta | Para quê |
+| --- | --- | --- |
+| Primeiras frases em até 3 s | `sum(increase(simulacao_primeira_frase_seconds_bucket{le="3.0"}[$__range])) / sum(increase(simulacao_primeira_frase_seconds_count[$__range]))` | A meta do RNF-03 (pelo menos 95%) no período escolhido; verde a partir de 95%. |
+| p95 da primeira frase | `histogram_quantile(0.95, sum by (le) (increase(simulacao_primeira_frase_seconds_bucket[$__range])))` | O 95º percentil do período; vermelho acima de 3 s. |
+| Respostas no período | `round(sum(increase(simulacao_primeira_frase_seconds_count[$__range])))` | Quantas perguntas tiveram a primeira frase medida. |
+| Erros da IA no período | `round(sum(increase(simulacao_ia_erros_total[$__range])))` | Chamadas à IA que falharam. |
+| Latência da primeira frase (p50 e p95) | `histogram_quantile(0.50 \| 0.95, sum by (le) (rate(simulacao_primeira_frase_seconds_bucket[$__rate_interval])))` | **Latência** ao longo do tempo, com a linha tracejada vermelha na meta de 3 s. |
+| Erros da IA por minuto | `sum by (operacao, motivo) (rate(simulacao_ia_erros_total[5m])) * 60`, só com as combinações que tiveram erro no período | **Erros**: taxa em erros por minuto, média móvel de 5 min, empilhada por operação e motivo. Uma janela curta faria um único erro aparecer como pico de vários por minuto. |
+| Respostas por minuto (tráfego) | `sum(rate(simulacao_primeira_frase_seconds_count[$__rate_interval])) * 60` | **Tráfego** da conversa. |
+
+Os quantis são estimados pelo histograma, então ficam entre dois limites dos buckets (por exemplo, entre 2,5 s e 3 s). O `$__range` dos quatro números do topo segue o período escolhido no canto do dashboard.
+
+**Onde fica:**
+
+- a fonte de dados, em `infra/grafana/provisioning/datasources/prometheus.yml`, com o uid fixo `prometheus`, que o dashboard referencia;
+- o dashboard, em `infra/grafana/provisioning/dashboards/conversa.json`, carregado pelo `dashboards.yml` da mesma pasta.
+
+O dashboard é só de leitura na interface. Para mudar um painel, edite o JSON e reinicie o Grafana (`docker compose restart grafana`). O `DashboardDoGrafanaTest` confere que o JSON abre, que todo painel usa a fonte provisionada e que as consultas só usam métricas que a aplicação publica, então renomear o Timer ou o Counter no código quebra o teste antes de quebrar o dashboard.
+
+**Escopo:** o Grafana roda só no ambiente local. Na VM, o Prometheus de cada ambiente continua acessível pelo túnel SSH da seção 6.
+
+**Gerar tráfego de teste**, sem chave da OpenAI e sem custo, com os scripts de `scripts/observabilidade/`:
+
+```
+python3 scripts/observabilidade/provedor-falso.py &          # provedor compatível com a OpenAI na porta 8099
+docker compose -f docker-compose.yml -f scripts/observabilidade/compose-provedor-falso.yml up -d app
+python3 scripts/observabilidade/trafego-de-aula.py 3 35      # 3 aulas em paralelo, 35 perguntas cada
+docker compose up -d app                                     # volta a aplicação ao provedor de verdade
+```
+
+O gerador entra como a professora de exemplo, abre as aulas nas turmas livres e faz as perguntas pela mesma rota da tela de projeção, de 8 a 25 s entre uma e outra; na falha, tenta de novo como o botão da tela. O provedor falso sorteia quando chega a primeira palavra (70% entre 0,4 e 1,8 s, 22% entre 1,8 e 2,8 s e 8% entre 3 e 5 s) e falha 5% das gerações. **Os números do dashboard medem de verdade o caminho da aplicação, mas o tempo do provedor é o sorteado**: servem para mostrar o dashboard funcionando, não para dizer se a OpenAI cumpre o RNF-03.
+
+**Prints com dados reais**, em `docs/ies/grafana/`, de 3 aulas com 35 perguntas cada (105 respostas, 03/12/2026, das 18:17 às 18:31):
+
+| Print | O que mostra |
+| --- | --- |
+| [Visão geral](grafana/1-visao-geral.jpg) | O dashboard inteiro no período das aulas. |
+| [Latência](grafana/2-latencia-e-meta.jpg) | Os números do topo e o p50 e o p95 com a linha da meta de 3 s. |
+| [Erros e tráfego](grafana/3-erros-e-trafego.jpg) | A taxa de erros da IA (só `fala · provedor`, as falhas sorteadas) e as respostas por minuto. |
+
+Leitura: 88% das primeiras frases chegaram em até 3 s, com p95 de 4 s, abaixo da meta de 95%, como esperado com os 8% de atrasos longos que o provedor falso sorteia. Os 7 erros da IA foram falhas sorteadas do provedor; todas as perguntas foram respondidas no "tentar de novo".

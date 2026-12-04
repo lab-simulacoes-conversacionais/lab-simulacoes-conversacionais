@@ -1,0 +1,13 @@
+# Dashboards carregados de arquivo (issue #121). O JSON fica nesta mesma pasta; mudanças feitas pela interface não
+# são gravadas: para mudar um painel, edite o JSON e reinicie o Grafana.
+apiVersion: 1
+
+providers:
+  - name: laboratorio
+    folder: Laboratório
+    type: file
+    disableDeletion: true
+    allowUiUpdates: false
+    options:
+      path: /etc/grafana/provisioning/dashboards
+      foldersFromFilesStructure: false
