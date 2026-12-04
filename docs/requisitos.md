@@ -31,7 +31,7 @@ A proposta não é substituir o professor nem a aula expositiva. A simulação �
 
 A POC testa a hipótese de que **simulações conversacionais aumentam o engajamento e a compreensão conceitual** em relação à aula apenas expositiva. Por isso o sistema registra, de forma agregada e sem identificar estudantes, o engajamento observado, o desempenho em avaliações conceituais e a taxa de erros factuais. O desenho segue as orientações do documento **"Inteligência Artificial na Educação Básica"** (MEC, 2026), da LGPD e do ECA Digital.
 
-Esta é a **versão 3.0** do documento. Ela registra as decisões tomadas pelo grupo durante a implementação (seção 2.1), a situação de cada requisito na `main` (seção 7.3), o RNF-03 medido e os requisitos de implantação e observabilidade acrescentados (RNF-17 a RNF-19, seção 6), sem renumerar nem reescrever os requisitos da versão 2.0. A versão 3.1 acrescenta a RN-38 (seção 5.2). As mudanças estão na seção 9.1.
+Esta é a **versão 3.1** do documento. A versão 3.0 registrou as decisões tomadas pelo grupo durante a implementação (seção 2.1), a situação de cada requisito na `main` (seção 7.3), o RNF-03 medido e os requisitos de implantação e observabilidade acrescentados (RNF-17 a RNF-19, seção 6), sem renumerar nem reescrever os requisitos da versão 2.0. A versão 3.1 acrescenta a RN-38 (seção 5.2). As mudanças estão na seção 9.1.
 
 A **versão 2.0** reescreveu a versão 1.0 incorporando as decisões tomadas com o professor Jacson Rodrigues e o PO Israel Elias Trindade (seção 2), acrescentou as regras de negócio (seção 5) e organizou o desenvolvimento em quatro entregas semanais dentro do prazo de um mês (seção 7).
 
