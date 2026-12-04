@@ -155,7 +155,7 @@ input:disabled, select:disabled, textarea:disabled { background: #f4f6fb; color:
 /* Em Sessões recentes, a não encerrada leva de volta à projeção, ao lado da revisão da conversa. */
 .sessao-recente-acoes { display: flex; flex-wrap: wrap; gap: 10px; }
 .scenario-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: var(--gap); margin-top: 20px; }
-/* Duas colunas para as áreas com quatro atalhos (professor e administrador); numa tela estreita, uma só. */
+/* Duas colunas nas áreas da página inicial (professor, curador e administrador); numa tela estreita, uma só. */
 .scenario-grid-duas { grid-template-columns: repeat(auto-fill, minmax(min(100%, max(300px, calc((100% - var(--gap)) / 2))), 1fr)); }
 .card { border: 1px solid var(--line); border-radius: var(--radius); background: white; padding: clamp(20px, 1.8vw, 26px); box-shadow: var(--shadow-sm); }
 .scenario-grid .card { position: relative; overflow: hidden; display: flex; flex-direction: column; transition: transform var(--medio) var(--ease), box-shadow var(--medio) var(--ease), border-color var(--medio) var(--ease); }
