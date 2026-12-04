@@ -90,10 +90,8 @@ class TriagemPelaTelaTest {
         assertThat(pagina.statusCode()).isEqualTo(200);
         String corpo = pagina.body();
         assertThat(corpo)
-                .contains("Fila do Curador")
-                .containsPattern("<a href=\"/curadoria\"[^>]*>Cenários")
-                .containsPattern("<a href=\"/curadoria/sinalizacoes\" aria-current=\"page\" class=\"active\">Sinalizações\\s*<span>2</span>")
-                .contains("hx-get=\"/curadoria/contagem\"")
+                .contains("<h1>Sinalizações</h1>")
+                .doesNotContain("Filas da curadoria")
                 .contains("Prazo de tratamento: 2 dias úteis")
                 .contains("<strong>1</strong> atrasada")
                 .contains("O voo do 14-bis").contains("Erro histórico")
@@ -199,18 +197,14 @@ class TriagemPelaTelaTest {
     // Abas, perfis e o destaque para o administrador
     // ---------------------------------------------------------------------------------------------
 
-    /** Cada fila é de um módulo: a aba da outra vem pelo HTMX, com o número dela. */
+    /** As duas filas são telas separadas, cada uma aberta pelo seu card da página inicial, sem abas entre elas. */
     @Test
-    void abasMostramONumeroDaOutraFila() throws Exception {
-        pendente(Instant.now().minus(Duration.ofHours(1)), "LEVE", "Uma.");
-        pendente(Instant.now().minus(Duration.ofHours(1)), "LEVE", "Outra.");
-
+    void filasSaoTelasSeparadasSemAbas() throws Exception {
         assertThat(curadora.get("/curadoria").body())
-                .containsPattern("<a href=\"/curadoria\" aria-current=\"page\" class=\"active\">Cenários")
-                .contains("hx-get=\"/curadoria/sinalizacoes/contagem\"")
+                .contains("<h1>Fila do Curador</h1>")
+                .doesNotContain("Filas da curadoria")
                 .contains("href=\"/auditoria/log\"");
-        assertThat(curadora.get(CAMINHO + "/contagem").body().strip()).isEqualTo("<span>2</span>");
-        assertThat(curadora.get("/curadoria/contagem").body().strip()).matches("<span>\\d+\\+?</span>");
+        assertThat(curadora.get("/").body()).contains("href=\"/curadoria\"", "href=\"/curadoria/sinalizacoes\"");
     }
 
     @Test

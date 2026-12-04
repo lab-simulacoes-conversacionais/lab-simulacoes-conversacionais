@@ -125,7 +125,7 @@ Flyway é dono do esquema; o Hibernate só valida. Ficam em `src/main/resources/
 
 - [Requisitos](requisitos.md) e [Stack](stack.md)
 - [Hospedagem](operacao/hospedagem.md) e [Roteiro de reversão](operacao/reversao.md)
-- [Leitura de código](ies/leitura-de-codigo.md) e [Observabilidade](ies/observabilidade.md)
+- [Leitura de código](ies/leitura-de-codigo.md), [Observabilidade](ies/observabilidade.md) e [Análise estática antes e depois das refatorações](ies/analise-estatica.md)
 
 ## Créditos dos dados da BNCC
 

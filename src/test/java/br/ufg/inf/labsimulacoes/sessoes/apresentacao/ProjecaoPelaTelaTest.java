@@ -446,6 +446,22 @@ class ProjecaoPelaTelaTest {
                 .isEqualTo(2);
     }
 
+    /** RF-29, RN-10: quem sai da projeção acha a sessão não encerrada em Sessões recentes e volta para encerrá-la. */
+    @Test
+    void sessoesRecentesLevamDeVoltaASessaoNaoEncerrada() throws Exception {
+        long sessao = iniciar();
+        String volta = "href=\"/sessoes/" + sessao + "\"";
+
+        assertThat(professora.get("/sessoes/revisao").body()).contains("Não encerrada", "Voltar e encerrar", volta);
+        assertThat(professora.get("/").body()).doesNotContain("Voltar e encerrar");
+        // Só a do próprio professor aparece.
+        assertThat(logado(Perfil.PROFESSOR).get("/sessoes/revisao").body()).doesNotContain(volta);
+
+        professora.postHtmx("/sessoes/" + sessao + "/encerrar", "nota=4");
+
+        assertThat(professora.get("/sessoes/revisao").body()).doesNotContain("Voltar e encerrar");
+    }
+
     @Test
     void encerrarLevaAoResumo() throws Exception {
         long sessao = iniciar();

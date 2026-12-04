@@ -67,7 +67,7 @@
           </div>
           <button class="btn btn-secondary" type="submit">Comparar</button>
         </form>
-        <p class="field-error" role="alert" th:if="${avisoDaComparacao}" th:text="${avisoDaComparacao}">aviso</p>
+        <p class="field-error" role="alert" data-aviso-flutuante th:if="${avisoDaComparacao}" th:text="${avisoDaComparacao}">aviso</p>
         <div th:replace="~{cenarios/fragmentos :: comparacao(${comparacao})}"></div>
       </th:block>
     </div>

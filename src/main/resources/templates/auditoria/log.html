@@ -28,15 +28,6 @@
     <p th:replace="~{fragmentos/base :: triagemAtrasada}"></p>
   </th:block>
 
-  <!-- No administrador, o título da página é o da administração, e a aba ganha o seu. -->
-  <div class="admin-section-head" th:if="${administrador}">
-    <div>
-      <h2>Log de auditoria</h2>
-      <p>Registro somente leitura das ações administrativas e pedagógicas.</p>
-    </div>
-    <span class="badge badge-neutral">Somente leitura</span>
-  </div>
-
   <form class="card filter-card log-filtros" method="get" th:action="@{/auditoria/log}" role="search" aria-label="Filtrar o log">
     <div>
       <label for="de">De</label>

@@ -97,10 +97,12 @@ class EditorDeCenarioTest {
     }
 
     @Test
-    void inicioDoProfessorLevaAoEditorEAosSeusCenarios() throws Exception {
-        var corpo = logado(novoUsuario(Perfil.PROFESSOR)).get("/").body();
+    void inicioDoProfessorLevaAosSeusCenariosDeOndeSeCriaUmNovo() throws Exception {
+        var professora = logado(novoUsuario(Perfil.PROFESSOR));
 
-        assertThat(corpo).contains("href=\"/cenarios/novo\"").contains("href=\"/cenarios\"");
+        // Um card só na página inicial; o "Criar cenário" fica dentro de Meus cenários.
+        assertThat(professora.get("/").body()).contains("href=\"/cenarios\"").doesNotContain("href=\"/cenarios/novo\"");
+        assertThat(professora.get("/cenarios").body()).contains("href=\"/cenarios/novo\"");
     }
 
     // ---------------------------------------------------------------------------------------------

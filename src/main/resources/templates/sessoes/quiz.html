@@ -43,7 +43,10 @@
     </div>
 
     <!-- RN-14: o quiz é do cenário simulado por IA; a aula expositiva (RF-30) não teve personagem. -->
-    <div class="ai-footer" th:unless="${quiz.controle}">Personagem simulado por Inteligência Artificial · pode conter erros</div>
+    <div class="ai-banner ai-footer" role="note" th:unless="${quiz.controle}">
+      <svg th:replace="~{fragmentos/base :: iconeIa}"></svg>
+      <span>Personagem simulado por Inteligência Artificial · pode conter erros</span>
+    </div>
   </section>
 
   <aside class="quiz-panel">

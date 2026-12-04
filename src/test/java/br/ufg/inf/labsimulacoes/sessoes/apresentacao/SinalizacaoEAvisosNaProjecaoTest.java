@@ -242,23 +242,23 @@ class SinalizacaoEAvisosNaProjecaoTest {
     }
 
     // ---------------------------------------------------------------------------------------------
-    // Avisos só no painel do professor
+    // Avisos ao professor em cards, fora do painel e da conversa
     // ---------------------------------------------------------------------------------------------
 
     /**
-     * A área de avisos das recusas e da falha fica no painel, que o professor oculta ao projetar, e
-     * sobrevive às atualizações do painel. A conversa projetada não tem avisos ao professor.
+     * A área de avisos das recusas e da falha fica fora do painel, para os cards aparecerem mesmo com ele
+     * oculto, e fora da conversa projetada, que só tem avisos neutros. As atualizações do painel não a trocam.
      */
     @Test
-    void areaDeAvisosFicaNoPainelEForaDaAreaProjetada() throws Exception {
+    void areaDeAvisosFicaForaDoPainelEDaConversa() throws Exception {
         long sessao = iniciar();
 
         var corpo = professora.get("/sessoes/" + sessao).body();
 
-        assertThat(painelDe(corpo)).contains("id=\"aviso-da-sessao\"").contains("hx-preserve");
+        assertThat(corpo).contains("id=\"aviso-da-sessao\" class=\"cards-de-aviso\"");
+        assertThat(painelDe(corpo)).doesNotContain("aviso-da-sessao");
         assertThat(areaProjetadaDe(corpo)).doesNotContain("aviso-da-sessao");
-        assertThat(professora.get("/sessoes/" + sessao + "/painel").body())
-                .contains("id=\"aviso-da-sessao\"").contains("hx-preserve");
+        assertThat(professora.get("/sessoes/" + sessao + "/painel").body()).doesNotContain("aviso-da-sessao");
     }
 
     /** Os avisos neutros que a tela põe na conversa projetada não falam do motivo técnico. */

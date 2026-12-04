@@ -25,8 +25,8 @@
   </div>
   <div th:replace="~{sessoes/conversa :: resposta(${sessaoId})}"></div>
   <!--
-    RN-18, #43: a sugestão do quiz é ao professor, então vai para o painel, fora da área projetada. Entra no
-    começo da área sem apagar o resto, como os outros avisos (projecao.js).
+    RN-18, #43: a sugestão do quiz é ao professor, então vai para os cards de aviso, fora da conversa
+    projetada. Entra no começo da área sem apagar o resto, como os outros avisos (projecao.js).
   -->
   <div id="aviso-da-sessao" hx-swap-oob="afterbegin" th:if="${recebida.perguntasRestantes() == 0}"><p
       class="aviso aviso-quiz" role="status">Esta foi a última pergunta da sessão. Ao fim da resposta, que tal passar ao quiz?</p></div>
@@ -37,7 +37,8 @@
   abre com uma pergunta ainda sem resposta, e pelo "Tentar de novo" depois de uma falha, que troca esta
   resposta por outra igual, sem recarregar a página (RF-20, RNF-04). O data-reabrir é o endereço dela.
 -->
-<div th:fragment="resposta(sessaoId)" class="mensagem mensagem-ia" hx-ext="sse" sse-close="fim"
+<!--/* "respondendo": reticências animadas depois do texto enquanto o canal está aberto (projecao.js tira no fim). */-->
+<div th:fragment="resposta(sessaoId)" class="mensagem mensagem-ia respondendo" aria-busy="true" hx-ext="sse" sse-close="fim"
      th:attr="sse-connect=@{/sessoes/{id}/resposta(id=${sessaoId})},data-reabrir=@{/sessoes/{id}/resposta-pendente(id=${sessaoId})}">
   <span class="mensagem-autoria">Personagem</span>
   <p class="mensagem-texto" sse-swap="trecho" hx-swap="beforeend"></p>

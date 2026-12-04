@@ -72,7 +72,7 @@ class ConsumoPelaTelaTest {
                 .andExpect(content().string(containsString("Custo diário máximo")))
                 .andExpect(content().string(containsString("US$ 5,00")))
                 .andExpect(content().string(containsString("sem custo informado")))
-                .andExpect(content().string(containsString("href=\"/admin/consumo\" aria-current=\"page\"")));
+                .andExpect(content().string(containsString("<h1>Consumo da IA</h1>")));
     }
 
     /** "Custo por sessão consultável": o administrador busca a sessão pelo id. */
