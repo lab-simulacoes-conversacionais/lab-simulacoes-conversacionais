@@ -1,6 +1,6 @@
 # Visão geral técnica
 
-Resumo da arquitetura e das regras do sistema. Para rodar, veja o [README](../README.md). Os requisitos completos estão em [requisitos.md](requisitos.md) e as decisões de stack em [stack.md](stack.md).
+Resumo da arquitetura e das regras do sistema. Para rodar, veja o [README](https://github.com/lab-simulacoes-conversacionais/lab-simulacoes-conversacionais#readme). Os requisitos completos estão em [requisitos.md](requisitos.md) e as decisões de stack em [stack.md](stack.md).
 
 ## Arquitetura
 
