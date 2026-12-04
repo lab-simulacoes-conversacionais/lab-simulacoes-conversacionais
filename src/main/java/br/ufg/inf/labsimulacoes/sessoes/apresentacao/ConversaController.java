@@ -1,5 +1,6 @@
 package br.ufg.inf.labsimulacoes.sessoes.apresentacao;
 
+import br.ufg.inf.labsimulacoes.cenarios.CotaDePerguntasEsgotada;
 import br.ufg.inf.labsimulacoes.ia.FalhaNoProvedorDeIa;
 import br.ufg.inf.labsimulacoes.ia.PedidoDeFala;
 import br.ufg.inf.labsimulacoes.ia.TextoComDadoPessoal;
@@ -292,6 +293,12 @@ class ConversaController {
     ModelAndView limiteAtingido(HttpServletResponse resposta) {
         return aviso(resposta, HttpStatus.CONFLICT,
                 "A turma já fez todas as perguntas desta sessão. Que tal passar ao quiz?");
+    }
+
+    /** RN-38: o professor já fez todas as perguntas da hora; o aviso diz quando ele pode voltar. */
+    @ExceptionHandler(CotaDePerguntasEsgotada.class)
+    ModelAndView cotaEsgotada(CotaDePerguntasEsgotada erro, HttpServletResponse resposta) {
+        return aviso(resposta, HttpStatus.CONFLICT, erro.getMessage());
     }
 
     /**

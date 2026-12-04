@@ -1,6 +1,7 @@
 package br.ufg.inf.labsimulacoes.sessoes.aplicacao;
 
 import br.ufg.inf.labsimulacoes.cenarios.CenariosAprovados;
+import br.ufg.inf.labsimulacoes.cenarios.CotaDePerguntas;
 import br.ufg.inf.labsimulacoes.cenarios.VersaoAprovada;
 import br.ufg.inf.labsimulacoes.eventos.ConteudoBloqueado;
 import br.ufg.inf.labsimulacoes.ia.AdaptadorDeIa;
@@ -83,6 +84,7 @@ public class ConversaDaSessao {
     private final EtapasDaConversa etapas;
     private final BloqueioDeDadosPessoais dadosPessoais;
     private final LimiteDeTempo limiteDeTempo;
+    private final CotaDePerguntas cota;
 
     /**
      * Sessões em que o personagem está respondendo agora, com a marca de quem responde, para uma
@@ -102,7 +104,8 @@ public class ConversaDaSessao {
             ApplicationEventPublisher eventos,
             EtapasDaConversa etapas,
             BloqueioDeDadosPessoais dadosPessoais,
-            LimiteDeTempo limiteDeTempo) {
+            LimiteDeTempo limiteDeTempo,
+            CotaDePerguntas cota) {
         this.sessoes = sessoes;
         this.estados = estados;
         this.leitura = leitura;
@@ -114,6 +117,7 @@ public class ConversaDaSessao {
         this.etapas = etapas;
         this.dadosPessoais = dadosPessoais;
         this.limiteDeTempo = limiteDeTempo;
+        this.cota = cota;
     }
 
     /**
@@ -143,6 +147,9 @@ public class ConversaDaSessao {
      * @throws br.ufg.inf.labsimulacoes.ia.FalhaNoProvedorDeIa se a moderação falhar; nada é gravado
      * @throws br.ufg.inf.labsimulacoes.sessoes.dominio.LimiteDePerguntasAtingido se a turma já fez todas
      *     as perguntas (RN-18)
+     * @throws br.ufg.inf.labsimulacoes.cenarios.CotaDePerguntasEsgotada se o professor já fez todas as
+     *     perguntas ao personagem da hora, somando as do teste de cenários (RN-38); nada é gravado e a
+     *     sessão continua em andamento
      * @throws br.ufg.inf.labsimulacoes.sessoes.dominio.SessaoSemConversa se a sessão for de controle (RF-30);
      *     nada foi enviado ao provedor
      * @throws br.ufg.inf.labsimulacoes.sessoes.dominio.SessaoForaDoEstado se a sessão estiver pausada
@@ -219,6 +226,9 @@ public class ConversaDaSessao {
             return new GravacaoDaPergunta(null, true);
         }
         sessao.aceitarPergunta(antes);
+        // RN-38: conta depois do limite da sessão e só a pergunta aceita, como o RN-18. Se a cota recusar,
+        // a transação desfaz tudo e a sessão continua como estava.
+        cota.consumir(sessao.professorId());
         var pergunta = new MensagemExibida(MensagemExibida.Autoria.TURMA, texto, agora);
         sessoes.registrarMensagem(sessaoId, pergunta, null);
         EstadoDaSessao depois = antes.registrarMensagem(pergunta);
