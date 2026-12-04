@@ -1,7 +1,8 @@
 # Gera tráfego de aula para o dashboard do Grafana (issue #121). Abre aulas de simulação em paralelo e manda as
 # perguntas pela mesma rota da tela de projeção (POST /sessoes/{id}/perguntas e o canal SSE /resposta), com o
 # intervalo de uma turma de verdade (8 a 25 s). Na falha, tenta de novo como o botão da tela, e encerra cada aula no
-# fim. Só usa a biblioteca padrão do Python.
+# fim, mesmo depois de um erro de rede, para a turma não ficar presa com uma aula em andamento (RN-10). Só usa a
+# biblioteca padrão do Python.
 #
 # Uso, com o compose local e o provedor-falso.py rodando (veja docs/ies/observabilidade.md, seção 7):
 #   python3 scripts/observabilidade/trafego-de-aula.py [aulas] [perguntas por aula]      (padrão: 3 aulas, 35)
@@ -25,13 +26,19 @@ PERGUNTAS = ["Como foi o primeiro voo?", "Você teve medo de cair?", "Por que o 
 FIM_DA_RESPOSTA = ("fim", "falha", "bloqueio", "dado-pessoal")
 
 
+class Falha(Exception):
+    """Um problema que impede o roteiro de seguir, com a mensagem para quem rodou."""
+
+
 class SemRedirecionar(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, *args, **kwargs):
         return None
 
 
-def token(html):
+def token(html, caminho):
     m = re.search(r'name="_csrf"[^>]*value="([^"]+)"', html) or re.search(r'X-CSRF-TOKEN&quot;:\s*&quot;([^&]+)', html)
+    if m is None:
+        raise Falha(f"Não achei o token CSRF em {caminho}: a tela mudou ou a sessão do login caiu.")
     return m.group(1)
 
 
@@ -41,8 +48,10 @@ class Professora:
         self.seguindo = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
         self.parado = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar), SemRedirecionar)
         html = self.pagina("/login")
-        if "/login" in self.postar("/login", {"email": EMAIL, "senha": SENHA, "_csrf": token(html)}):
-            sys.exit(f"Não entrou como {EMAIL}: confira LAB_EMAIL e LAB_SENHA.")
+        destino = self.postar("/login", {"email": EMAIL, "senha": SENHA, "_csrf": token(html, "/login")})
+        # O login que deu certo sempre redireciona; sem redirecionamento, ou de volta ao /login, não entrou.
+        if not destino or "/login" in destino:
+            raise Falha(f"Não entrou como {EMAIL}: confira LAB_EMAIL e LAB_SENHA.")
 
     def pagina(self, caminho):
         return self.seguindo.open(BASE + caminho).read().decode("utf-8")
@@ -79,26 +88,42 @@ def abrir_aula(professora, turmas, trava):
             turma, cenario = turmas.pop(0)
         html = professora.pagina("/sessoes/nova")
         destino = professora.postar("/sessoes", {"turma": turma, "cenario": cenario, "tipo": "SIMULACAO",
-                                                  "_csrf": token(html)})
+                                                  "_csrf": token(html, "/sessoes/nova")})
         m = re.search(r"/sessoes/(\d+)$", destino)
         if m:
             return m.group(1)
 
 
 def aula(numero, turmas, trava, resultados):
-    professora = Professora()
-    sessao = abrir_aula(professora, turmas, trava)
+    try:
+        professora = Professora()
+        sessao = abrir_aula(professora, turmas, trava)
+    except (Falha, OSError) as e:
+        print(f"aula {numero}: não abriu ({e})", flush=True)
+        return
     if sessao is None:
         print(f"aula {numero}: nenhuma turma livre", flush=True)
         return
-    csrf = token(professora.pagina(f"/sessoes/{sessao}"))
+    csrf = None
+    try:
+        csrf = token(professora.pagina(f"/sessoes/{sessao}"), f"/sessoes/{sessao}")
+        perguntar(professora, sessao, csrf, resultados)
+    except (Falha, OSError) as e:
+        # OSError cobre o HTTPError, o URLError, a conexão recusada ou derrubada e o timeout do canal.
+        print(f"sessão {sessao}: parou por erro ({e})", flush=True)
+        resultados.append("erro")
+    finally:
+        encerrar(professora, sessao, csrf)
+
+
+def perguntar(professora, sessao, csrf, resultados):
     for i in range(PERGUNTAS_POR_AULA):
         try:
             professora.htmx(f"/sessoes/{sessao}/perguntas", {"texto": random.choice(PERGUNTAS)}, csrf)
         except urllib.error.HTTPError as e:
             print(f"sessão {sessao}: pergunta recusada ({e.code})", flush=True)
             resultados.append("recusada")
-            break
+            return
         fim = professora.ouvir(sessao)
         for _ in range(3):
             if fim != "falha":
@@ -109,14 +134,25 @@ def aula(numero, turmas, trava, resultados):
         resultados.append(fim)
         print(f"sessão {sessao}, pergunta {i + 1}: {fim}", flush=True)
         time.sleep(random.uniform(8, 25))
+
+
+def encerrar(professora, sessao, csrf):
+    """Encerra a aula; com a aplicação fora do ar, avisa para encerrar à mão."""
     try:
+        if csrf is None:
+            csrf = token(professora.pagina(f"/sessoes/{sessao}"), f"/sessoes/{sessao}")
         professora.htmx(f"/sessoes/{sessao}/encerrar", {"semRegistro": "true"}, csrf)
-    except urllib.error.HTTPError as e:
-        print(f"sessão {sessao}: não encerrou ({e.code})", flush=True)
+    except (Falha, OSError) as e:
+        print(f"sessão {sessao}: não encerrou ({e}); encerre pela tela", flush=True)
 
 
 def main():
-    html = Professora().pagina("/sessoes/nova")
+    try:
+        html = Professora().pagina("/sessoes/nova")
+    except Falha as e:
+        sys.exit(str(e))
+    except OSError as e:
+        sys.exit(f"Não alcancei {BASE}: a aplicação está no ar? ({e})")
     turmas = re.findall(r'name="turma"[^>]*value="(\d+)"', html)
     cenarios = re.findall(r'name="cenario"[^>]*value="(\d+)"', html)
     if not turmas or not cenarios:

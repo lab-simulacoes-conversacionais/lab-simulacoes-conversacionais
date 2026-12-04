@@ -3,6 +3,7 @@ package br.ufg.inf.labsimulacoes.ia.aplicacao;
 import br.ufg.inf.labsimulacoes.ia.AdaptadorDeIa;
 import br.ufg.inf.labsimulacoes.ia.FalhaNoProvedorDeIa;
 import br.ufg.inf.labsimulacoes.ia.FinalidadeDoConsumo;
+import br.ufg.inf.labsimulacoes.ia.MetricasDaIa;
 import br.ufg.inf.labsimulacoes.ia.PedidoDeFala;
 import br.ufg.inf.labsimulacoes.ia.PedidoDeQuiz;
 import br.ufg.inf.labsimulacoes.ia.PedidoDeSugestao;
@@ -80,7 +81,7 @@ public class ChamadasAoProvedor implements AdaptadorDeIa {
     public static final String TIPO = "tipo";
     public static final String MOTIVO = "motivo";
 
-    public static final String ERROS = "simulacao.ia.erros";
+    public static final String ERROS = MetricasDaIa.ERROS;
     public static final String OPERACAO = "operacao";
     static final String OPERACAO_FALA = "fala";
     static final String OPERACAO_MODERACAO = "moderacao";

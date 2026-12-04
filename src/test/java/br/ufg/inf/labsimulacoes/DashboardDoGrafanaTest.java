@@ -2,8 +2,8 @@ package br.ufg.inf.labsimulacoes;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import br.ufg.inf.labsimulacoes.ia.aplicacao.ChamadasAoProvedor;
-import br.ufg.inf.labsimulacoes.sessoes.aplicacao.PrimeiraFraseNaTela;
+import br.ufg.inf.labsimulacoes.ia.MetricasDaIa;
+import br.ufg.inf.labsimulacoes.sessoes.MetricasDasSessoes;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
@@ -52,8 +52,8 @@ class DashboardDoGrafanaTest {
 
     @Test
     void consultasUsamSoAsMetricasQueAAplicacaoPublica() {
-        String primeiraFrase = prometheus(PrimeiraFraseNaTela.METRICA) + "_seconds";
-        String erros = prometheus(ChamadasAoProvedor.ERROS) + "_total";
+        String primeiraFrase = prometheus(MetricasDasSessoes.PRIMEIRA_FRASE) + "_seconds";
+        String erros = prometheus(MetricasDaIa.ERROS) + "_total";
         Set<String> publicadas = Set.of(primeiraFrase + "_bucket", primeiraFrase + "_count", erros);
 
         Set<String> usadas = new TreeSet<>();
@@ -87,7 +87,7 @@ class DashboardDoGrafanaTest {
     void temErrosDaIaERespostasPorMinutoEAFracaoDentroDaMeta() {
         assertThat(painel("Erros da IA por minuto").at("/targets/0/expr").asText()).contains("rate(", "[5m]", "* 60");
         assertThat(painel("Respostas por minuto (tráfego)").at("/targets/0/expr").asText()).contains("* 60");
-        // O bucket de 3 s do RNF-03 (PrimeiraFraseNaTela.LIMITES), como o Prometheus o escreve.
+        // O bucket de 3 s do RNF-03 (os limites do Timer no módulo sessoes), como o Prometheus o escreve.
         assertThat(painel("Primeiras frases em até 3 s").at("/targets/0/expr").asText()).contains("le=\"3.0\"");
     }
 

@@ -47,7 +47,7 @@
             "uid": "prometheus"
           },
           "refId": "A",
-          "expr": "sum(increase(simulacao_primeira_frase_seconds_bucket{le=\"3.0\"}[$__range])) / sum(increase(simulacao_primeira_frase_seconds_count[$__range]))",
+          "expr": "sum(increase(simulacao_primeira_frase_seconds_bucket{le=\"3.0\"}[$__range])) / (sum(increase(simulacao_primeira_frase_seconds_count[$__range])) > 0)",
           "legendFormat": "",
           "range": false,
           "instant": true
@@ -96,7 +96,7 @@
       "id": 2,
       "type": "stat",
       "title": "p95 da primeira frase",
-      "description": "95º percentil do tempo até a primeira frase no período, estimado pelo histograma. Vermelho acima da meta de 3 s.",
+      "description": "95º percentil do tempo até a primeira frase no período, estimado pelo histograma. Vermelho acima da meta de 3 s; exatamente 3 s ainda cumpre a meta.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -114,7 +114,7 @@
             "uid": "prometheus"
           },
           "refId": "A",
-          "expr": "histogram_quantile(0.95, sum by (le) (increase(simulacao_primeira_frase_seconds_bucket[$__range])))",
+          "expr": "histogram_quantile(0.95, sum by (le) (increase(simulacao_primeira_frase_seconds_bucket[$__range]))) and sum(increase(simulacao_primeira_frase_seconds_count[$__range])) > 0",
           "legendFormat": "",
           "range": false,
           "instant": true
@@ -135,7 +135,7 @@
               },
               {
                 "color": "red",
-                "value": 3
+                "value": 3.001
               }
             ]
           },

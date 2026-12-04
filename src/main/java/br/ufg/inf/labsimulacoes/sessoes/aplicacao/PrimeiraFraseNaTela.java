@@ -1,6 +1,7 @@
 package br.ufg.inf.labsimulacoes.sessoes.aplicacao;
 
 import br.ufg.inf.labsimulacoes.eventos.SessaoEncerrada;
+import br.ufg.inf.labsimulacoes.sessoes.MetricasDasSessoes;
 import io.micrometer.core.instrument.Clock;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
@@ -34,7 +35,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class PrimeiraFraseNaTela {
 
-    public static final String METRICA = "simulacao.primeira.frase";
+    public static final String METRICA = MetricasDasSessoes.PRIMEIRA_FRASE;
 
     /** Os limites do histograma, de 0,5 s a 10 s, com o de 3 s do RNF-03. */
     static final Duration[] LIMITES = {
