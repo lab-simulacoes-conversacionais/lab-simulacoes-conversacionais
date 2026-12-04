@@ -35,13 +35,13 @@ flowchart LR
 
 | Peça | Onde está | O que faz |
 | --- | --- | --- |
-| Caddy | [infra/docker-compose.borda.yml](../../infra/docker-compose.borda.yml), [infra/Caddyfile](../../infra/Caddyfile) | Gera os certificados da Let's Encrypt, redireciona HTTP para HTTPS, envia HSTS e bloqueia `/actuator/*`, menos `/actuator/health`, que leva até a porta de gerenciamento (8081). |
-| Stack de um ambiente | [infra/docker-compose.yml](../../infra/docker-compose.yml) | Aplicação, PostgreSQL, Redis e Prometheus. Só a interface do Prometheus publica porta, e só em `127.0.0.1` da VM. |
-| Prometheus | [infra/prometheus/prometheus.yml](../../infra/prometheus/prometheus.yml) | Lê as métricas da aplicação pela porta de gerenciamento, a cada 15 s ([observabilidade](../ies/observabilidade.md)). |
-| Scripts | [scripts/](../../scripts/) | Deploy, reversão, backup e restauração. Rodam na VM. |
-| Provisionamento | [infra/provision.sh](../../infra/provision.sh) | Prepara uma VM do zero e pode rodar de novo a qualquer momento. |
-| Pipeline | [.github/workflows/](../../.github/workflows/) | Testes, imagem, deploy e reversão. |
-| Políticas da AWS | [infra/aws/](../../infra/aws/) | Permissão do usuário IAM que a pipeline usa para abrir e fechar a 22 no security group. |
+| Caddy | [infra/docker-compose.borda.yml](https://github.com/lab-simulacoes-conversacionais/lab-simulacoes-conversacionais/blob/main/infra/docker-compose.borda.yml), [infra/Caddyfile](https://github.com/lab-simulacoes-conversacionais/lab-simulacoes-conversacionais/blob/main/infra/Caddyfile) | Gera os certificados da Let's Encrypt, redireciona HTTP para HTTPS, envia HSTS e bloqueia `/actuator/*`, menos `/actuator/health`, que leva até a porta de gerenciamento (8081). |
+| Stack de um ambiente | [infra/docker-compose.yml](https://github.com/lab-simulacoes-conversacionais/lab-simulacoes-conversacionais/blob/main/infra/docker-compose.yml) | Aplicação, PostgreSQL, Redis e Prometheus. Só a interface do Prometheus publica porta, e só em `127.0.0.1` da VM. |
+| Prometheus | [infra/prometheus/prometheus.yml](https://github.com/lab-simulacoes-conversacionais/lab-simulacoes-conversacionais/blob/main/infra/prometheus/prometheus.yml) | Lê as métricas da aplicação pela porta de gerenciamento, a cada 15 s ([observabilidade](../ies/observabilidade.md)). |
+| Scripts | [scripts/](https://github.com/lab-simulacoes-conversacionais/lab-simulacoes-conversacionais/tree/main/scripts) | Deploy, reversão, backup e restauração. Rodam na VM. |
+| Provisionamento | [infra/provision.sh](https://github.com/lab-simulacoes-conversacionais/lab-simulacoes-conversacionais/blob/main/infra/provision.sh) | Prepara uma VM do zero e pode rodar de novo a qualquer momento. |
+| Pipeline | [.github/workflows/](https://github.com/lab-simulacoes-conversacionais/lab-simulacoes-conversacionais/tree/main/.github/workflows) | Testes, imagem, deploy e reversão. |
+| Políticas da AWS | [infra/aws/](https://github.com/lab-simulacoes-conversacionais/lab-simulacoes-conversacionais/tree/main/infra/aws) | Permissão do usuário IAM que a pipeline usa para abrir e fechar a 22 no security group. |
 
 ### Portas e redes
 
@@ -94,7 +94,7 @@ O deploy copia `infra/docker-compose.yml`, `scripts/` e `infra/prometheus/` (par
 | Chave do usuário IAM `poc23-deploy`, região e security group da AWS | Secrets dos Environments `homologacao` e `piloto` no GitHub |
 | Token do SonarCloud | Secret do repositório |
 
-O repositório só tem os modelos [infra/.env.example](../../infra/.env.example) e [infra/.env.borda.example](../../infra/.env.borda.example), sem valores reais. Gere as senhas com `openssl rand -hex 24`. Senhas só com letras e números evitam problemas com o `$`, que o Compose interpreta.
+O repositório só tem os modelos [infra/.env.example](https://github.com/lab-simulacoes-conversacionais/lab-simulacoes-conversacionais/blob/main/infra/.env.example) e [infra/.env.borda.example](https://github.com/lab-simulacoes-conversacionais/lab-simulacoes-conversacionais/blob/main/infra/.env.borda.example), sem valores reais. Gere as senhas com `openssl rand -hex 24`. Senhas só com letras e números evitam problemas com o `$`, que o Compose interpreta.
 
 ### O `.env` da instância
 
@@ -142,7 +142,7 @@ Faça no console da AWS, na mesma região do começo ao fim (por exemplo `us-eas
    Confira com `dig +short piloto.3-91-10-20.sslip.io`. Se a Let's Encrypt recusar o certificado por limite de emissões do sslip.io, troque para o nip.io (`piloto.3-91-10-20.nip.io`) ou para um domínio próprio.
 
 5. **Usuário IAM da pipeline** (*IAM*, *Usuários do IAM*, *Criar usuário*), chamado `poc23-deploy`, sem acesso ao console e sem nenhuma política anexada na criação. Depois, abra o usuário:
-   - *Adicionar permissões*, *Criar política em linha*, *JSON*: cole [infra/aws/permissao-deploy.json](../../infra/aws/permissao-deploy.json), trocando `REGIAO`, `ID_DA_CONTA` (número de 12 dígitos no menu da conta, no canto superior direito) e `ID_DO_SG`. Ela só permite abrir e fechar regras nesse security group. Dê o nome `poc23-abrir-ssh`;
+   - *Adicionar permissões*, *Criar política em linha*, *JSON*: cole [infra/aws/permissao-deploy.json](https://github.com/lab-simulacoes-conversacionais/lab-simulacoes-conversacionais/blob/main/infra/aws/permissao-deploy.json), trocando `REGIAO`, `ID_DA_CONTA` (número de 12 dígitos no menu da conta, no canto superior direito) e `ID_DO_SG`. Ela só permite abrir e fechar regras nesse security group. Dê o nome `poc23-abrir-ssh`;
    - *Credenciais de segurança*, *Criar chave de acesso*, caso de uso *Aplicação em execução fora da AWS*. Copie o *ID da chave de acesso* e a *Chave de acesso secreta* direto para os secrets dos Environments (checklist abaixo). A chave secreta só aparece uma vez: não salve em arquivo nem cole em chat.
 
 6. **Provisione** como em [Provisionar uma VM do zero](#provisionar-uma-vm-do-zero), entrando como `ubuntu@ELASTIC_IP`. O `ubuntu` já está no grupo `sudo` e tem a sua chave, como o script exige.
@@ -236,7 +236,7 @@ Estes passos não podem ser feitos pelo repositório. Siga na ordem.
 
 ## Backups
 
-O `poc23-backup@<ambiente>.timer` roda o [scripts/backup-postgres.sh](../../scripts/backup-postgres.sh) todo dia por volta das 3h (horário de Brasília), fora do horário letivo. O deploy no piloto também gera um backup antes de trocar a versão. Para rodar à mão:
+O `poc23-backup@<ambiente>.timer` roda o [scripts/backup-postgres.sh](https://github.com/lab-simulacoes-conversacionais/lab-simulacoes-conversacionais/blob/main/scripts/backup-postgres.sh) todo dia por volta das 3h (horário de Brasília), fora do horário letivo. O deploy no piloto também gera um backup antes de trocar a versão. Para rodar à mão:
 
 ```
 /opt/poc23/piloto/scripts/backup-postgres.sh piloto
@@ -245,7 +245,7 @@ O `poc23-backup@<ambiente>.timer` roda o [scripts/backup-postgres.sh](../../scri
 - **Formato:** `pg_dump -Fc` em `/opt/poc23/<ambiente>/backups/poc23-<ambiente>-<data>-<hora>.dump`. Cada arquivo é conferido com `pg_restore --list` antes de ganhar o nome final.
 - **Retenção:** arquivos mais antigos que `BACKUP_RETENCAO_DIAS` (padrão 14) são apagados a cada backup.
 - **Conferir se está rodando:** `systemctl list-timers 'poc23-*'` e `journalctl -u poc23-backup@piloto`. Uma falha aparece em `systemctl --failed`.
-- **Restaurar:** [scripts/restore-postgres.sh](../../scripts/restore-postgres.sh) `<ambiente> <arquivo>`. O script pede para digitar o nome do ambiente, guarda o estado atual em um backup novo, para a aplicação, recria o banco e restaura. Tudo o que foi gravado depois do backup se perde.
+- **Restaurar:** [scripts/restore-postgres.sh](https://github.com/lab-simulacoes-conversacionais/lab-simulacoes-conversacionais/blob/main/scripts/restore-postgres.sh) `<ambiente> <arquivo>`. O script pede para digitar o nome do ambiente, guarda o estado atual em um backup novo, para a aplicação, recria o banco e restaura. Tudo o que foi gravado depois do backup se perde.
 
 **Os backups contêm as conversas das sessões.** O RN-33 manda excluir as conversas 90 dias depois do fim da POC. A exclusão é feita pela aplicação, uma vez por dia, quando `RETENCAO_FIM_DA_POC` (o último dia da POC, `AAAA-MM-DD`) está definida no `.env` do ambiente; sem ela, nada é apagado. Com a retenção de 14 dias, as cópias que ainda tinham essas conversas expiram no máximo 14 dias depois da exclusão. Não aumente a retenção sem rever esse prazo, e não copie backups para fora da VM sem combinar com o grupo.
 

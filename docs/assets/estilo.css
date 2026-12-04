@@ -1,0 +1,165 @@
+/*
+ * Identidade visual da aplicação (src/main/resources/static/css/app.css) aplicada ao tema Material:
+ * as mesmas cores, a fonte Raleway e o cabeçalho branco com a marca.
+ */
+:root > * {
+  --lab-azul: #1a40ff;
+  --lab-azul-escuro: #0828c7;
+  --lab-amarelo: #ffcc00;
+  --lab-tinta: #1e1e1e;
+  --lab-apagado: #5d6270;
+  --lab-superficie: #eef2ff;
+  --lab-linha: #d8def5;
+
+  --md-primary-fg-color: var(--lab-azul);
+  --md-primary-fg-color--light: #4d6bff;
+  --md-primary-fg-color--dark: var(--lab-azul-escuro);
+  --md-primary-bg-color: #ffffff;
+  --md-accent-fg-color: var(--lab-azul-escuro);
+  --md-accent-fg-color--transparent: rgba(26, 64, 255, .1);
+  --md-default-fg-color: var(--lab-tinta);
+  --md-default-fg-color--light: var(--lab-apagado);
+  --md-typeset-color: var(--lab-tinta);
+  --md-typeset-a-color: var(--lab-azul);
+  --md-code-bg-color: var(--lab-superficie);
+}
+
+/* Cabeçalho branco com borda fina, como o .header da aplicação. */
+.md-header {
+  background-color: #ffffff;
+  color: var(--lab-tinta);
+  box-shadow: none;
+  border-bottom: 1px solid var(--lab-linha);
+}
+
+.md-header--shadow {
+  box-shadow: 0 1px 2px rgba(16, 24, 64, .05), 0 1px 3px rgba(16, 24, 64, .06);
+}
+
+.md-header__button.md-logo img,
+.md-header__button.md-logo svg {
+  height: 2rem;
+  width: 2rem;
+}
+
+/* O título do site com o peso e o espaçamento do .brand strong. */
+.md-header__topic:first-child {
+  font-weight: 800;
+  letter-spacing: -.025em;
+}
+
+.md-tabs {
+  background-color: #ffffff;
+  color: var(--lab-tinta);
+  border-bottom: 1px solid var(--lab-linha);
+}
+
+.md-tabs__link--active,
+.md-tabs__link:hover {
+  color: var(--lab-azul);
+}
+
+.md-search__form {
+  background-color: var(--lab-superficie);
+}
+
+.md-search__form:hover {
+  background-color: var(--lab-linha);
+}
+
+.md-search__input,
+.md-search__icon {
+  color: var(--lab-tinta);
+}
+
+.md-search__input::placeholder {
+  color: var(--lab-apagado);
+}
+
+/* Títulos no peso da marca. */
+.md-typeset h1,
+.md-typeset h2,
+.md-typeset h3 {
+  color: var(--lab-tinta);
+  font-weight: 800;
+  letter-spacing: -.02em;
+}
+
+.md-typeset h2 {
+  border-bottom: 1px solid var(--lab-linha);
+  padding-bottom: .3em;
+}
+
+/* Tabelas com o cabeçalho na cor de superfície da aplicação. */
+.md-typeset table:not([class]) th {
+  background-color: var(--lab-superficie);
+  color: var(--lab-tinta);
+}
+
+.md-typeset table:not([class]) {
+  border: 1px solid var(--lab-linha);
+  border-radius: 10px;
+}
+
+/* As notas em citação (> **Nota ...**) com a faixa amarela do destaque da marca. */
+.md-typeset blockquote {
+  border-left: .25rem solid var(--lab-amarelo);
+  background-color: #fffbea;
+  color: var(--lab-tinta);
+  padding: .4em 1em;
+  border-radius: 0 10px 10px 0;
+}
+
+.md-nav__link--active,
+.md-nav__link:hover {
+  color: var(--lab-azul);
+}
+
+.md-footer {
+  background-color: var(--lab-tinta);
+}
+
+/* Página inicial: a marca grande e os atalhos para as seções. */
+.lab-inicio {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.lab-inicio img {
+  width: 4rem;
+  height: 4rem;
+  flex: 0 0 auto;
+}
+
+.md-typeset .lab-inicio h1 {
+  margin: 0;
+}
+
+.lab-inicio strong {
+  display: block;
+  font-size: 1.6rem;
+  font-weight: 800;
+  letter-spacing: -.025em;
+  line-height: 1.1;
+}
+
+.lab-inicio small {
+  display: block;
+  color: var(--lab-apagado);
+  font-size: .8rem;
+  font-weight: 600;
+  letter-spacing: .005em;
+  margin-top: .5em;
+}
+
+.md-typeset .grid.cards > ul > li {
+  border-color: var(--lab-linha);
+  border-radius: 16px;
+}
+
+.md-typeset .grid.cards > ul > li:hover {
+  border-color: var(--lab-azul);
+  box-shadow: 0 10px 28px -8px rgba(16, 24, 64, .16), 0 4px 10px -4px rgba(16, 24, 64, .08);
+}

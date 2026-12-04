@@ -1,0 +1,109 @@
+# Site da documentação (issue #160). Gere com `mkdocs build --strict` ou veja localmente com `mkdocs serve`;
+# as versões estão em requirements-docs.txt.
+site_name: Laboratório de Simulações Conversacionais
+site_description: Documentação da POC 2.3, Laboratório de Simulações Conversacionais
+site_url: https://lab-simulacoes-conversacionais.github.io/lab-simulacoes-conversacionais/
+repo_url: https://github.com/lab-simulacoes-conversacionais/lab-simulacoes-conversacionais
+repo_name: lab-simulacoes-conversacionais
+edit_uri: edit/main/docs/
+copyright: Universidade Federal de Goiás · Instituto de Informática · Engenharia de Software · 2026-2
+
+theme:
+  name: material
+  language: pt-BR
+  # A identidade visual da aplicação: a marca, o favicon e a fonte Raleway. As cores ficam em assets/estilo.css.
+  logo: assets/logo.svg
+  favicon: assets/favicon.png
+  font:
+    text: Raleway
+    code: Roboto Mono
+  palette:
+    scheme: default
+    primary: custom
+    accent: custom
+  icon:
+    repo: fontawesome/brands/github
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.indexes
+    - navigation.top
+    - navigation.footer
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+    - content.action.edit
+    - toc.follow
+
+extra_css:
+  - assets/estilo.css
+
+plugins:
+  - search:
+      lang: pt
+
+# Link quebrado, página fora da navegação e âncora que não existe falham o build com --strict.
+validation:
+  omitted_files: warn
+  absolute_links: warn
+  unrecognized_links: warn
+  anchors: warn
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - tables
+  - pymdownx.details
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+  - toc:
+      permalink: true
+      # Mantém os acentos nas âncoras, como o GitHub: os links já escritos (#criar-a-instância-na-aws)
+      # continuam funcionando no site.
+      slugify: !!python/object/apply:pymdownx.slugs.slugify
+        kwds:
+          case: lower
+
+nav:
+  - Início: index.md
+  - Visão geral: visao-geral.md
+  - Requisitos: requisitos.md
+  - Stack: stack.md
+  - Operação:
+      - Hospedagem: operacao/hospedagem.md
+      - Reversão: operacao/reversao.md
+  - Persistência: persistencia/relatorio.md
+  - Implantação e Entrega:
+      - Leitura de código: ies/leitura-de-codigo.md
+      - Observabilidade: ies/observabilidade.md
+  - Spikes:
+      - Comparativo de modelos:
+          - spikes/comparativo-modelos/README.md
+          - Resultados: spikes/comparativo-modelos/resultados.md
+          - Execuções:
+              - gpt-6.1-terra, repetição 1: spikes/comparativo-modelos/execucoes/gpt-6.1-terra-rep1.md
+              - gpt-6.1-terra, repetição 2: spikes/comparativo-modelos/execucoes/gpt-6.1-terra-rep2.md
+              - gpt-6.1-terra, repetição 3: spikes/comparativo-modelos/execucoes/gpt-6.1-terra-rep3.md
+              - gpt-6-luna, repetição 1: spikes/comparativo-modelos/execucoes/gpt-6-luna-rep1.md
+              - gpt-6-luna, repetição 2: spikes/comparativo-modelos/execucoes/gpt-6-luna-rep2.md
+              - gpt-6-luna, repetição 3: spikes/comparativo-modelos/execucoes/gpt-6-luna-rep3.md
+      # O PrimeiraFraseAprovadaComOpenAiTest grava cada rodada nova como resultadosNN.md: inclua-a aqui, ou o
+      # build com --strict falha por página fora da navegação.
+      - Primeira frase aprovada:
+          - spikes/primeira-frase-aprovada/README.md
+          - Rodada 1: spikes/primeira-frase-aprovada/resultados01.md
+          - Rodada 2: spikes/primeira-frase-aprovada/resultados02.md
+          - Rodada 3: spikes/primeira-frase-aprovada/resultados03.md
+          - Rodada 4: spikes/primeira-frase-aprovada/resultados04.md
+          - Rodada 5: spikes/primeira-frase-aprovada/resultados05.md
+          - Rodada 6: spikes/primeira-frase-aprovada/resultados06.md
+          - Rodada 7: spikes/primeira-frase-aprovada/resultados07.md
+          - Rodada 8: spikes/primeira-frase-aprovada/resultados08.md
+          - Rodada 9: spikes/primeira-frase-aprovada/resultados09.md
