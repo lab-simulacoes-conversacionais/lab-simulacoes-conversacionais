@@ -12,8 +12,12 @@
 <!--/* RNF-08 (4.1.3): o leitor de tela anuncia o sucesso sem tirar o foco de onde a pessoa está. */-->
 <p th:fragment="sucesso(mensagem)" th:if="${mensagem}" class="success-notice" role="status"><span aria-hidden="true">✓</span> <span th:text="${mensagem}">ok</span></p>
 
-<!--/* RNF-08 (3.3.1): o erro recebe o foco ao carregar a página, e o leitor de tela o lê. */-->
-<p th:fragment="erro(mensagem)" th:if="${mensagem}" class="field-error" role="alert" tabindex="-1" autofocus th:text="${mensagem}">erro</p>
+<!--/* O erro vira um card no canto inferior direito, que some sozinho (avisos.js); o leitor de tela o anuncia
+  pelo role="alert" (RNF-08, 3.3.1). Sem JavaScript, fica no lugar. */-->
+<p th:fragment="erro(mensagem)" th:if="${mensagem}" class="field-error" role="alert" data-aviso-flutuante th:text="${mensagem}">erro</p>
+
+<!--/* Dentro de um modal o erro fica no lugar e recebe o foco (RNF-08, 3.3.1): o card ficaria atrás do modal. */-->
+<p th:fragment="erroNoLugar(mensagem)" th:if="${mensagem}" class="field-error" role="alert" tabindex="-1" autofocus th:text="${mensagem}">erro</p>
 
 </body>
 </html>

@@ -18,19 +18,17 @@
   <div class="library-heading">
     <div>
       <p class="eyebrow">QUALIDADE PEDAGÓGICA</p>
-      <h1>Fila do Curador</h1>
-      <p>Revise cenários e trate sinalizações dentro do prazo.</p>
+      <h1>Sinalizações</h1>
+      <p>Confirme ou descarte os erros sinalizados nas respostas, em até 2 dias úteis.</p>
     </div>
     <div class="queue-heading-actions">
-      <a class="btn btn-secondary" th:href="@{/auditoria/log}">Log de auditoria</a>
+      <a class="btn btn-primary" th:href="@{/auditoria/log}">Log de auditoria</a>
       <div class="queue-stats">
         <span><strong th:text="${pendentes}">3</strong> <th:block th:text="${pendentes == 1} ? 'sinalização' : 'sinalizações'">sinalizações</th:block></span>
         <span th:if="${atrasadas > 0}" class="queue-stat-atrasada"><strong th:text="${atrasadas}">1</strong> <th:block th:text="${atrasadas == 1} ? 'atrasada' : 'atrasadas'">atrasadas</th:block></span>
       </div>
     </div>
   </div>
-
-  <nav th:replace="~{fragmentos/base :: abasDaCuradoria('sinalizacoes', ${pendentes})}"></nav>
 
   <div class="sla-note" role="note">
     <span aria-hidden="true">i</span>
@@ -162,8 +160,6 @@
   </figure>
 </div>
 
-<!-- O número da aba "Sinalizações" na fila de cenários (TriagemController#contagem). -->
-<span th:fragment="contagem" th:if="${contagem != null}" th:text="${contagem}">3</span>
 
 <script th:replace="~{fragmentos/base :: htmx}"></script>
 <script th:src="@{/js/dialogo.js}" defer></script>

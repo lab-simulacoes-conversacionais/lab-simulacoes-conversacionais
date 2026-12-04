@@ -16,7 +16,7 @@
   <p class="sinalizacao-feita" role="status" tabindex="-1" autofocus th:if="${sucesso}" th:text="${sucesso}">
     Sinalização enviada.
   </p>
-  <p th:replace="~{fragmentos/mensagens :: erro(${aviso})}"></p>
+  <p th:replace="~{fragmentos/mensagens :: erroNoLugar(${aviso})}"></p>
   <span class="badge badge-neutral" th:if="${situacao == 'SINALIZADA' and sucesso == null and aviso == null}">
     Você sinalizou esta resposta
   </span>

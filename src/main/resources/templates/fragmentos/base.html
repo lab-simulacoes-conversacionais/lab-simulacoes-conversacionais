@@ -8,6 +8,8 @@
   <link rel="icon" th:href="@{/img/favicon-32.png}" type="image/png" sizes="32x32">
   <link rel="apple-touch-icon" th:href="@{/img/apple-touch-icon.png}">
   <link rel="stylesheet" th:href="@{/css/app.css}">
+  <!--/* Antes de desenhar a página, para ela não aparecer encolhida e depois crescer (zoom.js). */-->
+  <script th:src="@{/js/zoom.js}"></script>
 </head>
 <body>
 <!--
@@ -63,15 +65,12 @@
   <script th:src="@{/js/cabecalho.js}" defer></script>
   <script th:src="@{/js/cursor.js}" defer></script>
   <script th:src="@{/js/marca.js}" defer></script>
-  <div class="security-notice">
-    <span aria-hidden="true">i</span>
-    Personagem simulado por Inteligência Artificial · pode conter erros
-  </div>
+  <script th:src="@{/js/avisos.js}" defer></script>
 </header>
 
 <!--
-  Título e abas da área de administração, iguais em todas as abas, como no protótipo.
-  'ativa' é 'usuarios', 'turmas', 'parametros', 'consumo' ou 'log'. O aviso de custo (RNF-13) aparece em
+  Título das telas da administração. Sem abas: as telas se abrem pelos cards da página inicial. 'ativa'
+  ('usuarios', 'turmas', 'parametros', 'consumo' ou 'log') diz qual é a tela, e o título é o nome dela. O aviso de custo (RNF-13) aparece em
   todas as abas enquanto houver alerta hoje; quem põe 'avisoDeCusto' no modelo é o módulo de métricas
   (AvisoDeCustoNaAdministracao). As sinalizações fora do prazo de triagem (RN-24) também ficam em destaque
   para o administrador, só com a contagem; quem põe 'triagemAtrasada' é o módulo de auditoria
@@ -79,26 +78,34 @@
 -->
 <div th:fragment="painelAdmin(ativa)">
   <a th:replace="~{fragmentos/base :: voltarAoInicio}"></a>
-  <div class="library-heading">
-    <div>
+  <!--/* O título é o da tela, com a mesma descrição do card dela na página inicial. */-->
+  <div class="library-heading" th:switch="${ativa}">
+    <div th:case="'usuarios'">
       <p class="eyebrow">ADMINISTRAÇÃO</p>
-      <h1>Configurações da plataforma</h1>
-      <p>Gerencie acessos e parâmetros globais com rastreabilidade.</p>
+      <h1>Usuários</h1>
+      <p>Cadastre profissionais e defina os perfis acumuláveis de cada um.</p>
     </div>
-    <span class="badge badge-positive"><span aria-hidden="true">✓</span>Ativa</span>
+    <div th:case="'turmas'">
+      <p class="eyebrow">ADMINISTRAÇÃO</p>
+      <h1>Turmas</h1>
+      <p>Cadastre turmas só com escola, ano, turno e rótulo, sem estudantes.</p>
+    </div>
+    <div th:case="'parametros'">
+      <p class="eyebrow">ADMINISTRAÇÃO</p>
+      <h1>Parâmetros</h1>
+      <p>Defina o limite de perguntas por sessão e o custo diário máximo.</p>
+    </div>
+    <div th:case="'consumo'">
+      <p class="eyebrow">ADMINISTRAÇÃO</p>
+      <h1>Consumo da IA</h1>
+      <p>Acompanhe o custo da IA no dia e por sessão, diante do custo diário máximo.</p>
+    </div>
+    <div th:case="'log'">
+      <p class="eyebrow">ADMINISTRAÇÃO</p>
+      <h1>Log de auditoria</h1>
+      <p>Consulte o registro somente leitura das ações críticas.</p>
+    </div>
   </div>
-  <nav class="admin-tabs" aria-label="Seções da administração">
-    <a th:href="@{/admin/usuarios}" th:classappend="${ativa == 'usuarios'} ? 'active'"
-       th:attr="aria-current=${ativa == 'usuarios'} ? 'page' : null">Usuários</a>
-    <a th:href="@{/admin/turmas}" th:classappend="${ativa == 'turmas'} ? 'active'"
-       th:attr="aria-current=${ativa == 'turmas'} ? 'page' : null">Turmas</a>
-    <a th:href="@{/admin/parametros}" th:classappend="${ativa == 'parametros'} ? 'active'"
-       th:attr="aria-current=${ativa == 'parametros'} ? 'page' : null">Parâmetros</a>
-    <a th:href="@{/admin/consumo}" th:classappend="${ativa == 'consumo'} ? 'active'"
-       th:attr="aria-current=${ativa == 'consumo'} ? 'page' : null">Consumo</a>
-    <a th:href="@{/auditoria/log}" th:classappend="${ativa == 'log'} ? 'active'"
-       th:attr="aria-current=${ativa == 'log'} ? 'page' : null">Log de auditoria</a>
-  </nav>
   <p class="field-error aviso-de-custo" role="alert" th:if="${avisoDeCusto != null}">
     O custo da IA hoje passou do custo diário máximo:
     <th:block th:text="|US$ ${#numbers.formatDecimal(avisoDeCusto.custoAgora(), 1, 'POINT', 4, 'COMMA')} de US$ ${#numbers.formatDecimal(avisoDeCusto.limiteDoAlerta(), 1, 'POINT', 2, 'COMMA')}.|">US$ 5,1000 de US$ 5,00.</th:block>
@@ -118,23 +125,6 @@
     2 sinalizações passaram do prazo.</th:block>
   <a th:if="${curador}" th:href="@{/curadoria/sinalizacoes}">Abrir a fila</a>
 </p>
-
-<!--
-  Abas da fila do curador (#44), como no protótipo: "Cenários" (RF-08) e "Sinalizações" (RF-24), cada uma
-  com o número de itens. A tela aberta sabe o seu número; o da outra aba vem pelo HTMX, porque cada fila é
-  de um módulo e um não depende do outro. 'ativa' é 'cenarios' ou 'sinalizacoes'; 'quantos' é o número da
-  aba ativa.
--->
-<nav th:fragment="abasDaCuradoria(ativa, quantos)" class="tabs" aria-label="Filas da curadoria">
-  <a th:href="@{/curadoria}" th:classappend="${ativa == 'cenarios'} ? 'active'"
-     th:attr="aria-current=${ativa == 'cenarios'} ? 'page' : null">Cenários
-    <span th:if="${ativa == 'cenarios'}" th:text="${quantos}">2</span>
-    <span th:unless="${ativa == 'cenarios'}" th:hx-get="@{/curadoria/contagem}" hx-trigger="load" hx-swap="outerHTML"></span></a>
-  <a th:href="@{/curadoria/sinalizacoes}" th:classappend="${ativa == 'sinalizacoes'} ? 'active'"
-     th:attr="aria-current=${ativa == 'sinalizacoes'} ? 'page' : null">Sinalizações
-    <span th:if="${ativa == 'sinalizacoes'}" th:text="${quantos}">3</span>
-    <span th:unless="${ativa == 'sinalizacoes'}" th:hx-get="@{/curadoria/sinalizacoes/contagem}" hx-trigger="load" hx-swap="outerHTML"></span></a>
-</nav>
 
 <!--/* Trechos curtos repetidos nas telas (Extrair Fragmento, #116). */-->
 <!--/* O link de volta à tela inicial, no topo das telas. */-->
@@ -160,6 +150,11 @@
 <!-- Ícones dos botões, desenhados em SVG para ficarem nítidos e herdarem a cor do texto. -->
 <svg th:fragment="iconeMais" class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
 <svg th:fragment="iconeSeta" class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+<!--/* Painel lateral com a seta para fora (ocultar) ou para dentro (mostrar). */-->
+<svg th:fragment="iconePainelFechar" class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16M8 9l3 3-3 3"/></svg>
+<svg th:fragment="iconePainelAbrir" class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16M11 9l-3 3 3 3"/></svg>
+<svg th:fragment="iconeIa" class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 3.5 12.7 8l4.5 1.7-4.5 1.7L11 16l-1.7-4.6-4.5-1.7L9.3 8z"/><path d="M18 14.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg>
+<svg th:fragment="iconeDownload" class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
 <svg th:fragment="iconePlay" class="icon icon-cheio" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.2-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5Z"/></svg>
 <svg th:fragment="iconePausa" class="icon icon-cheio" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1.2"/><rect x="14" y="5" width="4" height="14" rx="1.2"/></svg>
 <svg th:fragment="iconeReiniciar" class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>

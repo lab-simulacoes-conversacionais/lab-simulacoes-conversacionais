@@ -3,8 +3,8 @@
 // (contrato do ConversaController), a atualização do painel depois de cada resposta, as perguntas
 // disparadoras que o professor leva ao campo da pergunta (RF-18) e o modal de sinalizar erro (RF-23).
 //
-// #43: o que a turma não deve ver vai para o painel do professor, e não para a área projetada. Na conversa
-// fica só um aviso neutro; o aviso detalhado e o "Tentar de novo" ficam na área de avisos do painel.
+// #43: na conversa projetada fica só um aviso neutro; o aviso detalhado e o "Tentar de novo" aparecem num
+// card no canto inferior direito, que some sozinho, para o professor ver mesmo com o painel oculto.
 (() => {
   const tela = document.querySelector("[data-projecao]");
   if (!tela) return;
@@ -12,12 +12,13 @@
   const formulario = tela.querySelector("form[data-pergunta]");
   const campo = formulario.querySelector("input[name='texto']");
   const enviar = formulario.querySelector("button[type='submit']");
-  // Fica no painel com hx-preserve: é o mesmo elemento depois de cada atualização do painel.
+  // Fica fora do painel: as atualizações do painel não a trocam.
   const avisos = document.getElementById("aviso-da-sessao");
   const encerramento = tela.querySelector("dialog[data-encerramento]");
   const sinalizacao = tela.querySelector("dialog[data-sinalizacao]");
   const conteudoDaSinalizacao = sinalizacao.querySelector("#sinalizacao-conteudo");
-  const alternador = tela.querySelector("[data-alternar-painel]");
+  // O botão de mostrar fica no topo da área projetada; o de ocultar, dentro do painel (que o HTMX troca).
+  const alternador = tela.querySelector("[data-mostrar-painel]");
   const avisarMudanca = () => document.body.dispatchEvent(new Event("sessao-mudou"));
 
   // ---------------------------------------------------------------------------------------------
@@ -53,8 +54,10 @@
     }
     evento.target.closest("[data-fechar]")?.closest("dialog")?.close();
     if (evento.target.closest("[data-alternar-painel]")) {
-      tela.classList.toggle("panel-hidden");
+      const oculto = tela.classList.toggle("panel-hidden");
       conferirAvisos();
+      // O foco segue para o botão que desfaz a ação, já que o clicado acabou de sumir.
+      (oculto ? alternador : tela.querySelector("#painel [data-alternar-painel]"))?.focus();
     }
     // Perguntas disparadoras (RF-18): o clique só preenche o campo, para o professor ajustar e enviar.
     const disparadora = evento.target.closest("[data-disparadora]");
@@ -107,7 +110,7 @@
   });
 
   // ---------------------------------------------------------------------------------------------
-  // Avisos ao professor (#43), na área do painel. O mais recente substitui o anterior, menos o aviso da
+  // Avisos ao professor (#43), nos cards do canto. O mais recente substitui o anterior, menos o aviso da
   // falha da resposta: ele leva o "Tentar de novo" e fica até a resposta chegar, porque a pergunta continua
   // pendente e é o único jeito de pedi-la de novo sem recarregar a página. Uma pergunta nova enquanto isso é
   // recusada (409), e a recusa aparece junto com ele.
@@ -157,6 +160,7 @@
     if (!resposta) return;
     // Sem a troca do HTMX, o aviso detalhado não entra na área projetada.
     evento.preventDefault();
+    terminarResposta(resposta);
     resposta.querySelector(".mensagem-texto")?.replaceChildren();
     resposta.classList.add("mensagem-descartada");
     resposta.querySelector("[data-aviso-neutro]")?.remove();
@@ -175,7 +179,16 @@
       aviso.append(tentar);
     }
   });
-  document.body.addEventListener("htmx:sseClose", avisarMudanca);
+  // O personagem ainda está falando enquanto o canal está aberto: as reticências só somem no "fim".
+  const terminarResposta = (resposta) => {
+    resposta.classList.remove("respondendo");
+    resposta.removeAttribute("aria-busy");
+  };
+  document.body.addEventListener("htmx:sseClose", (evento) => {
+    const resposta = evento.target.closest?.(".mensagem-ia");
+    if (resposta) terminarResposta(resposta);
+    avisarMudanca();
+  });
 
   // Ao abrir o canal, inclusive quando o navegador reconecta sozinho no meio da resposta, a resposta
   // começa do zero: o servidor manda a resposta inteira de novo, e o trecho já exibido não se repete.
@@ -186,6 +199,8 @@
     resposta.querySelector(".aviso")?.replaceChildren();
     resposta.querySelector("[data-aviso-neutro]")?.remove();
     resposta.classList.remove("mensagem-descartada");
+    resposta.classList.add("respondendo");
+    resposta.setAttribute("aria-busy", "true");
     avisos.querySelectorAll("[data-aviso-da-resposta]").forEach((aviso) => aviso.remove());
   });
 
@@ -295,7 +310,7 @@
   // "Mostrar painel" ganha um ponto quando chega um aviso que o professor ainda não viu, sem dizer qual.
   // ---------------------------------------------------------------------------------------------
   let avisosVistos = new Set();
-  const textosDosAvisos = () => [...document.querySelectorAll("#painel .aviso")]
+  const textosDosAvisos = () => [...document.querySelectorAll("#painel .aviso:not([data-aviso-previsto])")]
     .filter((aviso) => !aviso.hidden && aviso.textContent.trim())
     .map((aviso) => aviso.textContent.trim());
 
@@ -304,15 +319,11 @@
     const textos = textosDosAvisos();
     if (!oculto) avisosVistos = new Set(textos);
     const novo = oculto && textos.some((texto) => !avisosVistos.has(texto));
-    alternador.textContent = oculto ? "Mostrar painel" : "Ocultar painel";
+    const rotulo = novo ? "Mostrar painel (aviso novo)" : "Mostrar painel";
+    alternador.setAttribute("aria-label", rotulo);
+    alternador.title = rotulo;
     alternador.setAttribute("aria-expanded", String(!oculto));
     alternador.classList.toggle("tem-aviso", novo);
-    if (novo) {
-      const marca = document.createElement("span");
-      marca.className = "sr-only";
-      marca.textContent = " (aviso novo)";
-      alternador.append(marca);
-    }
   };
 
   // ---------------------------------------------------------------------------------------------
@@ -362,10 +373,17 @@
     const decorrido = base + Math.floor((Date.now() - desde) / 1000);
     const tempo = document.querySelector("#painel [data-tempo]");
     if (tempo) tempo.textContent = formatar(decorrido);
+    // RN-17: no tempo previsto, um card informa o professor, uma vez por sessão nesta aba; a conversa segue.
+    // O texto vem do painel, onde o parágrafo fica escondido só para guardá-lo.
     const avisoDoPrevisto = document.querySelector("#painel [data-aviso-previsto]");
-    if (avisoDoPrevisto?.hidden && previsto > 0 && decorrido >= previsto) {
-      avisoDoPrevisto.hidden = false;
-      conferirAvisos();
+    const chaveDoPrevisto = "aviso-previsto:" + window.location.pathname;
+    if (avisoDoPrevisto && previsto > 0 && decorrido >= previsto && !sessionStorage.getItem(chaveDoPrevisto)) {
+      sessionStorage.setItem(chaveDoPrevisto, "1");
+      const aviso = document.createElement("p");
+      aviso.className = "aviso aviso-informativo";
+      aviso.setAttribute("role", "status");
+      aviso.textContent = avisoDoPrevisto.textContent.trim();
+      avisos.prepend(aviso);
     }
     if (limite > 0 && decorrido >= limite && Date.now() - limitePedidoEm >= INTERVALO_DO_PEDIDO) {
       limitePedidoEm = Date.now();
@@ -377,8 +395,17 @@
   document.body.addEventListener("htmx:afterSettle", lerPainel);
   lerPainel();
 
-  // Um aviso novo na área do painel, vindo do servidor (recusa) ou daqui (falha), também marca o botão.
-  new MutationObserver(conferirAvisos).observe(avisos, { childList: true, subtree: true });
+  // Cards de aviso (avisos.js): o da falha da resposta fica até ser fechado ou a resposta chegar, porque
+  // leva o "Tentar de novo"; os outros somem sozinhos.
+  const prepararAviso = (aviso) => {
+    if (aviso.matches(".aviso")) window.prepararCardDeAviso(aviso, { fixo: aviso.matches("[data-aviso-da-resposta]") });
+  };
+  [...avisos.children].forEach(prepararAviso);
+  new MutationObserver((mudancas) => {
+    for (const mudanca of mudancas) {
+      mudanca.addedNodes.forEach((no) => { if (no.nodeType === Node.ELEMENT_NODE) prepararAviso(no); });
+    }
+  }).observe(avisos, { childList: true });
 
   // A conversa acompanha a mensagem mais recente, inclusive enquanto a resposta chega.
   new MutationObserver(() => {

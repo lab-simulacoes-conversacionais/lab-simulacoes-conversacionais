@@ -37,7 +37,7 @@
   </section>
   <!-- RF-28: o quiz pode ser aplicado depois da aula, ou corrigido; registrar de novo substitui o anterior. -->
   <p class="success-notice" role="status" th:if="${quizRegistrado}"><span aria-hidden="true">✓</span> Quiz registrado.</p>
-  <p class="field-error" role="alert" th:if="${erroDoQuiz}" th:text="${erroDoQuiz}">Sem quiz</p>
+  <p class="field-error" role="alert" data-aviso-flutuante th:if="${erroDoQuiz}" th:text="${erroDoQuiz}">Sem quiz</p>
   <section class="card summary-card quiz-resumo" th:if="${temQuiz}">
     <div>
       <h2>Quiz da turma</h2>

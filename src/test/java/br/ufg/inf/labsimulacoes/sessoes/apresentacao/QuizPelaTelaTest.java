@@ -165,15 +165,19 @@ class QuizPelaTelaTest {
                 .doesNotContain("Personagem simulado por Inteligência Artificial");
     }
 
-    /** RF-30: o convite da página inicial abre a preparação com a aula expositiva marcada. */
+    /** RF-30: a sessão de controle se escolhe na própria preparação; a página inicial não tem atalho à parte. */
     @Test
-    void conviteDaPaginaInicialMarcaAAulaExpositiva() throws Exception {
+    void sessaoDeControleSeEscolheNaPreparacao() throws Exception {
         String inicio = professora.get("/").body();
-        assertThat(inicio).contains("Registrar sessão de controle", "/sessoes/nova?tipo=CONTROLE").doesNotContain("Em breve");
-        // Só o card de Comparação leva para lá; o convite que ficava no topo saiu.
-        assertThat(inicio).doesNotContain("Comparar com aula expositiva");
-        assertThat(inicio.split("/sessoes/nova\\?tipo=CONTROLE", -1)).hasSize(2);
+        assertThat(inicio).contains("/sessoes/nova")
+                .doesNotContain("Registrar sessão de controle", "/sessoes/nova?tipo=CONTROLE", "Comparar com aula expositiva");
+        assertThat(inicio).contains("registre uma aula expositiva");
+        // O aviso de IA (RN-14) fica só onde há personagem — projeção e quiz —, não no topo das demais telas.
+        String preparacao = professora.get("/sessoes/nova").body();
+        assertThat(inicio).doesNotContain("pode conter erros");
+        assertThat(preparacao).doesNotContain("pode conter erros").contains("name=\"tipo\" value=\"CONTROLE\"");
 
+        // O parâmetro tipo=CONTROLE continua marcando a aula expositiva (links antigos seguem funcionando).
         assertThat(professora.get("/sessoes/nova?tipo=CONTROLE").body())
                 .containsPattern("name=\"tipo\" value=\"CONTROLE\"\\s+checked")
                 .doesNotContainPattern("name=\"tipo\" value=\"SIMULACAO\"\\s+checked");

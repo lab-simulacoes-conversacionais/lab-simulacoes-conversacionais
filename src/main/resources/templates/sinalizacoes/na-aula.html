@@ -20,7 +20,7 @@
     <p class="sinalizacao-feita" role="status" tabindex="-1" autofocus th:if="${sucesso}" th:text="${sucesso}">
       Sinalização enviada.
     </p>
-    <p th:replace="~{fragmentos/mensagens :: erro(${aviso})}"></p>
+    <p th:replace="~{fragmentos/mensagens :: erroNoLugar(${aviso})}"></p>
 
     <p class="modal-intro" th:if="${situacao == 'SEM_RESPOSTA'}">
       O personagem ainda não respondeu nesta sessão. Sinalize depois da primeira resposta.

@@ -14,7 +14,7 @@
       <p>Escolha a turma, o cenário aprovado e o tipo da aula para começar.</p>
     </div>
     <!-- RF-23: as sessões dos últimos 7 dias, para sinalizar respostas depois da aula. -->
-    <a class="btn btn-secondary" th:href="@{/sessoes/revisao}">Sessões recentes</a>
+    <a class="btn btn-primary" th:href="@{/sessoes/revisao}">Sessões recentes</a>
   </div>
 
   <p th:replace="~{fragmentos/mensagens :: erro(${erro})}"></p>
@@ -53,7 +53,7 @@
     <!-- RF-30: a aula expositiva aplica o mesmo quiz, sem a simulação, para comparar (RN-30). -->
     <fieldset class="choice-fieldset">
       <legend class="section-title"><span class="section-title-main"><span>3</span><span class="legend-text">Escolha o tipo da aula</span></span></legend>
-      <div class="choice-grid">
+      <div class="choice-grid choice-grid-cheia">
         <label class="choice-card">
           <input type="radio" name="tipo" value="SIMULACAO" th:checked="${!controle}">
           <span class="radio-ui" aria-hidden="true"></span>
