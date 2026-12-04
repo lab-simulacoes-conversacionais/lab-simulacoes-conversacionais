@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
 
 import br.ufg.inf.labsimulacoes.InfraestruturaDeTeste;
+import br.ufg.inf.labsimulacoes.cenarios.CotaDePerguntas;
 import br.ufg.inf.labsimulacoes.acesso.aplicacao.CadastroDeUsuarios;
 import br.ufg.inf.labsimulacoes.acesso.dominio.Perfil;
 import br.ufg.inf.labsimulacoes.ia.AdaptadorDeIa;
@@ -30,6 +31,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
@@ -73,6 +75,12 @@ class ConversaPelaTelaTest {
 
     @Autowired
     private MeterRegistry metricas;
+
+    @Autowired
+    private CotaDePerguntas cota;
+
+    @Value("${cenarios.perguntas-ao-personagem.por-janela}")
+    private int perguntasPorHora;
 
     private DadosDeSessao dados;
     private String professora;
@@ -247,6 +255,24 @@ class ConversaPelaTelaTest {
                 .doesNotContain("hate")
                 .doesNotContain("event:falha");
         assertThat(corpo.split("event:fim", -1)).hasSize(2);
+    }
+
+    /** RN-38: com a cota da hora esgotada, o aviso diz quando voltar e a pergunta não abre o canal. */
+    @Test
+    void cotaDaHoraEsgotadaViraAvisoNoPainel() throws Exception {
+        long professoraId = jdbc.queryForObject("SELECT id FROM usuario WHERE email = ?", Long.class, professora);
+        for (int i = 0; i < perguntasPorHora; i++) {
+            cota.consumir(professoraId);
+        }
+
+        var resposta = navegador.perguntar(sessao, "Quem é você?");
+
+        assertThat(resposta.statusCode()).isEqualTo(409);
+        assertThat(resposta.headers().firstValue("HX-Retarget")).contains("#aviso-da-sessao");
+        assertThat(resposta.body())
+                .contains("perguntas ao personagem em 60 minutos")
+                .contains("Tente de novo em")
+                .doesNotContain("sse-connect");
     }
 
     /** RN-20: a pergunta bloqueada volta como aviso neutro, sem repetir o texto, e a sessão pausa. */

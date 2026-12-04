@@ -1,6 +1,7 @@
 package br.ufg.inf.labsimulacoes.cenarios.aplicacao;
 
 import br.ufg.inf.labsimulacoes.acesso.UsuarioLogado;
+import br.ufg.inf.labsimulacoes.cenarios.CotaDePerguntas;
 import br.ufg.inf.labsimulacoes.cenarios.dominio.Cenario;
 import br.ufg.inf.labsimulacoes.cenarios.dominio.CenarioNaoEncontrado;
 import br.ufg.inf.labsimulacoes.cenarios.dominio.Cenarios;
@@ -68,6 +69,7 @@ public class TesteDoCenario {
     private final UsuarioLogado usuarioLogado;
     private final TransactionTemplate transacao;
     private final BloqueioDeDadosPessoais dadosPessoais;
+    private final CotaDePerguntas cota;
 
     TesteDoCenario(
             Cenarios cenarios,
@@ -76,7 +78,8 @@ public class TesteDoCenario {
             AdaptadorDeIa adaptador,
             UsuarioLogado usuarioLogado,
             TransactionTemplate transacao,
-            BloqueioDeDadosPessoais dadosPessoais) {
+            BloqueioDeDadosPessoais dadosPessoais,
+            CotaDePerguntas cota) {
         this.cenarios = cenarios;
         this.perguntas = perguntas;
         this.limite = limite;
@@ -84,6 +87,7 @@ public class TesteDoCenario {
         this.usuarioLogado = usuarioLogado;
         this.transacao = transacao;
         this.dadosPessoais = dadosPessoais;
+        this.cota = cota;
     }
 
     /** O que a reserva leva para a chamada à IA, lido com o cenário travado. */
@@ -109,6 +113,8 @@ public class TesteDoCenario {
      *     fechada
      * @throws br.ufg.inf.labsimulacoes.cenarios.dominio.LimiteDoTesteAtingido antes de chamar o provedor,
      *     se a rodada do curador já tem todas as perguntas do teto (RNF-13)
+     * @throws br.ufg.inf.labsimulacoes.cenarios.CotaDePerguntasEsgotada antes de chamar o provedor, se o
+     *     curador já fez todas as perguntas ao personagem da hora, somando as da sala (RN-38)
      * @throws br.ufg.inf.labsimulacoes.ia.FalhaNoProvedorDeIa se o provedor ou a moderação falharem; a
      *     pergunta fica com a situação de falha, ocupando a vaga, e pode ser feita de novo
      */
@@ -142,7 +148,11 @@ public class TesteDoCenario {
                 perguntas.daRodada(versaoId, curador), limite.perguntasPorVersao());
     }
 
-    /** Passo 1: com o cenário travado, os pedidos do mesmo cenário reservam um de cada vez. */
+    /**
+     * Passo 1: com o cenário travado, os pedidos do mesmo cenário reservam um de cada vez. A cota da hora
+     * (RN-38) só conta depois do teto da versão, para uma pergunta recusada pelo teto não gastar a cota, e
+     * conta no mesmo ponto em que a pergunta passa a ocupar a vaga: a bloqueada pelo filtro também conta.
+     */
     private Reserva reservar(long cenarioId, long curador, String pergunta) {
         return transacao.execute(status -> {
             Cenario cenario = cenarios.buscarParaAlterar(cenarioId)
@@ -150,6 +160,7 @@ public class TesteDoCenario {
             long versaoId = PerguntaDeTeste.versaoTestavel(cenario, curador);
             List<PerguntaDeTeste> rodada = perguntas.daRodada(versaoId, curador);
             limite.exigirDentro(perguntas.ocupadas(versaoId, curador));
+            cota.consumir(curador);
             PerguntaDeTeste reservada = perguntas.reservar(PerguntaDeTeste.reservada(versaoId, curador, pergunta));
             return new Reserva(reservada, cenario.versao().conteudo(), historico(rodada));
         });

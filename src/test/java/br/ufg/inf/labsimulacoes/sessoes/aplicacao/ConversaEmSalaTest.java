@@ -1,6 +1,7 @@
 package br.ufg.inf.labsimulacoes.sessoes.aplicacao;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -15,6 +16,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import br.ufg.inf.labsimulacoes.InfraestruturaDeTeste;
+import br.ufg.inf.labsimulacoes.cenarios.CotaDePerguntas;
+import br.ufg.inf.labsimulacoes.cenarios.CotaDePerguntasEsgotada;
 import br.ufg.inf.labsimulacoes.eventos.RegistroDaSessaoAtualizado;
 import br.ufg.inf.labsimulacoes.eventos.SessaoEncerrada;
 import br.ufg.inf.labsimulacoes.ia.AdaptadorDeIa;
@@ -61,6 +64,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.InOrder;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -106,6 +110,12 @@ class ConversaEmSalaTest {
 
     @Autowired
     private TransactionTemplate transacao;
+
+    @Autowired
+    private CotaDePerguntas cota;
+
+    @Value("${cenarios.perguntas-ao-personagem.por-janela}")
+    private int perguntasPorHora;
 
     /** Marca do bloqueio na tela simulada, que nunca recebe o texto bloqueado. */
     private static final String BLOQUEIO = "<bloqueio>";
@@ -269,6 +279,75 @@ class ConversaEmSalaTest {
         assertThat(jdbc.queryForObject(
                         "SELECT count(*) FROM mensagem WHERE sessao_id = ? AND autoria = 'TURMA'", Integer.class, outra))
                 .isEqualTo(2);
+    }
+
+    /** RN-38: com a cota da hora esgotada, nada é gravado e a sessão continua em andamento. */
+    @Test
+    void cotaDaHoraEsgotadaRecusaSemGravar() {
+        consumirDaCota(perguntasPorHora);
+
+        assertThatThrownBy(() -> conversa.enviarPergunta(sessao, "Quem é você?"))
+                .isInstanceOf(CotaDePerguntasEsgotada.class)
+                .hasMessageContaining("Tente de novo em");
+
+        assertThat(perguntasDaTurma(sessao)).isZero();
+        assertThat(controles.estado(sessao).status()).isEqualTo(StatusDaSessao.EM_ANDAMENTO);
+        verify(adaptador, never()).responder(any(), any());
+    }
+
+    /**
+     * RN-38: a cota soma o que veio do teste de cenários, pela mesma API, e as perguntas da sala. Com uma
+     * vaga sobrando, a primeira pergunta passa e a seguinte é recusada.
+     */
+    @Test
+    void cotaSomaOTesteDeCenariosEASala() {
+        consumirDaCota(perguntasPorHora - 1);
+        respondeEmTrechos("Resposta.");
+
+        conversa.enviarPergunta(sessao, "Primeira");
+        conversa.responderPendente(sessao, new Tela());
+
+        assertThatThrownBy(() -> conversa.enviarPergunta(sessao, "Segunda")).isInstanceOf(CotaDePerguntasEsgotada.class);
+        assertThat(perguntasDaTurma(sessao)).isEqualTo(1);
+    }
+
+    /** RN-38: a pergunta que o filtro bloqueia não conta, como no limite da sessão (RN-18). */
+    @Test
+    void perguntaBloqueadaNaoGastaACota() {
+        when(adaptador.moderar("Pergunta imprópria")).thenReturn(SINALIZADO);
+
+        assertThatThrownBy(() -> conversa.enviarPergunta(sessao, "Pergunta imprópria"))
+                .isInstanceOf(PerguntaBloqueada.class);
+
+        assertThatCode(() -> consumirDaCota(perguntasPorHora)).doesNotThrowAnyException();
+    }
+
+    /** RN-38: a pergunta recusada pelo limite da sessão (RN-18) não gasta a cota da hora. */
+    @Test
+    void perguntaRecusadaPeloLimiteDaSessaoNaoGastaACota() {
+        jdbc.update("INSERT INTO parametro (chave, valor) VALUES (?, '1')", LIMITE);
+        long outra = inicio.iniciar(dados.turma(), novoCenario()).id();
+        respondeEmTrechos("Resposta.");
+        conversa.enviarPergunta(outra, "Primeira");
+        conversa.responderPendente(outra, new Tela());
+
+        assertThatThrownBy(() -> conversa.enviarPergunta(outra, "Segunda")).isInstanceOf(LimiteDePerguntasAtingido.class);
+
+        assertThatCode(() -> consumirDaCota(perguntasPorHora - 1)).doesNotThrowAnyException();
+        assertThatThrownBy(() -> consumirDaCota(1)).isInstanceOf(CotaDePerguntasEsgotada.class);
+    }
+
+    /** Gasta pela API pública perguntas da hora da professora, como se ela tivesse testado cenários. */
+    private void consumirDaCota(int quantas) {
+        long professoraId = dados.idDe(professora);
+        for (int i = 0; i < quantas; i++) {
+            cota.consumir(professoraId);
+        }
+    }
+
+    private int perguntasDaTurma(long sessaoId) {
+        return jdbc.queryForObject(
+                "SELECT count(*) FROM mensagem WHERE sessao_id = ? AND autoria = 'TURMA'", Integer.class, sessaoId);
     }
 
     /** RNF-04: se o provedor falha, a pergunta continua pendente e pode ser respondida de novo. */

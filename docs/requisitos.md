@@ -2,7 +2,7 @@
 
 **Documento de Requisitos e Regras de Negócio**
 
-Versão 3.0 · 3 de dezembro de 2026
+Versão 3.1 · 4 de dezembro de 2026
 
 Universidade Federal de Goiás · Instituto de Informática
 Engenharia de Software · Manutenção de Software · 2026-2
@@ -31,7 +31,7 @@ A proposta não é substituir o professor nem a aula expositiva. A simulação �
 
 A POC testa a hipótese de que **simulações conversacionais aumentam o engajamento e a compreensão conceitual** em relação à aula apenas expositiva. Por isso o sistema registra, de forma agregada e sem identificar estudantes, o engajamento observado, o desempenho em avaliações conceituais e a taxa de erros factuais. O desenho segue as orientações do documento **"Inteligência Artificial na Educação Básica"** (MEC, 2026), da LGPD e do ECA Digital.
 
-Esta é a **versão 3.0** do documento. Ela registra as decisões tomadas pelo grupo durante a implementação (seção 2.1), a situação de cada requisito na `main` (seção 7.3), o RNF-03 medido e os requisitos de implantação e observabilidade acrescentados (RNF-17 a RNF-19, seção 6), sem renumerar nem reescrever os requisitos da versão 2.0. As mudanças estão na seção 9.1.
+Esta é a **versão 3.1** do documento. A versão 3.0 registrou as decisões tomadas pelo grupo durante a implementação (seção 2.1), a situação de cada requisito na `main` (seção 7.3), o RNF-03 medido e os requisitos de implantação e observabilidade acrescentados (RNF-17 a RNF-19, seção 6), sem renumerar nem reescrever os requisitos da versão 2.0. A versão 3.1 acrescenta a RN-38 (seção 5.2). As mudanças estão na seção 9.1.
 
 A **versão 2.0** reescreveu a versão 1.0 incorporando as decisões tomadas com o professor Jacson Rodrigues e o PO Israel Elias Trindade (seção 2), acrescentou as regras de negócio (seção 5) e organizou o desenvolvimento em quatro entregas semanais dentro do prazo de um mês (seção 7).
 
@@ -237,6 +237,7 @@ As regras de negócio definem **como o sistema deve se comportar** em situaçõe
 | RN-17 | Duração da sessão | A duração prevista do cenário fica entre **10 e 30 minutos**. Ao atingi-la, o sistema avisa o professor sem interromper. Aos **50 minutos** (uma hora-aula) a sessão pausa automaticamente e só continua se o professor confirmar. |
 | RN-18 | Limite de perguntas | Cada sessão aceita até **40 perguntas** da turma (valor configurável pelo administrador). Ao atingir o limite, o envio é bloqueado e o sistema sugere passar ao quiz. Mantém o ritmo da aula e o custo previsível. |
 | RN-19 | Reiniciar e encerrar | Reiniciar limpa a conversa da tela, mas mantém o que já ocorreu no registro da sessão. Sessão encerrada **não pode ser reaberta**; para continuar o tema, inicia-se uma nova sessão. |
+| RN-38 | Perguntas ao personagem por hora | Cada usuário faz até **30 perguntas ao personagem por hora** (valor configurável), somando as do teste do curador (RF-09) e as que digita nas sessões que conduz. A hora começa na primeira pergunta. Vale junto com o limite da sessão (RN-18) e o teto do teste por versão: o que for atingido primeiro bloqueia o envio, e o sistema diz quando o usuário pode voltar a perguntar. Mantém o custo da IA previsível (RNF-13). |
 
 ### 5.3 Segurança de conteúdo e auditoria
 
@@ -436,7 +437,7 @@ A matriz liga cada elemento da descrição da POC (Ficha, seção 1.3) e das dec
 | Elemento do problema | Requisitos funcionais | Regras de negócio | Não funcionais |
 | --- | --- | --- | --- |
 | Curadoria prévia dos cenários | RF-05 a RF-13 | RN-01 a RN-09 | RNF-10 |
-| Operação em tela compartilhada sob condução docente | RF-14 a RF-21 | RN-10 a RN-19 | RNF-03 a RNF-07 |
+| Operação em tela compartilhada sob condução docente | RF-14 a RF-21 | RN-10 a RN-19, RN-38 | RNF-03 a RNF-07, RNF-13 |
 | Auditoria de precisão histórica e científica | RF-22 a RF-26 | RN-20 a RN-25 | RNF-09, RNF-10 |
 | Cenários curados e registros de sessões coletivas, sem perfis individuais | RF-01, RF-04, RF-14, RF-21 | RN-11, RN-13, RN-32 a RN-34 | RNF-01, RNF-15 |
 | Métrica: engajamento observado | RF-29, RF-31 | RN-28 | — |
@@ -456,6 +457,13 @@ A matriz liga cada elemento da descrição da POC (Ficha, seção 1.3) e das dec
 | 1.0 | 25/09/2026 | Versão inicial: 14 requisitos funcionais e 14 não funcionais. |
 | 2.0 | 09/10/2026 | Reescrita com as decisões do professor, 32 requisitos funcionais, 37 regras de negócio, 16 requisitos não funcionais e plano de entregas de 1 mês. |
 | 3.0 | 03/12/2026 | Situação de cada requisito, decisões da implementação, RNF-03 medido, escopo da BNCC, módulo técnico Eventos, RNF-17 a RNF-19 e nota ao RNF-08: 32 requisitos funcionais, 37 regras de negócio e 19 requisitos não funcionais. |
+| 3.1 | 04/12/2026 | RN-38, limite de perguntas ao personagem por hora: 32 requisitos funcionais, 38 regras de negócio e 19 requisitos não funcionais. |
+
+#### Da versão 3.0 para a 3.1
+
+| Aspecto | Mudança | Motivo | Fonte |
+| --- | --- | --- | --- |
+| Custo da IA por usuário | Nova RN-38 na seção 5.2: até 30 perguntas ao personagem por hora por usuário, somando o teste do curador e a sala, junto com os limites que já existiam. Linha da rastreabilidade atualizada. | Os limites existentes eram por versão e por sessão; um usuário podia gastar muitas chamadas pagas numa hora abrindo sessões ou rodadas novas. | #161 |
 
 #### Da versão 2.0 para a 3.0
 
