@@ -94,6 +94,8 @@ nav:
               - gpt-6-luna, repetição 1: spikes/comparativo-modelos/execucoes/gpt-6-luna-rep1.md
               - gpt-6-luna, repetição 2: spikes/comparativo-modelos/execucoes/gpt-6-luna-rep2.md
               - gpt-6-luna, repetição 3: spikes/comparativo-modelos/execucoes/gpt-6-luna-rep3.md
+      # O PrimeiraFraseAprovadaComOpenAiTest grava cada rodada nova como resultadosNN.md: inclua-a aqui, ou o
+      # build com --strict falha por página fora da navegação.
       - Primeira frase aprovada:
           - spikes/primeira-frase-aprovada/README.md
           - Rodada 1: spikes/primeira-frase-aprovada/resultados01.md
