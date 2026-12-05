@@ -14,7 +14,7 @@
 
   <div class="admin-section-head">
     <div>
-      <h2>Consumo da IA hoje</h2>
+      <h2>Hoje</h2>
       <p th:text="|Dia ${#temporals.format(hoje.dia(), 'dd/MM/yyyy')}, desde a meia-noite.|">Dia 19/11/2026, desde a meia-noite.</p>
     </div>
   </div>
@@ -39,7 +39,7 @@
     </div>
   </section>
 
-  <div class="admin-section-head">
+  <div class="admin-section-head admin-section-head-afastada">
     <div>
       <h2>Custo de uma sessão</h2>
       <p>Soma todas as respostas da sessão, inclusive as bloqueadas pelo filtro e as que vieram vazias.</p>
@@ -48,8 +48,10 @@
 
   <form class="card" th:action="@{/admin/consumo}" method="get">
     <label for="sessao">Número da sessão</label>
-    <input id="sessao" name="sessao" type="number" min="1" required th:value="${sessao}">
-    <button class="btn btn-primary" type="submit">Consultar</button>
+    <div class="campo-com-botao">
+      <input id="sessao" name="sessao" type="number" min="1" required th:value="${sessao}">
+      <button class="btn btn-primary" type="submit">Consultar</button>
+    </div>
   </form>
 
   <section class="stats-grid" th:if="${consumoDaSessao != null}"

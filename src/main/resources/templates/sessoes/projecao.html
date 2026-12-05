@@ -10,9 +10,10 @@
   (RNF-05): P pausa ou retoma, R reinicia, S sinaliza erro, E encerra. O quiz (RF-28) abre pelo painel e,
   ao ser finalizado, volta para cá com o encerramento aberto, como no protótipo.
 
-  #43: a área projetada mostra só o que a turma pode ver. Os avisos ao professor (dado pessoal, falha do
-  provedor, conteúdo bloqueado, tempo e pausa automática) ficam no painel, que o professor oculta ao
-  projetar; com o painel oculto, o botão "Mostrar painel" indica que chegou um aviso novo.
+  #43: a conversa projetada mostra só avisos neutros. Os avisos de erro ao professor (dado pessoal, falha
+  do provedor, conteúdo bloqueado, limite) e o do tempo previsto aparecem como cards no canto inferior direito,
+  que ficam até o professor fechá-los, para serem vistos mesmo com o painel oculto. O da pausa fica no painel;
+  com ele oculto, o botão "Mostrar painel" indica que chegou um aviso novo.
 
   RF-30: na sessão de controle, a aula expositiva, não há personagem nem conversa. A tela esconde o aviso de
   IA e o campo da pergunta; o formulário continua no HTML, oculto e bloqueado, porque o projecao.js o usa.
@@ -27,11 +28,13 @@
           <h1 th:text="${tela.titulo}">Santos Dumont e o voo do 14-bis</h1>
         </div>
       </div>
-      <button class="panel-toggle" type="button" data-alternar-painel aria-controls="painel" aria-expanded="true">Ocultar painel</button>
+      <!-- Só aparece com o painel oculto; o botão de ocultar fica no próprio painel. -->
+      <button class="panel-toggle panel-mostrar" type="button" data-alternar-painel data-mostrar-painel aria-controls="painel"
+              aria-expanded="true" aria-label="Mostrar painel" title="Mostrar painel"><svg th:replace="~{fragmentos/base :: iconePainelAbrir}"></svg></button>
     </header>
 
     <div class="ai-banner" role="note" th:unless="${tela.controle}">
-      <strong>SIMULAÇÃO POR IA</strong>
+      <svg th:replace="~{fragmentos/base :: iconeIa}"></svg>
       <span>Personagem simulado por Inteligência Artificial · pode conter erros</span>
     </div>
 
@@ -58,6 +61,14 @@
   </section>
 
   <aside th:replace="~{sessoes/painel :: painel}"></aside>
+
+  <!--
+    Avisos de erro ao professor, em cards no canto inferior direito (projecao.js): as recusas da pergunta,
+    que o servidor manda para cá (HX-Retarget e hx-swap-oob), e a falha do provedor com o "Tentar de novo".
+    Ficam fora do painel para aparecerem mesmo com ele oculto.
+  -->
+  <div id="aviso-da-sessao" class="cards-de-aviso" aria-live="assertive"><p
+       class="aviso" role="alert" th:if="${erroDoQuiz}" th:text="${erroDoQuiz}">Sem quiz</p></div>
 
   <!-- RF-23, #43: sinalizar a última resposta, como no protótipo. O conteúdo vem do servidor ao abrir. -->
   <dialog class="modal modal-sinalizacao" id="sinalizacao" aria-labelledby="sinalizacao-titulo" data-sinalizacao>
@@ -88,6 +99,7 @@
 
 <script th:replace="~{fragmentos/base :: htmx}"></script>
 <script th:replace="~{fragmentos/base :: htmxSse}"></script>
+<script th:src="@{/js/avisos.js}" defer></script>
 <script th:src="@{/js/projecao.js}" defer></script>
 </body>
 </html>

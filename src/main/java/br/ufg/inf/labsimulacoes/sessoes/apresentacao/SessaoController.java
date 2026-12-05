@@ -128,7 +128,7 @@ class SessaoController {
                             + "para comparar; escolha um cenário com quiz.");
         } catch (TurmaComSessaoEmAndamento erro) {
             mensagens.addFlashAttribute("erro",
-                    "Esta turma já tem uma sessão em andamento. Encerre a anterior antes de começar outra.");
+                    "Esta turma já tem uma sessão em andamento. Volte a ela em Sessões recentes e encerre-a antes de começar outra.");
         } catch (CenarioSemVersaoAprovada erro) {
             // RN-25: o suspenso também cai aqui, com o rascunho e o arquivado.
             mensagens.addFlashAttribute("erro",

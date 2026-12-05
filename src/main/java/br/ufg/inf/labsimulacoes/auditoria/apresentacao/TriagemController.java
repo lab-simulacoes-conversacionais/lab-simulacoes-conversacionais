@@ -89,13 +89,6 @@ class TriagemController {
         return "sinalizacoes/fila";
     }
 
-    /** O número da aba, para a fila de cenários mostrar sem depender deste módulo (curadoria/fila.html). */
-    @GetMapping("/contagem")
-    String contagem(Model modelo) {
-        modelo.addAttribute("contagem", fila.resumoDoPrazo().pendentes());
-        return "sinalizacoes/fila :: contagem";
-    }
-
     @PostMapping("/{id}/confirmar")
     String confirmar(@PathVariable long id, @RequestParam(required = false) String gravidade,
             RedirectAttributes mensagens) {

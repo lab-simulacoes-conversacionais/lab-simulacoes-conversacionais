@@ -3,16 +3,21 @@
 <body>
 <!--
   Painel do professor (RF-17). Volta a cada controle e depois de cada resposta, porque o bloqueio pausa
-  a sessão e a pergunta conta no limite (RN-18). As perguntas disparadoras do cenário (RF-18) e os avisos
-  ao professor (#43) ficam só aqui, fora da área projetada; o clique numa disparadora leva a pergunta ao
-  campo de envio (projecao.js), sem enviar.
+  a sessão e a pergunta conta no limite (RN-18). As perguntas disparadoras do cenário (RF-18) ficam só aqui,
+  fora da área projetada; o clique numa disparadora leva a pergunta ao campo de envio (projecao.js), sem
+  enviar. Os avisos ao professor (#43) aparecem nos cards do canto (avisos.js); o texto do tempo previsto
+  fica aqui, escondido, só para o projecao.js montar o card.
 -->
 <aside th:fragment="painel" id="painel" class="teacher-panel"
        th:attr="data-status=${tela.status},data-pode-perguntar=${tela.podePerguntar()}"
        th:hx-get="@{/sessoes/{id}/painel(id=${tela.id})}" hx-trigger="sessao-mudou from:body" hx-swap="outerHTML">
   <div class="panel-title">
     <div>
-      <p>PAINEL DO PROFESSOR</p>
+      <div class="panel-title-acoes">
+        <button class="panel-ocultar" type="button" data-alternar-painel aria-controls="painel" aria-expanded="true"
+                aria-label="Ocultar painel" title="Ocultar painel"><svg th:replace="~{fragmentos/base :: iconePainelFechar}"></svg></button>
+        <p>PAINEL DO PROFESSOR</p>
+      </div>
       <span th:if="${tela.pausada()}" class="badge badge-pending"><span aria-hidden="true">❚❚</span>Pausada</span>
       <span th:unless="${tela.pausada()}" class="badge badge-positive"><span aria-hidden="true">●</span>Em andamento</span>
     </div>
@@ -27,14 +32,6 @@
   </p>
 
   <p class="aviso" role="alert" th:if="${tela.avisoDaPausa()}" th:text="${tela.avisoDaPausa()}">Aviso da pausa</p>
-
-  <!--
-    #43: os avisos que a turma não deve ver ficam aqui, e não na área projetada: as recusas da pergunta
-    (dado pessoal, conteúdo bloqueado, limite) e, pelo projecao.js, a falha do provedor com o "Tentar de
-    novo". O hx-preserve mantém o aviso quando o painel volta do servidor depois de cada controle.
-  -->
-  <div id="aviso-da-sessao" class="avisos-do-professor" aria-live="assertive" hx-preserve="true"><p
-       class="aviso" role="alert" th:if="${erroDoQuiz}" th:text="${erroDoQuiz}">Sem quiz</p></div>
 
   <!--
     RF-19, RN-17: o cronômetro sabe o previsto e o limite, para avisar do previsto e pedir o painel de novo
@@ -55,7 +52,10 @@
     </div>
   </section>
 
-  <!-- RN-17: o aviso do previsto não interrompe a conversa; só informa o professor. -->
+  <!--
+    RN-17: o aviso do previsto não interrompe a conversa; só informa o professor. Aparece como card no canto
+    (projecao.js), igual aos outros avisos; aqui o parágrafo fica escondido, só guardando o texto.
+  -->
   <p class="aviso aviso-tempo" role="status" data-aviso-previsto th:if="${tela.previstoMinutos}"
      th:hidden="${!tela.previstoAtingido()}"
      th:text="|O tempo previsto de ${tela.previstoMinutos} min foi atingido. A conversa pode continuar.|">
@@ -70,7 +70,8 @@
     A turma já fez todas as perguntas desta sessão. Que tal encerrar e conversar sobre o que aprenderam?
   </p>
 
-  <div class="controls">
+  <h3 class="panel-secao" id="controles-titulo">Controles</h3>
+  <div class="controls" role="group" aria-labelledby="controles-titulo">
     <!-- RN-17: depois dos 50 minutos, retomar pede a confirmação do professor. -->
     <button th:if="${tela.pausada()}" class="btn btn-secondary" type="button" data-atalho="p"
             th:hx-post="@{/sessoes/{id}/retomar(id=${tela.id})}" hx-target="#painel" hx-swap="outerHTML"
@@ -98,7 +99,7 @@
   <p class="atalhos-nota">Atalhos funcionam fora do campo da pergunta.</p>
 
   <!-- RF-28: o quiz da versão da sessão, depois da conversa (ou da aula expositiva, RF-30). -->
-  <a class="btn btn-secondary full" th:if="${tela.temQuiz}" th:href="@{/sessoes/{id}/quiz(id=${tela.id})}">
+  <a class="btn btn-primary full panel-quiz" th:if="${tela.temQuiz}" th:href="@{/sessoes/{id}/quiz(id=${tela.id})}">
     Ir para o quiz <svg th:replace="~{fragmentos/base :: iconeSeta}"></svg>
   </a>
 

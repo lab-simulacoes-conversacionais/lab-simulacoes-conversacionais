@@ -54,7 +54,7 @@ class AdministracaoTest {
         var resposta = navegador.get("/admin/usuarios");
 
         assertThat(resposta.statusCode()).isEqualTo(200);
-        assertThat(resposta.body()).contains(admin).contains("Usuários profissionais");
+        assertThat(resposta.body()).contains(admin).contains("<h1>Usuários</h1>");
     }
 
     @Test

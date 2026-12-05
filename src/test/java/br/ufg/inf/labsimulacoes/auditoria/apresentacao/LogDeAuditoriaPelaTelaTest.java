@@ -82,13 +82,13 @@ class LogDeAuditoriaPelaTelaTest {
 
         String corpo = administrador.get("/auditoria/log?usuario=" + curadoraId).body();
 
+        // Sem abas: as telas da administração se abrem pelos cards da página inicial.
         assertThat(corpo)
-                .contains("Seções da administração")
-                .containsPattern(
-                        "<a href=\"/auditoria/log\" aria-current=\"page\" class=\"active\">Log de auditoria</a>")
+                .contains("<h1>Log de auditoria</h1>")
+                .doesNotContain("Seções da administração")
                 .contains("Sinalização descartada")
                 .contains("Curadora do Log");
-        assertThat(administrador.get("/admin/usuarios").body()).contains("href=\"/auditoria/log\"");
+        assertThat(administrador.get("/").body()).contains("href=\"/auditoria/log\"", "href=\"/admin/consumo\"");
     }
 
     @Test
