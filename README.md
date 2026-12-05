@@ -24,6 +24,8 @@ docker compose up --build
 
 A aplicação fica em <http://localhost:8080> (saúde em <http://localhost:8080/actuator/health>).
 
+O Prometheus fica em <http://127.0.0.1:9090> e o Grafana em <http://127.0.0.1:3000> (usuário `admin`, senha `lab_local`), já com o dashboard da conversa ([observabilidade](docs/ies/observabilidade.md)).
+
 - Parar: `docker compose down`
 - Parar e apagar o banco: `docker compose down -v`
 - Porta em uso: copie `.env.example` para `.env` e troque o valor.
