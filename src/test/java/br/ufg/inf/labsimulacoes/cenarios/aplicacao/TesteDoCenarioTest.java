@@ -1,6 +1,7 @@
 package br.ufg.inf.labsimulacoes.cenarios.aplicacao;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -11,10 +12,13 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import br.ufg.inf.labsimulacoes.InfraestruturaDeTeste;
+import br.ufg.inf.labsimulacoes.cenarios.CotaDePerguntas;
+import br.ufg.inf.labsimulacoes.cenarios.CotaDePerguntasEsgotada;
 import br.ufg.inf.labsimulacoes.cenarios.dominio.ConteudoDoCenario;
 import br.ufg.inf.labsimulacoes.cenarios.dominio.ConteudosDeTeste;
 import br.ufg.inf.labsimulacoes.cenarios.dominio.HabilidadeBncc;
 import br.ufg.inf.labsimulacoes.cenarios.dominio.Habilidades;
+import br.ufg.inf.labsimulacoes.cenarios.dominio.LimiteDePerguntasPorHora;
 import br.ufg.inf.labsimulacoes.cenarios.dominio.LimiteDoTesteAtingido;
 import br.ufg.inf.labsimulacoes.cenarios.dominio.PerguntaDeTeste;
 import br.ufg.inf.labsimulacoes.cenarios.dominio.PerguntaDeTeste.Situacao;
@@ -91,6 +95,12 @@ class TesteDoCenarioTest {
 
     @Autowired
     private JdbcTemplate jdbc;
+
+    @Autowired
+    private CotaDePerguntas cota;
+
+    @Autowired
+    private LimiteDePerguntasPorHora limiteDaHora;
 
     private long curadora;
     /** Metadados para as respostas montadas no próprio teste. */
@@ -526,6 +536,39 @@ class TesteDoCenarioTest {
         assertThatThrownBy(() -> teste.perguntar(cenario, "Mais uma")).isInstanceOf(LimiteDoTesteAtingido.class);
     }
 
+    /** RN-38: com a cota da hora esgotada, nada é reservado e a IA não é chamada, nem a moderação. */
+    @Test
+    void cotaDaHoraEsgotadaRecusaAntesDeReservar() {
+        esgotarACotaDaCuradora();
+
+        assertThatThrownBy(() -> teste.perguntar(cenario, "Mais uma?")).isInstanceOf(CotaDePerguntasEsgotada.class);
+
+        verify(adaptador, never()).moderar(anyString());
+        verify(adaptador, never()).responder(any(), any());
+        assertThat(perguntasGravadas()).isZero();
+    }
+
+    /** RN-38: a pergunta recusada pelo teto da versão não gasta a cota da hora. */
+    @Test
+    void perguntaRecusadaPeloTetoNaoGastaACota() {
+        preencher(40, Situacao.CONCLUIDA);
+
+        assertThatThrownBy(() -> teste.perguntar(cenario, "Mais uma")).isInstanceOf(LimiteDoTesteAtingido.class);
+
+        assertThatCode(this::esgotarACotaDaCuradora).doesNotThrowAnyException();
+    }
+
+    /** RN-38: a pergunta que o filtro bloqueia ocupa a vaga do teto e conta na cota, no mesmo ponto. */
+    @Test
+    void perguntaBloqueadaContaNaCota() {
+        teste.perguntar(cenario, "Pergunta " + IMPROPRIO);
+
+        for (int i = 1; i < limiteDaHora.perguntasPorJanela(); i++) {
+            cota.consumir(curadora);
+        }
+        assertThatThrownBy(() -> cota.consumir(curadora)).isInstanceOf(CotaDePerguntasEsgotada.class);
+    }
+
     /** O mesmo limite do campo da pergunta na sala (sessoes/projecao.html, maxlength="1000"). */
     @Test
     void perguntaAcimaDoTamanhoMaximoERecusadaAntesDeTudo() {
@@ -552,6 +595,13 @@ class TesteDoCenarioTest {
 
         assertThat(unicaDaRodada().situacao()).isEqualTo(Situacao.CONCLUIDA);
         assertThat(perguntas.contar(versao, curadora)).isEqualTo(1);
+    }
+
+    /** Gasta pela API pública todas as perguntas da hora da curadora, como se ela tivesse perguntado em sala. */
+    private void esgotarACotaDaCuradora() {
+        for (int i = 0; i < limiteDaHora.perguntasPorJanela(); i++) {
+            cota.consumir(curadora);
+        }
     }
 
     private PerguntaDeTeste unicaDaRodada() {

@@ -1,6 +1,7 @@
 package br.ufg.inf.labsimulacoes.cenarios.apresentacao;
 
 import br.ufg.inf.labsimulacoes.acesso.UsuarioLogado;
+import br.ufg.inf.labsimulacoes.cenarios.CotaDePerguntasEsgotada;
 import br.ufg.inf.labsimulacoes.cenarios.aplicacao.AcervoDaCuradoria;
 import br.ufg.inf.labsimulacoes.cenarios.aplicacao.AprovacaoDeCenario;
 import br.ufg.inf.labsimulacoes.cenarios.aplicacao.ArquivamentoDeCenario;
@@ -220,7 +221,7 @@ class CuradoriaController {
         try {
             teste.perguntar(id, texto);
             return secaoDoTeste(id, modelo, null, null);
-        } catch (IllegalArgumentException | LimiteDoTesteAtingido erro) {
+        } catch (IllegalArgumentException | LimiteDoTesteAtingido | CotaDePerguntasEsgotada erro) {
             return secaoDoTeste(id, modelo, erro.getMessage(), texto);
         } catch (TextoComDadoPessoal erro) {
             return secaoDoTeste(id, modelo, erro.aviso("A pergunta"), null);

@@ -15,6 +15,7 @@ import br.ufg.inf.labsimulacoes.acesso.aplicacao.CadastroDeUsuarios;
 import br.ufg.inf.labsimulacoes.acesso.dominio.Perfil;
 import br.ufg.inf.labsimulacoes.cenarios.dominio.HabilidadeBncc;
 import br.ufg.inf.labsimulacoes.cenarios.dominio.Habilidades;
+import br.ufg.inf.labsimulacoes.cenarios.dominio.LimiteDePerguntasPorHora;
 import br.ufg.inf.labsimulacoes.ia.AdaptadorDeIa;
 import br.ufg.inf.labsimulacoes.ia.FalhaNoProvedorDeIa;
 import br.ufg.inf.labsimulacoes.ia.PedidoDeFala;
@@ -70,6 +71,12 @@ class SugestaoETesteDoCenarioPelaTelaTest {
 
     @Autowired
     private JdbcTemplate jdbc;
+
+    @Autowired
+    private CotaDePerguntas cota;
+
+    @Autowired
+    private LimiteDePerguntasPorHora limiteDaHora;
 
     @BeforeEach
     void prepararCatalogoEIa() {
@@ -307,6 +314,26 @@ class SugestaoETesteDoCenarioPelaTelaTest {
                 .contains("O personagem não respondeu a esta pergunta.")
                 .contains("0/5 perguntas mínimas")
                 .contains("1 de 40 perguntas usadas nesta rodada.");
+    }
+
+    /** RN-38: com a cota da hora esgotada, o aviso diz quando voltar e o texto fica no campo. */
+    @Test
+    void cotaDaHoraEsgotadaAvisaEDevolveOTextoAoCampo() throws Exception {
+        long id = enviado(logado(novoUsuario(Perfil.PROFESSOR)), titulo("Cota esgotada"));
+        String email = novoUsuario(Perfil.CURADOR);
+        long curadoraId = jdbc.queryForObject("SELECT id FROM usuario WHERE email = ?", Long.class, email);
+        for (int i = 0; i < limiteDaHora.perguntasPorJanela(); i++) {
+            cota.consumir(curadoraId);
+        }
+
+        var corpo = logado(email).postForm("/curadoria/" + id + "/teste", "texto=" + cod("Você tinha medo?")).body();
+
+        assertThat(corpo)
+                .contains("perguntas ao personagem em 60 minutos")
+                .contains("Tente de novo em")
+                .contains("value=\"Você tinha medo?\"")
+                .contains("0 de 40 perguntas usadas nesta rodada.");
+        verify(adaptador, never()).responder(any(), any());
     }
 
     /** RN-05, RN-36: o autor vê a seção, mas não testa, nem por requisição direta. */
