@@ -249,9 +249,15 @@ preparar_borda() {
         printf '\nPreencha %s e rode este script de novo para subir o Caddy.\n' "$dir/.env"
         return 0
     fi
-    docker compose --project-directory "$dir" --file "$dir/docker-compose.borda.yml" up -d --wait
-    docker compose --project-directory "$dir" --file "$dir/docker-compose.borda.yml" \
-        exec -T caddy caddy reload --config /etc/caddy/Caddyfile
+    local compose=(docker compose --project-directory "$dir" --file "$dir/docker-compose.borda.yml")
+    # Valida num container avulso, com as mesmas montagens e variáveis, antes do up e do reload: assim funciona
+    # mesmo com o Caddy parado, e uma configuração inválida não chega ao Caddy no ar.
+    "${compose[@]}" run --rm --no-deps -T caddy caddy validate --config /etc/caddy/Caddyfile ||
+        falhar "o Caddyfile ou os sites em $dir não passaram no caddy validate (erro acima). O Caddy no ar segue \
+com a configuração anterior, mas não voltaria se reiniciasse: corrija infra/Caddyfile ou infra/sites/ e rode \
+este script de novo."
+    "${compose[@]}" up -d --wait
+    "${compose[@]}" exec -T caddy caddy reload --config /etc/caddy/Caddyfile
 }
 
 main() {
