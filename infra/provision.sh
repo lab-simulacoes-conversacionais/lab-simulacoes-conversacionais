@@ -39,7 +39,7 @@ conferir_requisitos() {
     id -nG "$admin" | grep -qw sudo || falhar "$admin precisa estar no grupo sudo."
     local chaves
     chaves="$(getent passwd "$admin" | cut -d: -f6)/.ssh/authorized_keys"
-    [[ -s "$chaves" ]] || falhar "$admin precisa ter uma chave em $chaves antes de desativar o login por senha."
+    tem_chave_ssh "$chaves" || falhar "$admin precisa ter uma chave em $chaves antes de desativar o login por senha."
 }
 
 # Só instala numa VM sem Docker. Atualizar o docker-ce reinicia o dockerd, o que derrubaria a aplicação, o
