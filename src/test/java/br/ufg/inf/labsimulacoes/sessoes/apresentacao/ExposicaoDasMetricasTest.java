@@ -96,7 +96,7 @@ class ExposicaoDasMetricasTest {
 
     @Test
     void metricasNaoTrazemPessoasNemTextos() throws Exception {
-        String marca = UUID.randomUUID().toString().replace("-", "");
+        String marca = semDigitos(UUID.randomUUID().toString().replace("-", ""));
         String email = "rnf01-" + marca + "@escola.test";
         String rotulo = "turma-" + marca;
         String pergunta = "pergunta-" + marca;
@@ -133,6 +133,19 @@ class ExposicaoDasMetricasTest {
                 .doesNotContain(pergunta).doesNotContain(resposta);
         assertThat(rotulosProibidosNasMetricasDoSistema(saida)).isEmpty();
         assertThat(valoresSoComDigitos(saida)).isEmpty();
+    }
+
+    /**
+     * Troca cada dígito do hexadecimal por uma letra de g a p. A pergunta passa pelo bloqueio de dados pessoais
+     * (RN-13), e uma sequência de dígitos da marca pode parecer um telefone ou um CPF: em cerca de 4% das vezes, a
+     * pergunta era recusada e o canal só trazia o {@code fim} (issue #158).
+     */
+    private static String semDigitos(String hexadecimal) {
+        StringBuilder marca = new StringBuilder(hexadecimal.length());
+        for (char c : hexadecimal.toCharArray()) {
+            marca.append(Character.isDigit(c) ? (char) ('g' + (c - '0')) : c);
+        }
+        return marca.toString();
     }
 
     private String prometheus() throws Exception {
