@@ -84,6 +84,7 @@ nav:
       - Leitura de código: ies/leitura-de-codigo.md
       - Observabilidade: ies/observabilidade.md
       - Análise estática: ies/analise-estatica.md
+      - Relatório final: ies/relatorio-final.md
   - Spikes:
       - Comparativo de modelos:
           - spikes/comparativo-modelos/README.md
