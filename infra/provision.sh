@@ -95,16 +95,22 @@ EOF
     fi
 }
 
-# Exige uma linha de chave de fato: um arquivo só com comentários ou linhas em branco não deixa a pipeline entrar.
+# Exige uma linha de chave de fato: um arquivo só com comentários ou linhas em branco não deixa ninguém entrar.
 # O tipo da chave pode vir depois de opções, como from="...", por isso não precisa estar no começo da linha.
-deploy_ja_tem_chave() {
-    local home
-    home=$(getent passwd "$USUARIO_DEPLOY" | cut -d: -f6) || return 1
-    [[ -n "$home" && -r "$home/.ssh/authorized_keys" ]] || return 1
+tem_chave_ssh() {
+    local arquivo=$1
+    [[ -r "$arquivo" ]] || return 1
     # Um awk só, e não grep -v | grep -q: com pipefail, o grep -q sai cedo, o primeiro morre por SIGPIPE e a
     # checagem falharia mesmo com chave.
     awk '!/^[[:space:]]*#/ && /(^|[[:space:]])(ssh-|ecdsa-|sk-)[^[:space:]]+[[:space:]]+[A-Za-z0-9+\/=]+/ { achou = 1; exit }
-         END { exit !achou }' "$home/.ssh/authorized_keys"
+         END { exit !achou }' "$arquivo"
+}
+
+deploy_ja_tem_chave() {
+    local home
+    home=$(getent passwd "$USUARIO_DEPLOY" | cut -d: -f6) || return 1
+    [[ -n "$home" ]] || return 1
+    tem_chave_ssh "$home/.ssh/authorized_keys"
 }
 
 criar_usuario_deploy() {
