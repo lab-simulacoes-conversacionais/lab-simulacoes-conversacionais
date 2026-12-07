@@ -118,7 +118,8 @@ class ExposicaoDasMetricasTest {
         });
         var navegador = new Navegador(porta);
         navegador.entrar(email, SENHA);
-        navegador.perguntar(sessao, pergunta);
+        var enviada = navegador.perguntar(sessao, pergunta);
+        assertThat(enviada.statusCode()).as("a pergunta foi aceita: %s", enviada.body()).isEqualTo(200);
         assertThat(navegador.resposta(sessao).body()).contains("event:trecho");
 
         String saida = prometheus();
