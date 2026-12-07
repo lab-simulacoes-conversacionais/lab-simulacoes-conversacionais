@@ -222,6 +222,25 @@ instalar_timers_de_backup() {
     systemctl daemon-reload
 }
 
+# Monta em $1 a configuração nova do Caddy, como ficará em $RAIZ/borda, mais um override do compose que troca só
+# as montagens do Caddyfile e dos sites por estas cópias. O Compose junta as montagens pelo caminho no container.
+montar_config_do_caddy() {
+    local novo=$1 nome
+    shift
+    mkdir -p "$novo/sites"
+    cp "$REPO/infra/Caddyfile" "$REPO/infra/docker-compose.borda.yml" "$novo/"
+    for nome in "$@"; do
+        cp "$REPO/infra/sites/$nome.caddy" "$novo/sites/"
+    done
+    cat >"$novo/validacao.yml" <<EOF
+services:
+  caddy:
+    volumes:
+      - "$novo/Caddyfile:/etc/caddy/Caddyfile:ro"
+      - "$novo/sites:/etc/caddy/sites:ro"
+EOF
+}
+
 preparar_borda() {
     local dir="$RAIZ/borda" nome
     log "Caddy em $dir"
@@ -232,30 +251,40 @@ preparar_borda() {
     done
 
     install -d -m 750 -o "$USUARIO_DEPLOY" -g "$USUARIO_DEPLOY" "$dir"
+    copiar_se_ausente "$REPO/infra/.env.borda.example" "$dir/.env"
+    if ! grep -q '^ACME_EMAIL=.' "$dir/.env"; then
+        printf '\nPreencha %s e rode este script de novo para subir o Caddy.\n' "$dir/.env"
+        return 0
+    fi
+
+    # A configuração nova passa pelo caddy validate antes de tocar nos arquivos em uso: se for inválida, nada
+    # muda, e o Caddy no ar continua voltando com a configuração anterior se reiniciar. A validação roda num
+    # container avulso, com as variáveis do .env, então funciona também com o Caddy parado.
+    local novo
+    novo=$(mktemp -d "$dir/.validacao.XXXXXX")
+    # shellcheck disable=SC2064 # Expande agora de propósito: $novo é local.
+    trap "rm -rf '$novo'" EXIT
+    montar_config_do_caddy "$novo" "$@"
+    docker compose --project-directory "$dir" --file "$novo/docker-compose.borda.yml" --file "$novo/validacao.yml" \
+        run --rm --no-deps -T caddy caddy validate --config /etc/caddy/Caddyfile ||
+        falhar "a configuração nova do Caddy não passou no caddy validate (erro acima) e não foi instalada; o \
+Caddy segue com a anterior. Corrija infra/Caddyfile, infra/sites/ ou $dir/.env e rode este script de novo."
+
     # A pasta continua a mesma: o container do Caddy fica montado nela, e uma pasta recriada deixaria o
     # container vendo a antiga, vazia, e o reload abaixo tiraria todos os sites do ar. Só os arquivos
     # são trocados, o que também tira o site de um ambiente que saiu desta VM.
     install -d -m 750 -o "$USUARIO_DEPLOY" -g "$USUARIO_DEPLOY" "$dir/sites"
     rm -f "$dir/sites/"*.caddy
     for nome in "$@"; do
-        install -m 640 -o "$USUARIO_DEPLOY" -g "$USUARIO_DEPLOY" "$REPO/infra/sites/$nome.caddy" "$dir/sites/"
+        install -m 640 -o "$USUARIO_DEPLOY" -g "$USUARIO_DEPLOY" "$novo/sites/$nome.caddy" "$dir/sites/"
     done
     # Com cp o arquivo mantém o inode, então o container segue enxergando o Caddyfile montado.
-    cp "$REPO/infra/Caddyfile" "$REPO/infra/docker-compose.borda.yml" "$dir/"
+    cp "$novo/Caddyfile" "$novo/docker-compose.borda.yml" "$dir/"
     chown "$USUARIO_DEPLOY:$USUARIO_DEPLOY" "$dir/Caddyfile" "$dir/docker-compose.borda.yml"
-    copiar_se_ausente "$REPO/infra/.env.borda.example" "$dir/.env"
+    rm -rf "$novo"
+    trap - EXIT
 
-    if ! grep -q '^ACME_EMAIL=.' "$dir/.env"; then
-        printf '\nPreencha %s e rode este script de novo para subir o Caddy.\n' "$dir/.env"
-        return 0
-    fi
     local compose=(docker compose --project-directory "$dir" --file "$dir/docker-compose.borda.yml")
-    # Valida num container avulso, com as mesmas montagens e variáveis, antes do up e do reload: assim funciona
-    # mesmo com o Caddy parado, e uma configuração inválida não chega ao Caddy no ar.
-    "${compose[@]}" run --rm --no-deps -T caddy caddy validate --config /etc/caddy/Caddyfile ||
-        falhar "o Caddyfile ou os sites em $dir não passaram no caddy validate (erro acima). O Caddy no ar segue \
-com a configuração anterior, mas não voltaria se reiniciasse: corrija infra/Caddyfile ou infra/sites/ e rode \
-este script de novo."
     "${compose[@]}" up -d --wait
     "${compose[@]}" exec -T caddy caddy reload --config /etc/caddy/Caddyfile
 }
