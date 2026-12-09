@@ -39,7 +39,7 @@ conferir_requisitos() {
     id -nG "$admin" | grep -qw sudo || falhar "$admin precisa estar no grupo sudo."
     local chaves
     chaves="$(getent passwd "$admin" | cut -d: -f6)/.ssh/authorized_keys"
-    [[ -s "$chaves" ]] || falhar "$admin precisa ter uma chave em $chaves antes de desativar o login por senha."
+    tem_chave_ssh "$chaves" || falhar "$admin precisa ter uma chave em $chaves antes de desativar o login por senha."
 }
 
 # Só instala numa VM sem Docker. Atualizar o docker-ce reinicia o dockerd, o que derrubaria a aplicação, o
@@ -95,16 +95,22 @@ EOF
     fi
 }
 
-# Exige uma linha de chave de fato: um arquivo só com comentários ou linhas em branco não deixa a pipeline entrar.
+# Exige uma linha de chave de fato: um arquivo só com comentários ou linhas em branco não deixa ninguém entrar.
 # O tipo da chave pode vir depois de opções, como from="...", por isso não precisa estar no começo da linha.
-deploy_ja_tem_chave() {
-    local home
-    home=$(getent passwd "$USUARIO_DEPLOY" | cut -d: -f6) || return 1
-    [[ -n "$home" && -r "$home/.ssh/authorized_keys" ]] || return 1
+tem_chave_ssh() {
+    local arquivo=$1
+    [[ -r "$arquivo" ]] || return 1
     # Um awk só, e não grep -v | grep -q: com pipefail, o grep -q sai cedo, o primeiro morre por SIGPIPE e a
     # checagem falharia mesmo com chave.
     awk '!/^[[:space:]]*#/ && /(^|[[:space:]])(ssh-|ecdsa-|sk-)[^[:space:]]+[[:space:]]+[A-Za-z0-9+\/=]+/ { achou = 1; exit }
-         END { exit !achou }' "$home/.ssh/authorized_keys"
+         END { exit !achou }' "$arquivo"
+}
+
+deploy_ja_tem_chave() {
+    local home
+    home=$(getent passwd "$USUARIO_DEPLOY" | cut -d: -f6) || return 1
+    [[ -n "$home" ]] || return 1
+    tem_chave_ssh "$home/.ssh/authorized_keys"
 }
 
 criar_usuario_deploy() {
@@ -216,6 +222,25 @@ instalar_timers_de_backup() {
     systemctl daemon-reload
 }
 
+# Monta em $1 a configuração nova do Caddy, como ficará em $RAIZ/borda, mais um override do compose que troca só
+# as montagens do Caddyfile e dos sites por estas cópias. O Compose junta as montagens pelo caminho no container.
+montar_config_do_caddy() {
+    local novo=$1 nome
+    shift
+    mkdir -p "$novo/sites"
+    cp "$REPO/infra/Caddyfile" "$REPO/infra/docker-compose.borda.yml" "$novo/"
+    for nome in "$@"; do
+        cp "$REPO/infra/sites/$nome.caddy" "$novo/sites/"
+    done
+    cat >"$novo/validacao.yml" <<EOF
+services:
+  caddy:
+    volumes:
+      - "$novo/Caddyfile:/etc/caddy/Caddyfile:ro"
+      - "$novo/sites:/etc/caddy/sites:ro"
+EOF
+}
+
 preparar_borda() {
     local dir="$RAIZ/borda" nome
     log "Caddy em $dir"
@@ -226,26 +251,42 @@ preparar_borda() {
     done
 
     install -d -m 750 -o "$USUARIO_DEPLOY" -g "$USUARIO_DEPLOY" "$dir"
+    copiar_se_ausente "$REPO/infra/.env.borda.example" "$dir/.env"
+    if ! grep -q '^ACME_EMAIL=.' "$dir/.env"; then
+        printf '\nPreencha %s e rode este script de novo para subir o Caddy.\n' "$dir/.env"
+        return 0
+    fi
+
+    # A configuração nova passa pelo caddy validate antes de tocar nos arquivos em uso: se for inválida, nada
+    # muda, e o Caddy no ar continua voltando com a configuração anterior se reiniciar. A validação roda num
+    # container avulso, com as variáveis do .env, então funciona também com o Caddy parado.
+    local novo
+    novo=$(mktemp -d "$dir/.validacao.XXXXXX")
+    # shellcheck disable=SC2064 # Expande agora de propósito: $novo é local.
+    trap "rm -rf '$novo'" EXIT
+    montar_config_do_caddy "$novo" "$@"
+    docker compose --project-directory "$dir" --file "$novo/docker-compose.borda.yml" --file "$novo/validacao.yml" \
+        run --rm --no-deps -T caddy caddy validate --config /etc/caddy/Caddyfile ||
+        falhar "a configuração nova do Caddy não passou no caddy validate (erro acima) e não foi instalada; o \
+Caddy segue com a anterior. Corrija infra/Caddyfile, infra/sites/ ou $dir/.env e rode este script de novo."
+
     # A pasta continua a mesma: o container do Caddy fica montado nela, e uma pasta recriada deixaria o
     # container vendo a antiga, vazia, e o reload abaixo tiraria todos os sites do ar. Só os arquivos
     # são trocados, o que também tira o site de um ambiente que saiu desta VM.
     install -d -m 750 -o "$USUARIO_DEPLOY" -g "$USUARIO_DEPLOY" "$dir/sites"
     rm -f "$dir/sites/"*.caddy
     for nome in "$@"; do
-        install -m 640 -o "$USUARIO_DEPLOY" -g "$USUARIO_DEPLOY" "$REPO/infra/sites/$nome.caddy" "$dir/sites/"
+        install -m 640 -o "$USUARIO_DEPLOY" -g "$USUARIO_DEPLOY" "$novo/sites/$nome.caddy" "$dir/sites/"
     done
     # Com cp o arquivo mantém o inode, então o container segue enxergando o Caddyfile montado.
-    cp "$REPO/infra/Caddyfile" "$REPO/infra/docker-compose.borda.yml" "$dir/"
+    cp "$novo/Caddyfile" "$novo/docker-compose.borda.yml" "$dir/"
     chown "$USUARIO_DEPLOY:$USUARIO_DEPLOY" "$dir/Caddyfile" "$dir/docker-compose.borda.yml"
-    copiar_se_ausente "$REPO/infra/.env.borda.example" "$dir/.env"
+    rm -rf "$novo"
+    trap - EXIT
 
-    if ! grep -q '^ACME_EMAIL=.' "$dir/.env"; then
-        printf '\nPreencha %s e rode este script de novo para subir o Caddy.\n' "$dir/.env"
-        return 0
-    fi
-    docker compose --project-directory "$dir" --file "$dir/docker-compose.borda.yml" up -d --wait
-    docker compose --project-directory "$dir" --file "$dir/docker-compose.borda.yml" \
-        exec -T caddy caddy reload --config /etc/caddy/Caddyfile
+    local compose=(docker compose --project-directory "$dir" --file "$dir/docker-compose.borda.yml")
+    "${compose[@]}" up -d --wait
+    "${compose[@]}" exec -T caddy caddy reload --config /etc/caddy/Caddyfile
 }
 
 main() {
